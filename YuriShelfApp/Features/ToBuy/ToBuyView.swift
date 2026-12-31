@@ -58,7 +58,7 @@ struct ToBuyView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)
-            .padding(.bottom, 28)
+            .padding(.bottom, 104)
         }
         .background(YuriTheme.background)
         .refreshable {
@@ -67,7 +67,7 @@ struct ToBuyView: View {
         }
         .task {
             let cacheVersionKey = "yurishelf.discoverCacheVersion"
-            let targetCacheVersion = 2
+            let targetCacheVersion = 3
             let isStaleCacheVersion = UserDefaults.standard.integer(forKey: cacheVersionKey) < targetCacheVersion
             let missingCoverCount = env.discoverItems.filter { $0.coverURL == nil }.count
             let hasMissingCovers = !env.discoverItems.isEmpty && missingCoverCount >= 3

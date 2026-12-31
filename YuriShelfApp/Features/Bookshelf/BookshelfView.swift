@@ -57,9 +57,6 @@ struct BookshelfView: View {
             if env.isBatchManaging {
                 batchBottomActionBar
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
-            } else if !env.books.isEmpty {
-                bottomActionBar
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
         .background(YuriTheme.background)
@@ -167,7 +164,7 @@ struct BookshelfView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(YuriTheme.border, lineWidth: 1))
 
-            // 清單／封面牆（純圖示分段控制，奶油白高亮，持久化）
+            // 清單／封面牆／旋轉書架（純圖示分段控制，奶油白高亮，持久化）
             HStack(spacing: 0) {
                 toolbarSegmentIcon(
                     systemName: "list.bullet",
@@ -191,12 +188,50 @@ struct BookshelfView: View {
                         env.layoutMode = .coverWall
                     }
                 }
+                toolbarSegmentIcon(
+                    systemName: "view.3d",
+                    isSelected: env.layoutMode == .rotating,
+                    namespace: layoutNamespace,
+                    effectID: "layoutActive",
+                    accessibilityLabel: "旋轉書架模式"
+                ) {
+                    withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
+                        env.layoutMode = .rotating
+                    }
+                }
             }
             .background(YuriTheme.surface)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(YuriTheme.border, lineWidth: 1))
 
             Spacer()
+
+            // 批量管理按鈕（圓形圖示，與篩選／搜尋一致；進入批量模式時高亮）
+            Button {
+                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    if env.isBatchManaging {
+                        env.exitBatchMode()
+                    } else {
+                        env.enterBatchMode()
+                    }
+                }
+            } label: {
+                Image(systemName: "checklist")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(
+                        env.isBatchManaging ? YuriTheme.background : (env.books.isEmpty ? YuriTheme.textTertiary : YuriTheme.textSecondary)
+                    )
+                    .frame(width: 34, height: 34)
+                    .background(
+                        env.isBatchManaging ? YuriTheme.accent : YuriTheme.surface,
+                        in: Circle()
+                    )
+                    .overlay(Circle().strokeBorder(env.isBatchManaging ? YuriTheme.accent : YuriTheme.border, lineWidth: 1))
+            }
+            .buttonStyle(YuriPressButtonStyle())
+            .disabled(env.books.isEmpty)
+            .opacity(env.books.isEmpty ? 0.45 : 1)
+            .accessibilityLabel("批量管理書籍")
 
             // 篩選圖示（漏斗樣式，啟用時顯示數字徽章）
             Button {
@@ -208,8 +243,8 @@ struct BookshelfView: View {
                             env.filterCriteria.hasActiveFilters ? YuriTheme.accent : YuriTheme.textSecondary,
                             style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
                         )
-                        .frame(width: 15, height: 15)
-                        .frame(width: 38, height: 38)
+                        .frame(width: 14, height: 14)
+                        .frame(width: 34, height: 34)
                         .background(
                             env.filterCriteria.hasActiveFilters ? YuriTheme.accentSoft : YuriTheme.surface,
                             in: Circle()
@@ -243,9 +278,9 @@ struct BookshelfView: View {
                 }
             } label: {
                 Image(systemName: env.isSearchExpanded ? "xmark" : "magnifyingglass")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(env.isSearchExpanded || !env.filterCriteria.searchQuery.isEmpty ? YuriTheme.accent : YuriTheme.textSecondary)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 34, height: 34)
                     .background(
                         (env.isSearchExpanded || !env.filterCriteria.searchQuery.isEmpty) ? YuriTheme.accentSoft : YuriTheme.surface,
                         in: Circle()
@@ -270,9 +305,9 @@ struct BookshelfView: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(isSelected ? YuriTheme.background : YuriTheme.textSecondary)
-                .frame(width: 44, height: 34)
+                .frame(width: 36, height: 34)
                 .background {
                     if isSelected {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -344,7 +379,7 @@ struct BookshelfView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 28)
 
-                Spacer(minLength: 48)
+                Spacer(minLength: 96)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -370,6 +405,18 @@ struct BookshelfView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if env.layoutMode == .rotating {
+            ScrollView {
+                RotatingBookshelfView(
+                    onTapBook: { handleBookTap($0) },
+                    onEditBook: { editingBook = $0 },
+                    onDeleteBook: { deletingBook = $0 }
+                )
+                .padding(.bottom, env.isBatchManaging ? 16 : 96)
+            }
+            .refreshable {
+                await env.refreshAllPreservingState()
+            }
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
@@ -403,7 +450,7 @@ struct BookshelfView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
-                .padding(.bottom, 16)
+                .padding(.bottom, env.isBatchManaging ? 16 : 96)
             }
             .refreshable {
                 // 下拉重新整理僅刷新資料，保留分組、版面與篩選狀態
@@ -697,7 +744,7 @@ struct BookshelfView: View {
 
 // MARK: - Batch Selection Checkmark Badge (Top-Left Corner of Cover)
 
-private struct BatchCheckBadge: View {
+struct BatchCheckBadge: View {
     let isSelected: Bool
 
     var body: some View {
