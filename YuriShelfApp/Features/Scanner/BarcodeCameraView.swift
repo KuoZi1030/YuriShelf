@@ -271,3 +271,40 @@ struct NativeCameraPhotoPicker: UIViewControllerRepresentable {
         }
     }
 }
+
+/// 條碼掃描聚焦遮罩：在粉色掃描框外部套上半透明深灰濾鏡，挖空中央掃描區營造聚焦感。
+struct ScannerSpotlightOverlay: View {
+    let cutoutSize: CGSize
+    var cornerRadius: CGFloat = 14
+    var isSuccess: Bool = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let safeW = min(cutoutSize.width, max(120, geo.size.width - 28))
+            let safeH = min(cutoutSize.height, max(80, geo.size.height - 24))
+            let cutoutRect = CGRect(
+                x: (geo.size.width - safeW) / 2,
+                y: (geo.size.height - safeH) / 2,
+                width: safeW,
+                height: safeH
+            )
+            ZStack {
+                Path { path in
+                    path.addRect(CGRect(origin: .zero, size: geo.size))
+                    path.addRoundedRect(in: cutoutRect, cornerSize: CGSize(width: cornerRadius, height: cornerRadius))
+                }
+                .fill(Color(hex: 0x141211).opacity(0.56), style: FillStyle(eoFill: true))
+
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(isSuccess ? YuriTheme.success.opacity(0.14) : Color.clear)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .strokeBorder(isSuccess ? YuriTheme.success : YuriTheme.accent, lineWidth: isSuccess ? 3 : 2)
+                    )
+                    .frame(width: safeW, height: safeH)
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}

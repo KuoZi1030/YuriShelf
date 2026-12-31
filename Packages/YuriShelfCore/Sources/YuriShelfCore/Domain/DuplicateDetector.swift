@@ -23,7 +23,7 @@ public enum DuplicateDetector {
         excludingID: UUID? = nil
     ) -> Match? {
         let normISBN = ISBNUtility.digitsOnly(isbn)
-        let normSeries = normalizeForMatch(EbookCleaner.clean(series))
+        let normSeries = normalizeForMatch(TitleNormalizer.canonicalSeriesForGrouping(series))
         let normVolKey = VolumeSortKey(volume: volume)
 
         for book in existingBooks {
@@ -36,7 +36,7 @@ public enum DuplicateDetector {
 
             // 2. 同系列 + 同集數 + 同類型（小說與漫畫嚴格分離；前導零如 "04" 與 "4" 視為同集）
             guard !normSeries.isEmpty && !normVolKey.text.isEmpty else { continue }
-            let bookSeries = normalizeForMatch(book.series)
+            let bookSeries = normalizeForMatch(book.seriesKey.series)
             let bookVolKey = book.volumeSortKey
             let sameVolume: Bool
             if normVolKey.category == 0 && bookVolKey.category == 0 {

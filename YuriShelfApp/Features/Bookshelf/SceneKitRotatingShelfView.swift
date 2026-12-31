@@ -96,24 +96,23 @@ struct SceneKitRotatingShelfView: UIViewRepresentable {
     func updateUIView(_ uiView: SCNView, context: Context) {
         let coordinator = context.coordinator
         let previousActive = coordinator.parent.activeIndex
-        let previousCount = coordinator.parent.books.count
         let previousRepeat = coordinator.parent.repeatFill
         let previousBatch = coordinator.parent.isBatchMode
         let previousSelection = coordinator.parent.selectedBookIDs
-        let previousBookIDs = coordinator.parent.books.map(\.id)
+        let previousBooks = coordinator.parent.books
 
         coordinator.parent = self
 
-        let structuralChange = previousCount != books.count
-            || previousRepeat != repeatFill
-            || previousBookIDs != books.map(\.id)
+        let structuralChange = previousBooks != books || previousRepeat != repeatFill
         let visualStateChange = previousBatch != isBatchMode || previousSelection != selectedBookIDs
         let activeChanged = previousActive != activeIndex
 
         if structuralChange || visualStateChange {
-            coordinator.syncScene(animated: !structuralChange && !reduceMotion)
+            coordinator.syncScene(animated: false, transitionDelta: 0)
         } else if activeChanged && !coordinator.isDragging {
-            coordinator.syncScene(animated: !reduceMotion)
+            let stepDelta = coordinator.consumePendingTransitionDelta()
+                ?? coordinator.shortestStepDelta(from: previousActive, to: activeIndex, count: books.count, repeatFill: repeatFill)
+            coordinator.syncScene(animated: !reduceMotion, transitionDelta: stepDelta)
         }
     }
 
@@ -130,7 +129,25 @@ struct SceneKitRotatingShelfView: UIViewRepresentable {
         private var loadedCoverURLs: Set<String> = []
         private var inflightCoverURLs: Set<String> = []
         private var dragStepOffset: Double = 0
+        private var pendingTransitionDelta: Double?
         var isDragging = false
+
+        func consumePendingTransitionDelta() -> Double? {
+            let value = pendingTransitionDelta
+            pendingTransitionDelta = nil
+            return value
+        }
+
+        func shortestStepDelta(from oldIndex: Int, to newIndex: Int, count: Int, repeatFill: Bool) -> Double {
+            guard count > 0 else { return 0 }
+            var diff = newIndex - oldIndex
+            if repeatFill {
+                let half = count / 2
+                if diff > half { diff -= count }
+                else if diff < -half { diff += count }
+            }
+            return Double(max(-4, min(4, diff)))
+        }
 
         private let selectionHaptic = UISelectionFeedbackGenerator()
         private let impactHaptic = UIImpactFeedbackGenerator(style: .light)
@@ -207,8 +224,11 @@ struct SceneKitRotatingShelfView: UIViewRepresentable {
                     next = RotatingShelfLayoutMath.clampedIndex(current + delta, count: count)
                 }
 
+                let remainingOffset = dragStepOffset - Double(delta)
                 dragStepOffset = 0
                 if next != current {
+                    // 保留剩餘位移差，讓新焦點書沿手勢原方向平滑滑入正中央（絕不反向跳動）
+                    pendingTransitionDelta = -remainingOffset
                     selectionHaptic.selectionChanged()
                     DispatchQueue.main.async {
                         self.parent.activeIndex = next
@@ -243,6 +263,7 @@ struct SceneKitRotatingShelfView: UIViewRepresentable {
                     self.parent.onTapActiveBook(book)
                 }
             } else {
+                pendingTransitionDelta = Double(offset)
                 selectionHaptic.selectionChanged()
                 DispatchQueue.main.async {
                     self.parent.activeIndex = tappedBookIndex
@@ -250,7 +271,7 @@ struct SceneKitRotatingShelfView: UIViewRepresentable {
             }
         }
 
-        func syncScene(animated: Bool) {
+        func syncScene(animated: Bool, transitionDelta: Double = 0) {
             guard let ringRoot else { return }
             let books = parent.books
             let slots = RotatingShelfLayoutMath.visibleSlots(
@@ -292,7 +313,16 @@ struct SceneKitRotatingShelfView: UIViewRepresentable {
                 prefetchRemoteCoverIfNeeded(for: book)
             }
 
-            updateNodeTransforms(animated: animated)
+            if animated && abs(transitionDelta) > 0.001 {
+                // 先無動畫預置於切換前對應座標並立即 flush，再平滑滑入最終位置
+                dragStepOffset = -transitionDelta
+                updateNodeTransforms(animated: false)
+                SCNTransaction.flush()
+                dragStepOffset = 0
+                updateNodeTransforms(animated: true)
+            } else {
+                updateNodeTransforms(animated: animated)
+            }
         }
 
         private func updateNodeTransforms(animated: Bool) {
@@ -418,6 +448,12 @@ struct SceneKitRotatingShelfView: UIViewRepresentable {
 // MARK: - High-Resolution Archival Texture Renderer (Cover Face + Vertical CJK Spine)
 
 private enum BookSlabTextureRenderer {
+    private static let textureCache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 90
+        return c
+    }()
+
     private static let bgDark = UIColor(red: 0.118, green: 0.106, blue: 0.098, alpha: 1) // #1E1B19
     private static let bgSpine = UIColor(red: 0.098, green: 0.088, blue: 0.082, alpha: 1)
     private static let bgCardInner = UIColor(red: 0.16, green: 0.145, blue: 0.135, alpha: 1)
@@ -434,12 +470,16 @@ private enum BookSlabTextureRenderer {
         isBatchMode: Bool,
         isSelected: Bool
     ) -> UIImage {
+        let cacheKey = "cover|\(book.id.uuidString)|\(Int(book.updatedAt.timeIntervalSince1970))|\(archiveCode)|\(coverImage != nil ? 1 : 0)|\(isActive ? 1 : 0)|\(isBatchMode ? 1 : 0)|\(isSelected ? 1 : 0)" as NSString
+        if let cached = textureCache.object(forKey: cacheKey) {
+            return cached
+        }
         let size = CGSize(width: 320, height: 496)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
 
-        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+        let rendered = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
             let cg = ctx.cgContext
             let rect = CGRect(origin: .zero, size: size)
 
@@ -556,6 +596,8 @@ private enum BookSlabTextureRenderer {
             outer.lineWidth = (isSelected || isActive) ? 4 : 2
             outer.stroke()
         }
+        textureCache.setObject(rendered, forKey: cacheKey)
+        return rendered
     }
 
     static func renderSpineFace(
@@ -564,12 +606,16 @@ private enum BookSlabTextureRenderer {
         isActive: Bool,
         isSelected: Bool
     ) -> UIImage {
+        let cacheKey = "spine|\(book.id.uuidString)|\(Int(book.updatedAt.timeIntervalSince1970))|\(displayNumber)|\(isActive ? 1 : 0)|\(isSelected ? 1 : 0)" as NSString
+        if let cached = textureCache.object(forKey: cacheKey) {
+            return cached
+        }
         let size = CGSize(width: 84, height: 496)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
 
-        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+        let rendered = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
             let cg = ctx.cgContext
             let rect = CGRect(origin: .zero, size: size)
 
@@ -629,6 +675,8 @@ private enum BookSlabTextureRenderer {
             outer.lineWidth = (isSelected || isActive) ? 3.5 : 1.5
             outer.stroke()
         }
+        textureCache.setObject(rendered, forKey: cacheKey)
+        return rendered
     }
 
     private static func drawAspectFill(image: UIImage, in rect: CGRect) {

@@ -60,4 +60,37 @@ struct VolumeSortingAndMissingTests {
         #expect(missing[1].missingSummaryLabel == "缺第 2 集")
         #expect(missing[2].missingSummaryLabel == "缺第 8 集")
     }
+
+    @Test("同系列換副標題或漏打波浪號（如《每週密會》1-8 集）自動合併為同一系列且不誤報缺集")
+    func multiArcSubtitlesMergeIntoSingleSeriesWithoutFalseMissing() {
+        let books = [
+            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "1", kind: .novel),
+            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "2", kind: .novel),
+            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "3", kind: .novel),
+            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "4", kind: .novel),
+            Book(title: "我買下了與她的每週密會～在一個屋簷下，屬於兩人的祕密～", volume: "5", kind: .novel),
+            Book(title: "我買下了與她的每週密會 在一個屋簷下，屬於兩人的祕密～", volume: "6", kind: .novel),
+            Book(title: "我買下了與她的每週密會～在一個屋簷下，屬於兩人的祕密～", volume: "7", kind: .novel),
+            Book(title: "我買下了與她的每週密會～在一個屋簷下，屬於兩人的祕密～", volume: "8", kind: .novel),
+            // 同名漫畫仍應嚴格分離，外傳 SS 亦不可誤併
+            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "1", kind: .manga),
+            Book(title: "安達與島村", volume: "1", kind: .novel),
+            Book(title: "安達與島村 SS", volume: "1", kind: .novel)
+        ]
+
+        let groups = VolumeSorter.groupBySeries(books)
+        #expect(groups.count == 4)
+
+        let weeklyNovel = groups.first(where: { $0.key.series == "我買下了與她的每週密會" && $0.key.kind == .novel })
+        #expect(weeklyNovel != nil)
+        #expect(weeklyNovel?.count == 8)
+        #expect(weeklyNovel?.books.map(\.volume) == ["1", "2", "3", "4", "5", "6", "7", "8"])
+
+        let weeklyManga = groups.first(where: { $0.key.series == "我買下了與她的每週密會" && $0.key.kind == .manga })
+        #expect(weeklyManga?.count == 1)
+
+        // 1-8 集齊全，絕不可誤報缺集
+        let missing = MissingVolumeCalculator.calculate(books: books, seriesLatest: [])
+        #expect(missing.isEmpty)
+    }
 }

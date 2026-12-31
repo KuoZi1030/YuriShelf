@@ -216,6 +216,47 @@ public enum TitleNormalizer {
         )
     }
 
+    /// 供「系列分組／排序／缺集／價格整理／重複檢查」使用的主系列名稱正規化：
+    /// - 剝除波浪號副標題（如 `～以五千圓為藉口，共度兩人時光～`、`～在一個屋簷下，屬於兩人的祕密～`）
+    /// - 修正書店漏打前波浪號之副標題（如第 6 集 `我買下了與她的每週密會 在一個屋簷下，屬於兩人的祕密～`）
+    /// - 保留完整 `Book.title` 供書籍簡介顯示，且不影響 `SS`、`Future` 等外傳區分與小說／漫畫隔離。
+    public static func canonicalSeriesForGrouping(_ raw: String) -> String {
+        var result = EbookCleaner.clean(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !result.isEmpty else { return "" }
+
+        let subtitlePatterns = [
+            // 1. 成對波浪號副標題（如 ～...～、~...~、〜...〜）
+            #"\s*[~～〜][^~～〜\n]{2,}[~～〜]\s*$"#,
+            // 2. 書店漏打前波浪號但尾端有波浪號之副標題（如「我買下了與她的每週密會 在一個屋簷下，屬於兩人的祕密～」）
+            #"[\s　]+[^~～〜\n]{2,}[~～〜]\s*$"#,
+            // 3. 僅有開頭波浪號之長副標題（如「主標題～副標題」）
+            #"\s*[~～〜][^~～〜\n]{3,}\s*$"#,
+            // 4. 雙破折號副標題（如「主標題──副標題」）
+            #"\s*(?:──|——)[^\n]{3,}\s*$"#
+        ]
+
+        for pattern in subtitlePatterns {
+            if let regex = try? NSRegularExpression(pattern: pattern),
+               let match = regex.firstMatch(in: result, options: [], range: NSRange(result.startIndex..<result.endIndex, in: result)),
+               let matchRange = Range(match.range, in: result) {
+                let candidate = String(result[..<matchRange.lowerBound])
+                    .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "-－—：:/／")))
+                if candidate.count >= 3 {
+                    result = candidate
+                    break
+                }
+            }
+        }
+
+        // 統一括號前偶發多餘句號／空白（如「絕對不行。（※似乎可行？）」與「絕對不行（※似乎可行？）」）
+        result = result
+            .replacingOccurrences(of: #"[。．\s]+([（(])"#, with: "$1", options: .regularExpression)
+            .replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return result
+    }
+
     private static func detectKind(in title: String, categoryHint: String?) -> BookKind {
         // 書名明確出現「漫畫」字樣優先判為漫畫（例如「安達與島村(3) 漫畫」就算在輕小說搜尋結果也要是漫畫）
         if title.contains("漫畫") || title.contains("コミック") || title.lowercased().contains("comic") {

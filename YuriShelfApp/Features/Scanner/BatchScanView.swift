@@ -87,9 +87,12 @@ struct BatchScanView: View {
                                 cameraAvailability = state
                             }
                         )
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(lastScannedBanner != nil ? YuriTheme.success : YuriTheme.accent, lineWidth: 2)
-                            .frame(width: 240, height: 112)
+                        ScannerSpotlightOverlay(
+                            cutoutSize: CGSize(width: 248, height: 116),
+                            cornerRadius: 12,
+                            isSuccess: lastScannedBanner != nil
+                        )
+                        .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: lastScannedBanner != nil)
                     } else {
                         VStack(spacing: 6) {
                             Image(systemName: "camera.fill")

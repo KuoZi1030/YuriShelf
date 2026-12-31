@@ -130,11 +130,17 @@ struct SwiftUIRotatingShelfView: View {
                     ? RotatingShelfLayoutMath.wrappedIndex(current + delta, count: count)
                     : RotatingShelfLayoutMath.clampedIndex(current + delta, count: count)
 
-                withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
-                    dragStepOffset = 0
-                    if next != current {
-                        UISelectionFeedbackGenerator().selectionChanged()
-                        activeIndex = next
+                if next != current {
+                    // 先無動畫補償位移差並切換索引，維持實體位置連續，再以彈簧動畫滑回正中央
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    dragStepOffset -= Double(delta)
+                    activeIndex = next
+                    withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
+                        dragStepOffset = 0
+                    }
+                } else {
+                    withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
+                        dragStepOffset = 0
                     }
                 }
             }

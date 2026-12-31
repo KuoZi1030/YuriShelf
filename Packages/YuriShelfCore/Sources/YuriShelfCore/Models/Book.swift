@@ -94,7 +94,9 @@ public struct Book: Identifiable, Codable, Hashable, Sendable {
     }
 
     public var seriesKey: SeriesKey {
-        SeriesKey(series: series.isEmpty ? title : series, kind: kind)
+        let base = series.isEmpty ? title : series
+        let canonical = TitleNormalizer.canonicalSeriesForGrouping(base)
+        return SeriesKey(series: canonical.isEmpty ? base : canonical, kind: kind)
     }
 
     public var volumeSortKey: VolumeSortKey {

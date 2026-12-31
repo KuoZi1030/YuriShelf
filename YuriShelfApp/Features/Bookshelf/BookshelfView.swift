@@ -728,18 +728,6 @@ struct BookshelfView: View {
             .buttonStyle(YuriPressButtonStyle())
         }
     }
-
-    private var bottomActionBar: some View {
-        threeActionPills
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(
-                YuriTheme.background
-                    .overlay(alignment: .top) {
-                        Rectangle().fill(YuriTheme.border.opacity(0.6)).frame(height: 0.5)
-                    }
-            )
-    }
 }
 
 // MARK: - Batch Selection Checkmark Badge (Top-Left Corner of Cover)

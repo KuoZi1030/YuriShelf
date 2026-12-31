@@ -228,8 +228,8 @@ public final class TaiwanBookLookupService: Sendable {
             if !lhs.isbn.isEmpty && !rhs.isbn.isEmpty && lhs.isbn == rhs.isbn {
                 return true
             }
-            let s1 = DuplicateDetector.normalizeForMatch(lhs.series)
-            let s2 = DuplicateDetector.normalizeForMatch(rhs.series)
+            let s1 = DuplicateDetector.normalizeForMatch(lhs.seriesKey.series)
+            let s2 = DuplicateDetector.normalizeForMatch(rhs.seriesKey.series)
             guard !s1.isEmpty && s1 == s2 else { return false }
             guard isSameVolume(lhs.volume, rhs.volume) else { return false }
             // 小說與漫畫若兩邊皆明確不同，絕不可合併

@@ -14,7 +14,8 @@ public struct SeriesLatest: Identifiable, Codable, Hashable, Sendable {
     }
 
     public var seriesKey: SeriesKey {
-        SeriesKey(series: series, kind: kind)
+        let canonical = TitleNormalizer.canonicalSeriesForGrouping(series)
+        return SeriesKey(series: canonical.isEmpty ? series : canonical, kind: kind)
     }
 
     public init(
@@ -50,7 +51,9 @@ public struct DiscoverItem: Identifiable, Codable, Hashable, Sendable {
     public var dataDate: String
 
     public var seriesKey: SeriesKey {
-        SeriesKey(series: series.isEmpty ? title : series, kind: kind)
+        let base = series.isEmpty ? title : series
+        let canonical = TitleNormalizer.canonicalSeriesForGrouping(base)
+        return SeriesKey(series: canonical.isEmpty ? base : canonical, kind: kind)
     }
 
     public init(
@@ -172,7 +175,9 @@ public struct BookLookupResult: Identifiable, Codable, Hashable, Sendable {
     }
 
     public var seriesKey: SeriesKey {
-        SeriesKey(series: series.isEmpty ? title : series, kind: kind)
+        let base = series.isEmpty ? title : series
+        let canonical = TitleNormalizer.canonicalSeriesForGrouping(base)
+        return SeriesKey(series: canonical.isEmpty ? base : canonical, kind: kind)
     }
 
     public var volumeSortKey: VolumeSortKey {

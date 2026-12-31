@@ -101,9 +101,11 @@ struct PurchaseCheckView: View {
                                     cameraAvailability = state
                                 }
                             )
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(YuriTheme.accent, lineWidth: 2)
-                                .frame(width: 260, height: 130)
+                            ScannerSpotlightOverlay(
+                                cutoutSize: CGSize(width: 260, height: 126),
+                                cornerRadius: 14,
+                                isSuccess: false
+                            )
                         } else {
                             VStack(spacing: 8) {
                                 Image(systemName: "camera.fill").foregroundStyle(YuriTheme.textTertiary)
@@ -225,7 +227,7 @@ struct PurchaseCheckView: View {
         let seriesBooks = matchingSeriesBooks(series: item.series, kind: item.kind)
         let ownedVolumes = Set(seriesBooks.compactMap(\.numericVolume)).sorted()
         let latestKnown = env.seriesLatest.first(where: {
-            DuplicateDetector.normalizeForMatch($0.series) == DuplicateDetector.normalizeForMatch(item.series)
+            DuplicateDetector.normalizeForMatch($0.seriesKey.series) == DuplicateDetector.normalizeForMatch(item.seriesKey.series)
                 && (!item.kind.isKnown || $0.kind == item.kind)
         })?.latestVolume
         let upper = max(ownedVolumes.max() ?? 0, latestKnown ?? 0)
@@ -398,10 +400,10 @@ struct PurchaseCheckView: View {
     }
 
     private func matchingSeriesBooks(series: String, kind: BookKind) -> [Book] {
-        let norm = DuplicateDetector.normalizeForMatch(series)
+        let norm = DuplicateDetector.normalizeForMatch(TitleNormalizer.canonicalSeriesForGrouping(series))
         guard !norm.isEmpty else { return [] }
         return env.books.filter { book in
-            let sameSeries = DuplicateDetector.normalizeForMatch(book.series) == norm
+            let sameSeries = DuplicateDetector.normalizeForMatch(book.seriesKey.series) == norm
             if !sameSeries { return false }
             if kind.isKnown && book.kind.isKnown {
                 return book.kind == kind

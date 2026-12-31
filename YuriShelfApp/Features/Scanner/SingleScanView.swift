@@ -7,6 +7,8 @@ import YuriShelfCore
 /// - 約 10 秒掃不到時提示切換「拍照掃描」（多區域裁切＋旋轉＋排除日版價格條碼）
 /// - 保留手動輸入 ISBN；無相機環境顯示降級畫面
 struct SingleScanView: View {
+    var destination: BookSaveDestination = .bookshelf
+
     @EnvironmentObject private var env: AppEnvironment
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -33,7 +35,7 @@ struct SingleScanView: View {
                     bottomControls
                 }
             }
-            .navigationTitle("掃描 ISBN")
+            .navigationTitle(destination == .toBuy ? "掃描加入待買" : "掃描 ISBN")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -67,7 +69,7 @@ struct SingleScanView: View {
             .sheet(item: $formPrefill, onDismiss: {
                 dismiss()
             }) { prefill in
-                BookFormView(mode: .create(prefill: prefill))
+                BookFormView(mode: .create(prefill: prefill), destination: destination)
                     .environmentObject(env)
             }
         }
@@ -88,18 +90,13 @@ struct SingleScanView: View {
                     }
                 )
 
-                // ROI 專注掃描框（成功時轉綠）
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(
-                        scannedISBN != nil ? YuriTheme.success : YuriTheme.accent,
-                        lineWidth: scannedISBN != nil ? 3 : 2
-                    )
-                    .frame(width: 280, height: 150)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(scannedISBN != nil ? YuriTheme.success.opacity(0.15) : Color.clear)
-                    )
-                    .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: scannedISBN)
+                // ROI 專注掃描框（外部半透明深灰濾鏡聚焦，成功時轉綠）
+                ScannerSpotlightOverlay(
+                    cutoutSize: CGSize(width: 280, height: 150),
+                    cornerRadius: 16,
+                    isSuccess: scannedISBN != nil
+                )
+                .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: scannedISBN)
             } else {
                 // 無相機／無權限降級備援畫面（絕不假裝掃描成功）
                 VStack(spacing: 12) {

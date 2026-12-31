@@ -162,7 +162,7 @@ struct RootView: View {
                     tab: .toBuy,
                     title: "待買清單",
                     icon: "bag",
-                    badgeCount: env.missingSeriesItems.count
+                    badgeCount: env.toBuyItems.count + env.missingSeriesItems.count
                 )
                 dockTabButton(
                     tab: .purchaseCheck,
