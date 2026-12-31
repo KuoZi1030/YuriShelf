@@ -360,9 +360,9 @@ public final class TaiwanBookLookupService: Sendable {
         formatter.dateFormat = "yyyy-MM-dd"
         let today = formatter.string(from: Date())
 
-        // 以台灣書店 GL / 百合關鍵字抓取最新市面作品（不傳送任何使用者書庫資料）
-        async let glManga = kingstone.search(keyword: "百合 漫畫", maxResults: 24)
-        async let glNovel = kingstone.search(keyword: "百合 輕小說", maxResults: 16)
+        // 以金石堂官方 GL/百合漫畫（pba）與 GL/百合輕小說（rca）分類專區為主，輔以墊腳石百合書目（不傳送任何使用者書庫資料）
+        async let glManga = kingstone.fetchCategory(code: "pba", forcedKind: .manga, maxResults: 60)
+        async let glNovel = kingstone.fetchCategory(code: "rca", forcedKind: .novel, maxResults: 60)
         async let tcsbGL = tcsb.search(keyword: "百合")
         let (r1, r2, r3) = await (glManga, glNovel, tcsbGL)
 

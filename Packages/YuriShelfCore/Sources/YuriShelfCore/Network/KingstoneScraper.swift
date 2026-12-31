@@ -64,6 +64,95 @@ public struct KingstoneScraper: Sendable {
         return Self.parseSearchResultCards(html: resp.utf8String, maxResults: maxResults)
     }
 
+    /// 抓取金石堂實體書分類頁（`pba` = GL/百合漫畫、`rca` = GL/百合輕小說）。
+    public func fetchCategory(code: String, forcedKind: BookKind, maxResults: Int = 60) async -> [BookLookupResult] {
+        guard !code.isEmpty,
+              let url = URL(string: "https://www.kingstone.com.tw/book/\(code)") else {
+            return []
+        }
+        guard let resp = try? await http.get(url: url), resp.statusCode == 200 else {
+            return []
+        }
+        return Self.parseCategoryCards(html: resp.utf8String, forcedKind: forcedKind, maxResults: maxResults)
+    }
+
+    /// 解析金石堂分類頁的 `mod_prod_card` 商品卡片（暢銷榜、新品與分類輪播）。
+    public static func parseCategoryCards(html: String, forcedKind: BookKind, maxResults: Int = 60) -> [BookLookupResult] {
+        let chunks = html.components(separatedBy: "class=\"mod_prod_card")
+        guard chunks.count > 1 else { return [] }
+
+        var results: [BookLookupResult] = []
+        var seenProdNos: Set<String> = []
+
+        for chunk in chunks.dropFirst() {
+            if results.count >= maxResults { break }
+            let snippet = String(chunk.prefix(2600))
+
+            let prodNo = HTMLParsingHelper.firstMatch(pattern: #"data-prodno="(\d+)""#, in: snippet)
+                ?? HTMLParsingHelper.firstMatch(pattern: #"href="/basic/(\d+)"#, in: snippet)
+                ?? ""
+            if !prodNo.isEmpty {
+                if seenProdNos.contains(prodNo) { continue }
+                seenProdNos.insert(prodNo)
+                if prodNo.hasPrefix("280000") { continue }
+            }
+
+            let rawTitle = HTMLParsingHelper.firstMatch(pattern: #"<h3[^>]*class="pdnamebox[^"]*"[^>]*>[\s\S]*?<a[^>]*>(.*?)</a>"#, in: snippet)
+                ?? HTMLParsingHelper.firstMatch(pattern: #"alt="([^"]+)""#, in: snippet)
+                ?? ""
+            let cleanRawTitle = HTMLParsingHelper.stripHTMLTags(rawTitle)
+            guard !cleanRawTitle.isEmpty, !EbookCleaner.containsEbookMarker(cleanRawTitle) else { continue }
+
+            let authorRaw = HTMLParsingHelper.firstMatch(pattern: #"class="author"[^>]*>([\s\S]*?)</div>"#, in: snippet)
+                .map { HTMLParsingHelper.stripHTMLTags($0).replacingOccurrences(of: #"\s*著\s*$"#, with: "", options: .regularExpression) } ?? ""
+
+            let coverCandidates = [
+                HTMLParsingHelper.firstMatch(pattern: #"<img[^>]+src="(https://assets\.kingstone\.com\.tw/(?:prodassets|book/images/product)/[^"]+)"#, in: snippet),
+                HTMLParsingHelper.firstMatch(pattern: #"<source[^>]+srcset="(https://assets\.kingstone\.com\.tw/(?:prodassets|book/images/product)/[^"]+)"#, in: snippet)
+            ]
+            let cover = coverCandidates.compactMap { $0 }.first { !HTMLParsingHelper.isPlaceholderCoverURL($0) }
+
+            var price: Int?
+            var priceNote: String?
+            if let priceStr = HTMLParsingHelper.firstMatch(pattern: #"data-price="\d+"[^>]*>(\d{2,5})</span>"#, in: snippet),
+               let v = Int(priceStr), v > 0 {
+                price = v
+                if snippet.contains("折") || snippet.contains("特價") {
+                    priceNote = "售價"
+                }
+            }
+
+            var parsed = TitleNormalizer.parse(
+                rawTitle: cleanRawTitle,
+                categoryHint: forcedKind.isKnown ? forcedKind.displayName : nil,
+                authorHint: authorRaw
+            )
+            if forcedKind.isKnown {
+                parsed.kind = forcedKind
+            }
+
+            results.append(BookLookupResult(
+                isbn: "",
+                found: true,
+                title: parsed.title,
+                series: parsed.series,
+                volume: parsed.volume,
+                author: AuthorNormalizer.clean(authorRaw),
+                publisher: "",
+                edition: parsed.edition,
+                kind: parsed.kind,
+                coverURL: cover,
+                description: nil,
+                descriptionSource: nil,
+                price: price,
+                priceNote: priceNote,
+                source: "金石堂",
+                sourceLanguage: .taiwan
+            ))
+        }
+        return results
+    }
+
     /// 只擷取 `<li class="displayunit search-product">` 內的真實搜尋結果，排除頂部廣告連結。
     public static func extractSearchCandidates(from html: String) -> [SearchCandidate] {
         let chunks = html.components(separatedBy: "displayunit search-product")
@@ -105,7 +194,8 @@ public struct KingstoneScraper: Sendable {
         guard chunks.count > 1 else { return [] }
 
         var results: [BookLookupResult] = []
-        for chunk in chunks.dropFirst().prefix(maxResults) {
+        for chunk in chunks.dropFirst() {
+            if results.count >= maxResults { break }
             let snippet = String(chunk.prefix(4000))
             guard let rawPath = HTMLParsingHelper.firstMatch(pattern: #"href="(/basic/\d+)[^"]*""#, in: snippet) else {
                 continue
@@ -143,7 +233,19 @@ public struct KingstoneScraper: Sendable {
                 priceNote = "售價"
             }
 
-            let kindHint = snippet.contains("漫畫") ? "漫畫" : (snippet.contains("輕小說") || snippet.contains("小說") ? "小說" : nil)
+            let classbox = HTMLParsingHelper.firstMatch(pattern: #"<div class="classbox">([\s\S]*?)</div>"#, in: snippet) ?? ""
+            let kindHint: String?
+            if classbox.contains("/book/qqqq") || classbox.contains("/book/rc") || classbox.contains("輕小說") || classbox.contains("小說") {
+                kindHint = "小說"
+            } else if classbox.contains("/book/hhhh") || classbox.contains("/book/pb") || classbox.contains("漫畫") {
+                kindHint = "漫畫"
+            } else if snippet.contains("輕小說") {
+                kindHint = "小說"
+            } else if snippet.contains("漫畫") {
+                kindHint = "漫畫"
+            } else {
+                kindHint = nil
+            }
             let parsed = TitleNormalizer.parse(rawTitle: cleanRawTitle, categoryHint: kindHint, authorHint: authorRaw, publisherHint: pubRaw)
 
             results.append(BookLookupResult(
