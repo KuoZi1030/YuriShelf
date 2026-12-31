@@ -809,17 +809,12 @@ private struct BookListRowView: View {
                         .lineLimit(1)
                 }
 
-                HStack(spacing: 8) {
-                    if !book.isbn.isEmpty {
-                        Text(book.isbn)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(YuriTheme.textTertiary)
-                            .lineLimit(1)
-                    }
-                    if book.kind.isKnown {
+                if book.kind.isKnown {
+                    HStack(spacing: 8) {
                         YuriPillTag(text: book.kind.displayName)
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
+                    .padding(.top, 2)
                 }
             }
         }
