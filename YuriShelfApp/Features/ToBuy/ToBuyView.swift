@@ -99,20 +99,30 @@ struct ToBuyView: View {
                     Text("\(env.toBuyItems.count) 本")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(YuriTheme.textSecondary)
+                        .contentTransition(.numericText())
                 }
                 Spacer()
                 if estimatedToBuyTotal > 0 {
                     Text("預估 \(PriceSummaryCalculator.formatNTD(estimatedToBuyTotal))")
-                        .font(.caption.weight(.medium).monospacedDigit())
+                        .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(YuriTheme.accent)
+                        .contentTransition(.numericText())
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(YuriTheme.accentSoft, in: Capsule())
                 }
             }
 
             if env.toBuyItems.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "bag")
-                        .font(.system(size: 30, weight: .light))
-                        .foregroundStyle(YuriTheme.textTertiary)
+                VStack(spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .fill(YuriTheme.accentSoft)
+                            .frame(width: 58, height: 58)
+                        Image(systemName: "bag")
+                            .font(.system(size: 26, weight: .light))
+                            .foregroundStyle(YuriTheme.accent)
+                    }
                     Text("待買清單還是空的")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(YuriTheme.textPrimary)
@@ -120,13 +130,13 @@ struct ToBuyView: View {
                         .font(.caption)
                         .foregroundStyle(YuriTheme.textSecondary)
                         .multilineTextAlignment(.center)
-                        .lineSpacing(3)
+                        .lineSpacing(4)
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 28)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 32)
                 .frame(maxWidth: .infinity)
-                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.6), lineWidth: 0.75))
+                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.65), lineWidth: 0.75))
             } else {
                 LazyVStack(spacing: 10) {
                     ForEach(env.toBuyItems) { item in
@@ -144,18 +154,23 @@ struct ToBuyView: View {
     private func toBuyRow(_ item: Book) -> some View {
         let isCompleting = completingIDs.contains(item.id)
         return HStack(alignment: .center, spacing: 10) {
-            // 左側空心圓點：點擊打勾並移入「我的書架」
+            // 左側空心圓點：點擊打勾並移入「我的書架」（帶擴散光暈與彈簧回彈）
             Button {
                 completeAndMoveToBookshelf(item)
             } label: {
                 ZStack {
                     if isCompleting {
                         Circle()
+                            .fill(YuriTheme.accent.opacity(0.24))
+                            .frame(width: 34, height: 34)
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                        Circle()
                             .fill(YuriTheme.accent)
                             .frame(width: 24, height: 24)
                         Image(systemName: "checkmark")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(YuriTheme.background)
+                            .transition(.scale(scale: 0.4).combined(with: .opacity))
                     } else {
                         Circle()
                             .strokeBorder(YuriTheme.accent.opacity(0.85), lineWidth: 1.8)
@@ -164,6 +179,7 @@ struct ToBuyView: View {
                 }
                 .frame(width: 36, height: 48)
                 .contentShape(Rectangle())
+                .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.65), value: isCompleting)
             }
             .buttonStyle(YuriPressButtonStyle(scale: 0.88))
             .disabled(isCompleting)
@@ -178,6 +194,7 @@ struct ToBuyView: View {
                 cornerRadius: 6
             )
             .frame(width: 48, height: 72)
+            .shadow(color: .black.opacity(0.32), radius: 4, y: 2)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {

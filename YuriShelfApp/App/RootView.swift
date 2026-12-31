@@ -54,9 +54,25 @@ struct RootView: View {
             }
             .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.isBatchManaging)
 
+            // 底部柔和漸層遮罩：讓滑到毛玻璃膠囊後方的書封與文字自然過渡，不刺眼
+            if !(env.isBatchManaging && env.selectedTab == .bookshelf) {
+                LinearGradient(
+                    stops: [
+                        .init(color: YuriTheme.background.opacity(0), location: 0.0),
+                        .init(color: YuriTheme.background.opacity(0.65), location: 0.55),
+                        .init(color: YuriTheme.background.opacity(0.94), location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 112)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+            }
+
             // 點擊小彈窗外部透明遮罩即順滑收起
             if showAddOptionsSheet && !(env.isBatchManaging && env.selectedTab == .bookshelf) {
-                Color.black.opacity(0.28)
+                Color.black.opacity(0.32)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture {
@@ -142,13 +158,18 @@ struct RootView: View {
                 Button {
                     showPriceSummary = true
                 } label: {
-                    Text("價格整理")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(YuriTheme.textPrimary)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 9)
-                        .background(YuriTheme.surface, in: Capsule())
-                        .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
+                    HStack(spacing: 5) {
+                        Image(systemName: "chart.pie")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(YuriTheme.accent)
+                        Text("價格整理")
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(YuriTheme.textPrimary)
+                    }
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 8.5)
+                    .background(YuriTheme.surface, in: Capsule())
+                    .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
                 }
                 .buttonStyle(YuriPressButtonStyle())
                 .fixedSize()
@@ -374,16 +395,19 @@ struct RootView: View {
                     Image(systemName: isSelected ? "\(icon).fill" : icon)
                         .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
                         .foregroundStyle(isSelected ? YuriTheme.textPrimary : YuriTheme.textSecondary)
+                        .symbolEffect(.bounce.up.byLayer, value: isSelected && !reduceMotion)
                         .frame(height: 22)
 
                     if badgeCount > 0 {
                         Text("\(badgeCount)")
                             .font(.system(size: 9, weight: .bold).monospacedDigit())
                             .foregroundStyle(YuriTheme.background)
+                            .contentTransition(.numericText())
                             .padding(.horizontal, 4.5)
                             .frame(minWidth: 15, minHeight: 15)
                             .background(YuriTheme.accent, in: Capsule())
                             .offset(x: 11, y: -4)
+                            .transition(.scale.combined(with: .opacity))
                     }
                 }
 
@@ -405,7 +429,14 @@ struct RootView: View {
             }
             .frame(minWidth: 66)
             .padding(.horizontal, 6)
-            .padding(.vertical, 2)
+            .padding(.vertical, 3)
+            .background {
+                if isSelected {
+                    Capsule()
+                        .fill(Color.white.opacity(0.08))
+                        .matchedGeometryEffect(id: "dockActivePill", in: dockIndicatorNamespace)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(YuriPressButtonStyle(scale: 0.96))

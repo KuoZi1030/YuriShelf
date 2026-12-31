@@ -205,6 +205,32 @@ struct PurchaseCheckView: View {
                         // 單本精準判定卡片
                         if let inspectedItem {
                             verdictCard(for: inspectedItem, ownedBook: matchedOwnedBook)
+                                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        } else if !isLoading && catalogResults.isEmpty && noticeMessage == nil && inputMode != .scan {
+                            VStack(spacing: 12) {
+                                ZStack {
+                                    Circle()
+                                        .fill(YuriTheme.accentSoft)
+                                        .frame(width: 58, height: 58)
+                                    Image(systemName: "checkmark.shield")
+                                        .font(.system(size: 26, weight: .light))
+                                        .foregroundStyle(YuriTheme.accent)
+                                }
+                                Text("買書前先查一下，不怕重複買")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(YuriTheme.textPrimary)
+                                Text("輸入書名或 ISBN 查詢，或點右下角「＋」切換即時掃描、拍照掃描")
+                                    .font(.caption)
+                                    .foregroundStyle(YuriTheme.textSecondary)
+                                    .multilineTextAlignment(.center)
+                                    .lineSpacing(4)
+                            }
+                            .padding(.horizontal, 22)
+                            .padding(.vertical, 32)
+                            .frame(maxWidth: .infinity)
+                            .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.65), lineWidth: 0.75))
+                            .padding(.top, 8)
                         }
 
                         // 台灣書目擴大搜尋列表（附封面、定價、ISBN、來源，已有標「已有」，依集數由小到大）
@@ -222,6 +248,7 @@ struct PurchaseCheckView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, isEmbeddedTab ? 104 : 24)
+                    .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: inspectedItem?.id)
                 }
             }
             .background(YuriTheme.background)

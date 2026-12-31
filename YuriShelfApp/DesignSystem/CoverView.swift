@@ -12,6 +12,7 @@ struct BookCoverView: View {
     let container: AppGroupContainer
     var cornerRadius: CGFloat = 8
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var loadedImage: UIImage?
     @State private var loadedURLString: String?
 
@@ -84,8 +85,10 @@ struct BookCoverView: View {
             return
         }
         if let fetched = await CoverImageCache.shared.fetchImage(from: url) {
-            loadedImage = fetched
-            loadedURLString = urlStr
+            withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                loadedImage = fetched
+                loadedURLString = urlStr
+            }
         }
     }
 }

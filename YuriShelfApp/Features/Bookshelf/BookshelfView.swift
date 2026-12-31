@@ -61,6 +61,8 @@ struct BookshelfView: View {
         }
         .background(YuriTheme.background)
         .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.isBatchManaging)
+        .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.layoutMode)
+        .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.groupingMode)
         .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: env.batchFeedback)
         .sheet(isPresented: $showFilterSheet) {
             FilterSheetView()
@@ -404,13 +406,19 @@ struct BookshelfView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 // 規格 5.1：系列標題＋本數，書架頁絕不顯示缺集標籤；批量模式加「整組勾選」（嚴格依系列＋類型）
                                 HStack(alignment: .center, spacing: 8) {
+                                    Capsule()
+                                        .fill(YuriTheme.accent.opacity(0.85))
+                                        .frame(width: 3, height: 14)
                                     Text(group.displayTitle)
                                         .font(.subheadline.weight(.bold))
                                         .foregroundStyle(YuriTheme.textPrimary)
                                         .lineLimit(1)
                                     Text("\(group.count) 本")
-                                        .font(.caption.monospacedDigit())
+                                        .font(.caption2.weight(.medium).monospacedDigit())
                                         .foregroundStyle(YuriTheme.textSecondary)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 2)
+                                        .background(YuriTheme.surface, in: Capsule())
                                         .fixedSize()
                                     Spacer(minLength: 4)
                                     if env.isBatchManaging {
@@ -418,7 +426,7 @@ struct BookshelfView: View {
                                             .transition(.opacity.combined(with: .scale(scale: 0.92)))
                                     }
                                 }
-                                .padding(.top, 6)
+                                .padding(.top, 8)
 
                                 booksSectionContent(group.books)
                             }
@@ -753,6 +761,7 @@ private struct BookListRowView: View {
                 cornerRadius: 6
             )
             .frame(width: 52, height: 78)
+            .shadow(color: .black.opacity(0.32), radius: 4, y: 2)
             .overlay(alignment: .topLeading) {
                 if isBatchMode {
                     BatchCheckBadge(isSelected: isSelected)
@@ -856,6 +865,7 @@ private struct BookCoverWallCardView: View {
                 container: container,
                 cornerRadius: 8
             )
+            .shadow(color: .black.opacity(0.36), radius: 6, y: 3)
             .overlay(alignment: .topLeading) {
                 if isBatchMode {
                     BatchCheckBadge(isSelected: isSelected)
