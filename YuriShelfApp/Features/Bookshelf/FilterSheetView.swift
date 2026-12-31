@@ -69,7 +69,8 @@ struct FilterSheetView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
     }
 
     private func filterSection<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -101,9 +102,9 @@ struct FilterSheetView: View {
                         Spacer(minLength: 2)
                         Text("\(option.count)")
                             .font(.caption2.monospacedDigit())
-                            .foregroundStyle(isSelected ? YuriTheme.background.opacity(0.85) : YuriTheme.textTertiary)
+                            .foregroundStyle(isSelected ? YuriTheme.onAccent.opacity(0.85) : YuriTheme.textTertiary)
                     }
-                    .foregroundStyle(isSelected ? YuriTheme.background : YuriTheme.textPrimary)
+                    .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.textPrimary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity)

@@ -114,11 +114,18 @@ public enum PurchaseCheckMatcher {
                     orderedCatalogResults: reordered
                 )
             } else {
-                // 未指定集數（僅搜系列名）：挑選系列最相符項目，保留清單原本集數由小到大排序
+                // 未指定集數（僅搜系列名）：依系列相關度分層置頂，同層保留集數由小到大排序
+                let relevanceOrdered = scored.sorted { lhs, rhs in
+                    let lhsTier = relevanceTier(for: lhs.item.series, queryNorm: querySeriesNorm)
+                    let rhsTier = relevanceTier(for: rhs.item.series, queryNorm: querySeriesNorm)
+                    if lhsTier != rhsTier { return lhsTier > rhsTier }
+                    return lhs.index < rhs.index
+                }.map(\.item)
+
                 let best = scored.max { lhs, rhs in
                     if lhs.score != rhs.score { return lhs.score < rhs.score }
                     return lhs.index > rhs.index
-                }?.item ?? results[0]
+                }?.item ?? relevanceOrdered[0]
 
                 let owned = DuplicateDetector.findDuplicate(
                     isbn: best.isbn,
@@ -130,7 +137,7 @@ public enum PurchaseCheckMatcher {
                 return Selection(
                     inspectedItem: best,
                     matchedOwnedBook: owned,
-                    orderedCatalogResults: results
+                    orderedCatalogResults: relevanceOrdered
                 )
             }
         }
@@ -214,6 +221,13 @@ public enum PurchaseCheckMatcher {
         if candNorm == queryNorm { return 100 }
         if candNorm.hasPrefix(queryNorm) || queryNorm.hasPrefix(candNorm) { return 70 }
         if candNorm.contains(queryNorm) || queryNorm.contains(candNorm) { return 40 }
+        return 0
+    }
+
+    private static func relevanceTier(for series: String, queryNorm: String) -> Int {
+        let score = seriesMatchScore(candidate: series, queryNorm: queryNorm)
+        if score >= 70 { return 2 }
+        if score >= 40 { return 1 }
         return 0
     }
 

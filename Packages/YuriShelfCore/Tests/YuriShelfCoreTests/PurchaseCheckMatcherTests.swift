@@ -73,4 +73,33 @@ struct PurchaseCheckMatcherTests {
         #expect(AuthorNormalizer.clean("入間人間 / □□") == "入間人間")
         #expect(AuthorNormalizer.clean("入間人間、のん") == "入間人間、のん")
     }
+
+    @Test("僅搜尋系列名時會將相符系列置頂於無關書目之前")
+    func seriesQueryFloatsRelevantSeriesAboveUnrelatedResults() {
+        let unrelated = BookLookupResult(
+            isbn: "9789863195306",
+            found: true,
+            title: "人間紀錄超殘虐愛神",
+            series: "人間紀錄超殘虐愛神",
+            volume: "2",
+            source: "墊腳石"
+        )
+        let targetVol4 = BookLookupResult(
+            isbn: "9786264005258",
+            found: true,
+            title: "姊姊的摯友，我的戀人",
+            series: "姊姊的摯友，我的戀人",
+            volume: "4",
+            source: "金石堂"
+        )
+
+        let selection = PurchaseCheckMatcher.selectBestMatch(
+            for: "姊姊的摯友",
+            from: [unrelated, targetVol4],
+            ownedBooks: []
+        )
+
+        #expect(selection.orderedCatalogResults.first?.isbn == "9786264005258")
+        #expect(selection.inspectedItem?.isbn == "9786264005258")
+    }
 }

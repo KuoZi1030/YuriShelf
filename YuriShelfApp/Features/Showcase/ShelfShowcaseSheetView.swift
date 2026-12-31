@@ -158,7 +158,8 @@ struct ShelfShowcaseSheetView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
     }
 
     // MARK: - Live Poster Preview
@@ -267,7 +268,7 @@ struct ShelfShowcaseSheetView: View {
                                 Text(theme.rawValue)
                                     .font(.caption.weight(.semibold))
                             }
-                            .foregroundStyle(isSelected ? YuriTheme.background : YuriTheme.textPrimary)
+                            .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.textPrimary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
                             .background(isSelected ? YuriTheme.accent : YuriTheme.surfaceElevated, in: Capsule())
@@ -292,7 +293,7 @@ struct ShelfShowcaseSheetView: View {
                         } label: {
                             Text("\(cols) 欄")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(isSelected ? YuriTheme.background : YuriTheme.textPrimary)
+                                .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.textPrimary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 8)
                                 .background(isSelected ? YuriTheme.accent : YuriTheme.surfaceElevated, in: Capsule())
@@ -337,7 +338,7 @@ struct ShelfShowcaseSheetView: View {
         } label: {
             Text(label)
                 .font(.caption.weight(.medium))
-                .foregroundStyle(isSelected ? YuriTheme.background : YuriTheme.textPrimary)
+                .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.textPrimary)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
@@ -393,7 +394,7 @@ struct ShelfShowcaseSheetView: View {
                         Text("分享圖片")
                             .font(.subheadline.weight(.semibold))
                     }
-                    .foregroundStyle(YuriTheme.background)
+                    .foregroundStyle(YuriTheme.onAccent)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 13)
                     .background(YuriTheme.accent, in: Capsule())
@@ -491,7 +492,7 @@ struct ShelfShowcaseSheetView: View {
             }) { success, error in
                 Task { @MainActor in
                     if success {
-                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        YuriHaptics.notify(.success)
                         showSaveResult("已將高畫質曬書架圖片儲存至相簿！", isError: false)
                     } else {
                         showSaveResult("儲存失敗：\(error?.localizedDescription ?? "請改用分享圖片")", isError: true)

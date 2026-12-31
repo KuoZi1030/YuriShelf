@@ -23,9 +23,12 @@ struct BookshelfView: View {
     @State private var showBatchScanner = false
     @State private var showBatchEditSheet = false
     @State private var showBatchDeleteSheet = false
-    @State private var showBackupRestoreSheet = false
-    @State private var showShowcaseSheet = false
     @State private var activeSwipeRowID: UUID?
+    @State private var batchBookFrames: [UUID: CGRect] = [:]
+    @State private var isScrubSelecting = false
+    @State private var scrubTargetSelected: Bool?
+    @State private var scrubTouchedIDs: Set<UUID> = []
+    @State private var scrubLastY: CGFloat?
     @FocusState private var isSearchFieldFocused: Bool
 
     private var gridColumnSpacing: CGFloat {
@@ -64,6 +67,13 @@ struct BookshelfView: View {
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
 
+            if let deleted = env.lastDeletedBook, !env.isBatchManaging {
+                deletedBookUndoToast(deleted)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 86)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+
             if env.isBatchManaging {
                 batchBottomActionBar
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -74,6 +84,7 @@ struct BookshelfView: View {
         .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.layoutMode)
         .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.groupingMode)
         .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: env.batchFeedback)
+        .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.lastDeletedBook?.id)
         .sheet(isPresented: $showFilterSheet) {
             FilterSheetView()
                 .environmentObject(env)
@@ -96,14 +107,6 @@ struct BookshelfView: View {
         }
         .sheet(isPresented: $showManualAdd) {
             BookFormView(mode: .create(prefill: nil))
-                .environmentObject(env)
-        }
-        .sheet(isPresented: $showBackupRestoreSheet) {
-            BackupRestoreSheetView()
-                .environmentObject(env)
-        }
-        .sheet(isPresented: $showShowcaseSheet) {
-            ShelfShowcaseSheetView()
                 .environmentObject(env)
         }
         .fullScreenCover(isPresented: $showSingleScanner) {
@@ -228,7 +231,7 @@ struct BookshelfView: View {
                 Image(systemName: "checklist")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(
-                        env.isBatchManaging ? YuriTheme.background : (env.books.isEmpty ? YuriTheme.textTertiary : YuriTheme.textSecondary)
+                        env.isBatchManaging ? YuriTheme.onAccent : (env.books.isEmpty ? YuriTheme.textTertiary : YuriTheme.textSecondary)
                     )
                     .frame(width: 34, height: 34)
                     .background(
@@ -302,21 +305,6 @@ struct BookshelfView: View {
                     }
                 }
 
-                Section("收藏與資料") {
-                    Button {
-                        showShowcaseSheet = true
-                    } label: {
-                        Label("曬書架分享圖", systemImage: "photo.on.rectangle.angled")
-                    }
-                    .disabled(env.books.isEmpty)
-
-                    Button {
-                        showBackupRestoreSheet = true
-                    } label: {
-                        Label("備份與還原", systemImage: "externaldrive.badge.icloud")
-                    }
-                }
-
                 if env.bookshelfDisplayOptions.isCustomized {
                     Section {
                         Button("恢復預設顯示") {
@@ -363,7 +351,7 @@ struct BookshelfView: View {
                     if env.filterCriteria.activeFilterCount > 0 {
                         Text("\(env.filterCriteria.activeFilterCount)")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(YuriTheme.background)
+                            .foregroundStyle(YuriTheme.onAccent)
                             .padding(.horizontal, 5)
                             .frame(minWidth: 16, minHeight: 16)
                             .background(YuriTheme.accent, in: Capsule())
@@ -529,77 +517,106 @@ struct BookshelfView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    if env.groupingMode == .all {
-                        booksSectionContent(env.filteredBooks)
-                    } else {
-                        ForEach(env.groupedFilteredBooks) { group in
-                            let isCollapsed = env.collapsedSeriesKeys.contains(group.id)
-                            VStack(alignment: .leading, spacing: 0) {
-                                // 規格 5.1：系列標題＋本數（點擊可折疊／展開），實色底＋高 zIndex 防止卡片溢出重疊
-                                HStack(alignment: .center, spacing: 8) {
-                                    Button {
-                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
-                                            env.toggleSeriesCollapsed(group.id)
-                                        }
-                                    } label: {
-                                        HStack(alignment: .center, spacing: 7) {
-                                            Capsule()
-                                                .fill(YuriTheme.accent.opacity(isCollapsed ? 0.45 : 0.85))
-                                                .frame(width: 3, height: 14)
-                                            Image(systemName: "chevron.down")
-                                                .font(.system(size: 10.5, weight: .bold))
-                                                .foregroundStyle(isCollapsed ? YuriTheme.textTertiary : YuriTheme.textSecondary)
-                                                .rotationEffect(.degrees(isCollapsed ? -90 : 0))
-                                            Text(group.displayTitle)
-                                                .font(.subheadline.weight(.bold))
-                                                .foregroundStyle(YuriTheme.textPrimary)
-                                                .lineLimit(1)
-                                            Text("\(group.count) 本")
-                                                .font(.caption2.weight(.medium).monospacedDigit())
-                                                .foregroundStyle(YuriTheme.textSecondary)
-                                                .padding(.horizontal, 7)
-                                                .padding(.vertical, 2)
-                                                .background(YuriTheme.surface, in: Capsule())
-                                                .fixedSize()
-                                            Spacer(minLength: 4)
-                                        }
-                                        .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("\(group.displayTitle)，共 \(group.count) 本，\(isCollapsed ? "已收合，點一下展開" : "已展開，點一下收合")")
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 10) {
+                        Color.clear
+                            .frame(height: 0.1)
+                            .id("bookshelfTop")
 
-                                    if env.isBatchManaging {
-                                        groupBatchToggleButton(for: group)
-                                            .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                        if env.groupingMode == .all {
+                            booksSectionContent(env.filteredBooks)
+                        } else {
+                            ForEach(env.groupedFilteredBooks) { group in
+                                let isCollapsed = env.collapsedSeriesKeys.contains(group.id)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    // 規格 5.1：系列標題＋本數（點擊可折疊／展開），實色底＋高 zIndex 防止卡片溢出重疊
+                                    HStack(alignment: .center, spacing: 8) {
+                                        Button {
+                                            YuriHaptics.impact(.light)
+                                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+                                                env.toggleSeriesCollapsed(group.id)
+                                            }
+                                        } label: {
+                                            HStack(alignment: .center, spacing: 7) {
+                                                Capsule()
+                                                    .fill(YuriTheme.accent.opacity(isCollapsed ? 0.45 : 0.85))
+                                                    .frame(width: 3, height: 14)
+                                                Image(systemName: "chevron.down")
+                                                    .font(.system(size: 10.5, weight: .bold))
+                                                    .foregroundStyle(isCollapsed ? YuriTheme.textTertiary : YuriTheme.textSecondary)
+                                                    .rotationEffect(.degrees(isCollapsed ? -90 : 0))
+                                                Text(group.displayTitle)
+                                                    .font(.subheadline.weight(.bold))
+                                                    .foregroundStyle(YuriTheme.textPrimary)
+                                                    .lineLimit(1)
+                                                Text("\(group.count) 本")
+                                                    .font(.caption2.weight(.medium).monospacedDigit())
+                                                    .foregroundStyle(YuriTheme.textSecondary)
+                                                    .padding(.horizontal, 7)
+                                                    .padding(.vertical, 2)
+                                                    .background(YuriTheme.surface, in: Capsule())
+                                                    .fixedSize()
+                                                Spacer(minLength: 4)
+                                            }
+                                            .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("\(group.displayTitle)，共 \(group.count) 本，\(isCollapsed ? "已收合，點一下展開" : "已展開，點一下收合")")
+
+                                        if env.isBatchManaging {
+                                            groupBatchToggleButton(for: group)
+                                                .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                                        }
+                                    }
+                                    .padding(.top, 8)
+                                    .padding(.bottom, isCollapsed ? 4 : 8)
+                                    .background(YuriTheme.background)
+                                    .zIndex(2)
+
+                                    if !isCollapsed {
+                                        booksSectionContent(group.books)
+                                            .compositingGroup()
+                                            .transition(.opacity)
+                                            .zIndex(1)
                                     }
                                 }
-                                .padding(.top, 8)
-                                .padding(.bottom, isCollapsed ? 4 : 8)
-                                .background(YuriTheme.background)
-                                .zIndex(2)
-
-                                if !isCollapsed {
-                                    booksSectionContent(group.books)
-                                        .compositingGroup()
-                                        .transition(.opacity)
-                                        .zIndex(1)
-                                }
+                                .clipped()
+                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isCollapsed)
                             }
-                            .clipped()
-                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isCollapsed)
                         }
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+                    .padding(.bottom, env.isBatchManaging ? 16 : 96)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, env.isBatchManaging ? 16 : 96)
-            }
-            .refreshable {
-                // 下拉重新整理僅刷新資料，保留分組、版面與篩選狀態
-                await env.refreshAllPreservingState()
+                .coordinateSpace(name: "bookshelfScrollSpace")
+                .onPreferenceChange(BatchBookFramePreferenceKey.self) { frames in
+                    if env.isBatchManaging {
+                        batchBookFrames = frames
+                    }
+                }
+                .overlay(alignment: .leading) {
+                    if env.isBatchManaging {
+                        batchLeftScrubZone
+                    }
+                }
+                .onChange(of: env.isBatchManaging) { _, managing in
+                    if !managing {
+                        resetBatchScrubState()
+                        batchBookFrames = [:]
+                    }
+                }
+                .onChange(of: env.scrollToTopToken) { _, _ in
+                    guard env.selectedTab == .bookshelf else { return }
+                    withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
+                        scrollProxy.scrollTo("bookshelfTop", anchor: .top)
+                    }
+                }
+                .refreshable {
+                    // 下拉重新整理僅刷新資料，保留分組、版面與篩選狀態
+                    await env.refreshAllPreservingState()
+                }
             }
         }
     }
@@ -607,15 +624,11 @@ struct BookshelfView: View {
     @ViewBuilder
     private func booksSectionContent(_ books: [Book]) -> some View {
         if env.layoutMode == .list {
+            let canSwipeDelete = env.isSwipeDeleteEnabled
             LazyVStack(spacing: 8) {
                 ForEach(books) { book in
-                    YuriSwipeRow(
-                        rowID: book.id,
-                        activeRowID: $activeSwipeRowID,
-                        isDisabled: env.isBatchManaging,
-                        reduceMotion: reduceMotion,
-                        leadingAction: nil,
-                        trailingActions: [
+                    let actions: [YuriSwipeAction] = canSwipeDelete
+                        ? [
                             YuriSwipeAction(
                                 title: "編輯",
                                 systemImage: "pencil",
@@ -625,14 +638,36 @@ struct BookshelfView: View {
                                 editingBook = book
                             },
                             YuriSwipeAction(
-                                title: "刪除",
+                                title: "移除",
                                 systemImage: "trash",
                                 tint: YuriTheme.danger,
                                 foreground: Color.white
                             ) {
-                                deletingBook = book
+                                YuriHaptics.notify(.warning)
+                                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                                    env.quickDeleteBookWithUndo(book)
+                                }
                             }
                         ]
+                        : [
+                            YuriSwipeAction(
+                                title: "編輯",
+                                systemImage: "pencil",
+                                tint: YuriTheme.surfaceElevated,
+                                foreground: YuriTheme.textPrimary
+                            ) {
+                                editingBook = book
+                            }
+                        ]
+
+                    YuriSwipeRow(
+                        rowID: book.id,
+                        activeRowID: $activeSwipeRowID,
+                        isDisabled: env.isBatchManaging,
+                        reduceMotion: reduceMotion,
+                        leadingAction: nil,
+                        trailingActions: actions,
+                        allowsFullTrailingSwipe: canSwipeDelete
                     ) {
                         BookListRowView(
                             book: book,
@@ -653,6 +688,16 @@ struct BookshelfView: View {
                             onEdit: { editingBook = book },
                             onDelete: { deletingBook = book }
                         )
+                        .background {
+                            if env.isBatchManaging {
+                                GeometryReader { proxy in
+                                    Color.clear.preference(
+                                        key: BatchBookFramePreferenceKey.self,
+                                        value: [book.id: proxy.frame(in: .named("bookshelfScrollSpace"))]
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -671,6 +716,16 @@ struct BookshelfView: View {
                         onEdit: { editingBook = book },
                         onDelete: { deletingBook = book }
                     )
+                    .background {
+                        if env.isBatchManaging {
+                            GeometryReader { proxy in
+                                Color.clear.preference(
+                                    key: BatchBookFramePreferenceKey.self,
+                                    value: [book.id: proxy.frame(in: .named("bookshelfScrollSpace"))]
+                                )
+                            }
+                        }
+                    }
                 }
             }
             .animation(YuriTheme.springAnimation(reduceMotion: reduceMotion), value: env.bookshelfDisplayOptions.coverWallColumns)
@@ -679,13 +734,149 @@ struct BookshelfView: View {
 
     private func handleBookTap(_ book: Book) {
         if env.isBatchManaging {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            YuriHaptics.impact(.light)
             withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
                 env.toggleSelection(for: book.id)
             }
         } else {
             selectedBookForDetail = book
         }
+    }
+
+    // MARK: - Batch Mode Left-Zone Drag Multi-Select
+
+    /// 批量管理模式左側快速連選感應區（涵蓋左側封面與勾選圈；右側書名區仍可正常上下捲動）。
+    private var batchLeftScrubZone: some View {
+        ZStack(alignment: .leading) {
+            Color.clear
+                .frame(width: 74)
+                .contentShape(Rectangle())
+
+            if isScrubSelecting {
+                Capsule()
+                    .fill(YuriTheme.accent.opacity(0.75))
+                    .frame(width: 3.5)
+                    .padding(.vertical, 10)
+                    .padding(.leading, 3)
+                    .transition(.opacity)
+            }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .named("bookshelfScrollSpace"))
+                .onChanged { value in
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    let moved = hypot(dx, dy)
+                    if !isScrubSelecting && moved >= 8 {
+                        withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                            isScrubSelecting = true
+                        }
+                    }
+                    guard isScrubSelecting else { return }
+                    applyBatchScrub(at: value.location)
+                }
+                .onEnded { value in
+                    let moved = hypot(value.translation.width, value.translation.height)
+                    if !isScrubSelecting && moved < 8 {
+                        // 輕點左側封面／勾選圈：直接切換該本勾選
+                        if let tappedID = bookID(at: value.location) {
+                            YuriHaptics.impact(.light)
+                            withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                                env.toggleSelection(for: tappedID)
+                            }
+                        }
+                    } else if isScrubSelecting {
+                        applyBatchScrub(at: value.location)
+                    }
+                    resetBatchScrubState()
+                }
+        )
+    }
+
+    private func bookID(at point: CGPoint) -> UUID? {
+        batchBookFrames.first { _, frame in
+            frame.insetBy(dx: -8, dy: -4).contains(point)
+        }?.key
+    }
+
+    private func applyBatchScrub(at location: CGPoint) {
+        let hitIDs: [UUID]
+        if env.layoutMode == .list {
+            let minY = min(scrubLastY ?? location.y, location.y)
+            let maxY = max(scrubLastY ?? location.y, location.y)
+            hitIDs = batchBookFrames
+                .filter { _, frame in frame.maxY >= minY && frame.minY <= maxY }
+                .sorted { $0.value.minY < $1.value.minY }
+                .map(\.key)
+        } else {
+            // 封面牆：起手在左側區，滑動中可橫跨各欄命中任意卡片
+            hitIDs = batchBookFrames
+                .filter { _, frame in frame.insetBy(dx: -6, dy: -4).contains(location) }
+                .map(\.key)
+        }
+        scrubLastY = location.y
+
+        guard !hitIDs.isEmpty else { return }
+
+        if scrubTargetSelected == nil, let firstID = hitIDs.first {
+            // 首本未勾選 → 本次滑動全選；首本已勾選 → 本次滑動全取消
+            scrubTargetSelected = !env.selectedBookIDs.contains(firstID)
+        }
+
+        guard let targetSelected = scrubTargetSelected else { return }
+        var changedCount = 0
+        withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+            for id in hitIDs where !scrubTouchedIDs.contains(id) {
+                scrubTouchedIDs.insert(id)
+                if targetSelected {
+                    if env.selectedBookIDs.insert(id).inserted {
+                        changedCount += 1
+                    }
+                } else {
+                    if env.selectedBookIDs.remove(id) != nil {
+                        changedCount += 1
+                    }
+                }
+            }
+        }
+        if changedCount > 0 {
+            YuriHaptics.selection()
+        }
+    }
+
+    private func resetBatchScrubState() {
+        withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+            isScrubSelecting = false
+        }
+        scrubTargetSelected = nil
+        scrubTouchedIDs.removeAll()
+        scrubLastY = nil
+    }
+
+    private func deletedBookUndoToast(_ book: Book) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "trash.circle.fill")
+                .font(.subheadline)
+                .foregroundStyle(YuriTheme.danger)
+            Text("已移除《\(book.displayTitleWithVolume)》")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(YuriTheme.textPrimary)
+                .lineLimit(1)
+            Spacer(minLength: 6)
+            Button("復原") {
+                YuriHaptics.impact(.light)
+                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    env.undoQuickDeleteBook()
+                }
+            }
+            .font(.caption.weight(.bold))
+            .foregroundStyle(YuriTheme.accent)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(YuriTheme.surfaceElevated, in: Capsule())
+        .overlay(Capsule().strokeBorder(YuriTheme.accentBorder, lineWidth: 0.9))
+        .shadow(color: .black.opacity(0.32), radius: 12, y: 5)
     }
 
     private func groupBatchToggleButton(for group: SeriesGroup) -> some View {
@@ -712,13 +903,13 @@ struct BookshelfView: View {
         case .all:
             title = "已全選"
             icon = "checkmark.circle.fill"
-            foreground = YuriTheme.background
+            foreground = YuriTheme.onAccent
             background = YuriTheme.accent
             border = YuriTheme.accent
         }
 
         return Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            YuriHaptics.impact(.light)
             withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
                 env.toggleGroupSelection(group)
             }
@@ -900,7 +1091,7 @@ struct BookshelfView: View {
                     Text("批次掃描")
                         .font(.system(size: 14, weight: .semibold))
                 }
-                .foregroundStyle(YuriTheme.background)
+                .foregroundStyle(YuriTheme.onAccent)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .frame(maxWidth: .infinity)
@@ -1208,5 +1399,13 @@ private struct BookCoverWallCardView: View {
         .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: isBatchMode)
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
+    }
+}
+
+private struct BatchBookFramePreferenceKey: PreferenceKey {
+    static var defaultValue: [UUID: CGRect] = [:]
+
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
     }
 }

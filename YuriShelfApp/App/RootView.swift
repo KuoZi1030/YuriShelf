@@ -12,6 +12,7 @@ struct RootView: View {
     @Namespace private var dockIndicatorNamespace
 
     @State private var showPriceSummary = false
+    @State private var showSettingsSheet = false
     @State private var showAddOptionsSheet = false
     @State private var addDestination: BookSaveDestination = .bookshelf
     @State private var purchaseCheckTriggerID = UUID()
@@ -106,7 +107,8 @@ struct RootView: View {
             }
         }
         .background(YuriTheme.background.ignoresSafeArea())
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
         .onChange(of: env.selectedTab) { _, _ in
             if showAddOptionsSheet {
                 withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
@@ -116,6 +118,10 @@ struct RootView: View {
         }
         .sheet(isPresented: $showPriceSummary) {
             PriceSummaryView()
+                .environmentObject(env)
+        }
+        .sheet(isPresented: $showSettingsSheet) {
+            SettingsSheetView()
                 .environmentObject(env)
         }
         .sheet(isPresented: $showManualAdd) {
@@ -136,47 +142,72 @@ struct RootView: View {
 
     private var compactHeader: some View {
         HStack(alignment: .center, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("我的書架")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(YuriTheme.textSecondary)
-                Text("\(env.books.count)")
-                    .font(.system(size: 28, weight: .bold, design: .serif))
-                    .monospacedDigit()
-                    .foregroundStyle(YuriTheme.textPrimary)
-                    .contentTransition(.numericText())
-                Text("本")
-                    .font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(YuriTheme.textSecondary)
+            // B3：點擊頂部「我的書架 N 本」一鍵順滑回到頂端
+            Button {
+                YuriHaptics.impact(.light)
+                env.requestScrollToTop()
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("我的書架")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(YuriTheme.textSecondary)
+                    Text("\(env.books.count)")
+                        .font(.system(size: 28, weight: .bold, design: .serif))
+                        .monospacedDigit()
+                        .foregroundStyle(YuriTheme.textPrimary)
+                        .contentTransition(.numericText())
+                    Text("本")
+                        .font(.system(size: 14, weight: .regular))
+                        .foregroundStyle(YuriTheme.textSecondary)
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
+            .accessibilityLabel("我的書架共 \(env.books.count) 本，點一下回到頂部")
 
             Spacer(minLength: 4)
 
-            // 頂部右側提供「價格整理」入口（「購買檢查」已整合進底部浮動膠囊）
-            if env.selectedTab == .bookshelf {
-                Button {
-                    showPriceSummary = true
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "chart.pie")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(YuriTheme.accent)
-                        Text("價格整理")
-                            .font(.system(size: 13.5, weight: .medium))
-                            .foregroundStyle(YuriTheme.textPrimary)
+            // 頂部右側提供「價格整理」（書架分頁）＋「系統設定」圓形入口（三頁皆可一鍵進入）
+            HStack(spacing: 8) {
+                if env.selectedTab == .bookshelf {
+                    Button {
+                        showPriceSummary = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "chart.pie")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(YuriTheme.accent)
+                            Text("價格整理")
+                                .font(.system(size: 13.5, weight: .medium))
+                                .foregroundStyle(YuriTheme.textPrimary)
+                        }
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 8.5)
+                        .background(YuriTheme.surface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
                     }
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 8.5)
-                    .background(YuriTheme.surface, in: Capsule())
-                    .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
+                    .buttonStyle(YuriPressButtonStyle())
+                    .fixedSize()
+                }
+
+                Button {
+                    YuriHaptics.impact(.light)
+                    showSettingsSheet = true
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 14.5, weight: .medium))
+                        .foregroundStyle(YuriTheme.textSecondary)
+                        .frame(width: 35, height: 35)
+                        .background(YuriTheme.surface, in: Circle())
+                        .overlay(Circle().strokeBorder(YuriTheme.border, lineWidth: 1))
                 }
                 .buttonStyle(YuriPressButtonStyle())
-                .fixedSize()
-                .opacity(env.isBatchManaging ? 0 : 1)
-                .allowsHitTesting(!env.isBatchManaging)
-                .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: env.isBatchManaging)
+                .accessibilityLabel("系統設定")
             }
+            .opacity(env.isBatchManaging && env.selectedTab == .bookshelf ? 0 : 1)
+            .allowsHitTesting(!(env.isBatchManaging && env.selectedTab == .bookshelf))
+            .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: env.isBatchManaging)
         }
         .padding(.horizontal, 16)
         .padding(.top, 10)
@@ -213,17 +244,17 @@ struct RootView: View {
             .background {
                 Capsule()
                     .fill(.ultraThinMaterial)
-                    .overlay(Capsule().fill(Color(hex: 0x1A1715).opacity(0.68)))
+                    .overlay(Capsule().fill(YuriTheme.dockGlassTint))
             }
             .overlay(
                 Capsule()
-                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.9)
+                    .strokeBorder(YuriTheme.glassBorder, lineWidth: 0.9)
             )
-            .shadow(color: Color.black.opacity(0.48), radius: 18, x: 0, y: 8)
+            .shadow(color: Color.black.opacity(0.28), radius: 18, x: 0, y: 8)
 
             // 右側獨立圓形「＋」按鈕：依目前所在分頁決定歸屬（書架 → 加入書架；待買清單 → 加入待買），點開彈出上方精緻小選單
             Button {
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                YuriHaptics.impact(.medium)
                 addDestination = (env.selectedTab == .toBuy) ? .toBuy : .bookshelf
                 withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                     showAddOptionsSheet.toggle()
@@ -231,7 +262,7 @@ struct RootView: View {
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 21, weight: .semibold))
-                    .foregroundStyle(YuriTheme.background)
+                    .foregroundStyle(YuriTheme.onAccent)
                     .rotationEffect(.degrees(showAddOptionsSheet ? 45 : 0))
                     .frame(width: 54, height: 54)
                     .background(YuriTheme.accent, in: Circle())
@@ -240,7 +271,7 @@ struct RootView: View {
                             .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
                     )
                     .shadow(color: YuriTheme.accent.opacity(0.32), radius: 14, x: 0, y: 6)
-                    .shadow(color: Color.black.opacity(0.45), radius: 10, x: 0, y: 6)
+                    .shadow(color: Color.black.opacity(0.28), radius: 10, x: 0, y: 6)
             }
             .buttonStyle(YuriPressButtonStyle(scale: 0.92))
             .accessibilityLabel(showAddOptionsSheet ? "關閉新增選單" : (env.selectedTab == .toBuy ? "加入待買清單" : "新增書籍到書架"))
@@ -274,7 +305,7 @@ struct RootView: View {
                 }
 
                 Divider()
-                    .overlay(Color.white.opacity(0.08))
+                    .overlay(YuriTheme.border.opacity(0.65))
                     .padding(.horizontal, 12)
 
                 popupOptionRow(
@@ -288,7 +319,7 @@ struct RootView: View {
                 }
 
                 Divider()
-                    .overlay(Color.white.opacity(0.08))
+                    .overlay(YuriTheme.border.opacity(0.65))
                     .padding(.horizontal, 12)
 
                 popupOptionRow(
@@ -311,7 +342,7 @@ struct RootView: View {
                 }
 
                 Divider()
-                    .overlay(Color.white.opacity(0.08))
+                    .overlay(YuriTheme.border.opacity(0.65))
                     .padding(.horizontal, 12)
 
                 popupOptionRow(
@@ -324,7 +355,7 @@ struct RootView: View {
                 }
 
                 Divider()
-                    .overlay(Color.white.opacity(0.08))
+                    .overlay(YuriTheme.border.opacity(0.65))
                     .padding(.horizontal, 12)
 
                 popupOptionRow(
@@ -344,14 +375,14 @@ struct RootView: View {
                 .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color(hex: 0x1E1B19).opacity(0.84))
+                        .fill(YuriTheme.popupGlassTint)
                 )
         }
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.9)
+                .strokeBorder(YuriTheme.glassBorder, lineWidth: 0.9)
         )
-        .shadow(color: Color.black.opacity(0.5), radius: 18, x: 0, y: 8)
+        .shadow(color: Color.black.opacity(0.28), radius: 18, x: 0, y: 8)
     }
 
     private func popupOptionRow(
@@ -361,7 +392,7 @@ struct RootView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            YuriHaptics.impact(.light)
             action()
         } label: {
             HStack(spacing: 11) {
@@ -385,7 +416,7 @@ struct RootView: View {
         let isSelected = (env.selectedTab == tab)
         return Button {
             guard env.selectedTab != tab else { return }
-            UISelectionFeedbackGenerator().selectionChanged()
+            YuriHaptics.selection()
             withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                 env.selectedTab = tab
             }
@@ -401,7 +432,7 @@ struct RootView: View {
                     if badgeCount > 0 {
                         Text("\(badgeCount)")
                             .font(.system(size: 9, weight: .bold).monospacedDigit())
-                            .foregroundStyle(YuriTheme.background)
+                            .foregroundStyle(YuriTheme.onAccent)
                             .contentTransition(.numericText())
                             .padding(.horizontal, 4.5)
                             .frame(minWidth: 15, minHeight: 15)
@@ -416,7 +447,7 @@ struct RootView: View {
                     .foregroundStyle(isSelected ? YuriTheme.textPrimary : YuriTheme.textSecondary)
                     .lineLimit(1)
 
-                // 選中白色短橫線指示器（貼合毛玻璃膠囊風格）
+                // 選中短橫線指示器（貼合毛玻璃膠囊風格）
                 Capsule()
                     .fill(isSelected ? YuriTheme.textPrimary : Color.clear)
                     .frame(width: 16, height: 2.5)
@@ -433,7 +464,7 @@ struct RootView: View {
             .background {
                 if isSelected {
                     Capsule()
-                        .fill(Color.white.opacity(0.08))
+                        .fill(YuriTheme.textPrimary.opacity(0.08))
                         .matchedGeometryEffect(id: "dockActivePill", in: dockIndicatorNamespace)
                 }
             }
@@ -463,12 +494,18 @@ struct RootView: View {
             .buttonStyle(YuriPressButtonStyle(scale: 0.96))
             .fixedSize()
 
-            Text("已選 \(env.selectedBookIDs.count) 本")
-                .font(.system(size: 14, weight: .semibold).monospacedDigit())
-                .foregroundStyle(env.selectedBookIDs.isEmpty ? YuriTheme.textSecondary : YuriTheme.accent)
-                .contentTransition(.numericText())
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("已選 \(env.selectedBookIDs.count) 本")
+                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(env.selectedBookIDs.isEmpty ? YuriTheme.textSecondary : YuriTheme.accent)
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Text("滑動左側可連選")
+                    .font(.system(size: 10))
+                    .foregroundStyle(YuriTheme.textTertiary)
+                    .lineLimit(1)
+            }
 
             Spacer(minLength: 4)
 

@@ -27,23 +27,26 @@ struct YuriSwipeAction {
     }
 }
 
-struct YuriSwipeRow<Content: View>: View {
-    let rowID: UUID
-    @Binding var activeRowID: UUID?
+struct YuriSwipeRow<RowID: Hashable, Content: View>: View {
+    let rowID: RowID
+    @Binding var activeRowID: RowID?
     let isDisabled: Bool
     let reduceMotion: Bool
     let leadingAction: YuriSwipeAction?
     let trailingActions: [YuriSwipeAction]
+    var allowsFullTrailingSwipe: Bool = false
     @ViewBuilder let content: () -> Content
 
     @State private var settledOffset: CGFloat = 0
     @State private var dragDelta: CGFloat = 0
     @State private var isHorizontalDragging = false
     @State private var didTriggerLeadingHaptic = false
+    @State private var didTriggerTrailingHaptic = false
 
     private let buttonWidth: CGFloat = 68
     private let leadingRevealWidth: CGFloat = 88
     private let leadingFullSwipeThreshold: CGFloat = 136
+    private let trailingFullSwipeThreshold: CGFloat = 178
 
     private var trailingRevealWidth: CGFloat {
         CGFloat(trailingActions.count) * buttonWidth + CGFloat(max(trailingActions.count - 1, 0)) * 6 + 8
@@ -52,7 +55,8 @@ struct YuriSwipeRow<Content: View>: View {
     private var currentOffset: CGFloat {
         let raw = settledOffset + dragDelta
         let maxLeading: CGFloat = leadingAction != nil ? 156 : 0
-        let maxTrailing: CGFloat = trailingActions.isEmpty ? 0 : -(trailingRevealWidth + 24)
+        let maxTrailingAllowance: CGFloat = allowsFullTrailingSwipe ? max(trailingRevealWidth + 72, trailingFullSwipeThreshold + 24) : (trailingRevealWidth + 24)
+        let maxTrailing: CGFloat = trailingActions.isEmpty ? 0 : -maxTrailingAllowance
         return min(max(raw, maxTrailing), maxLeading)
     }
 
@@ -163,9 +167,18 @@ struct YuriSwipeRow<Content: View>: View {
                     let total = settledOffset + dx
                     if total >= leadingFullSwipeThreshold && !didTriggerLeadingHaptic {
                         didTriggerLeadingHaptic = true
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        YuriHaptics.impact(.medium)
                     } else if total < leadingFullSwipeThreshold - 16 {
                         didTriggerLeadingHaptic = false
+                    }
+                }
+                if allowsFullTrailingSwipe, !trailingActions.isEmpty {
+                    let total = settledOffset + dx
+                    if total <= -trailingFullSwipeThreshold && !didTriggerTrailingHaptic {
+                        didTriggerTrailingHaptic = true
+                        YuriHaptics.impact(.medium)
+                    } else if total > -(trailingFullSwipeThreshold - 16) {
+                        didTriggerTrailingHaptic = false
                     }
                 }
             }
@@ -173,16 +186,24 @@ struct YuriSwipeRow<Content: View>: View {
                 defer {
                     isHorizontalDragging = false
                     didTriggerLeadingHaptic = false
+                    didTriggerTrailingHaptic = false
                 }
                 guard !isDisabled, isHorizontalDragging else { return }
 
                 let projected = settledOffset + value.predictedEndTranslation.width * 0.45
                 let actual = settledOffset + value.translation.width
 
-                // 檢查右滑「完整滑動直接觸發」（如待買移入書架）
+                // 檢查右滑「完整滑動直接觸發」（如待買移入書架、購買檢查加入待買）
                 if let leading = leadingAction, actual >= leadingFullSwipeThreshold {
                     closeRow()
                     leading.action()
+                    return
+                }
+
+                // 檢查左滑「完整滑動直接觸發最後一個按鈕」（如書架清單快速移除）
+                if allowsFullTrailingSwipe, let destructive = trailingActions.last, actual <= -trailingFullSwipeThreshold {
+                    closeRow()
+                    destructive.action()
                     return
                 }
 

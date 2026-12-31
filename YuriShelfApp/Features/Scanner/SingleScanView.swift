@@ -73,7 +73,8 @@ struct SingleScanView: View {
                     .environmentObject(env)
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
     }
 
     @ViewBuilder
@@ -137,7 +138,7 @@ struct SingleScanView: View {
                             Text("掃不太到嗎？改用拍照掃描")
                         }
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(YuriTheme.background)
+                        .foregroundStyle(YuriTheme.onAccent)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(YuriTheme.accent, in: Capsule())
@@ -189,7 +190,7 @@ struct SingleScanView: View {
                     handleDetectedISBN(digits)
                 }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(YuriTheme.background)
+                .foregroundStyle(YuriTheme.onAccent)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 11)
                 .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -205,7 +206,7 @@ struct SingleScanView: View {
         isScanningActive = false
         scannedISBN = isbn
         photoNotice = nil
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        YuriHaptics.scanSuccess()
 
         Task {
             isLookingUp = true

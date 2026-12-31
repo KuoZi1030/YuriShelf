@@ -225,7 +225,7 @@ struct BookFormView: View {
                                     } else {
                                         Text("查詢")
                                             .font(.caption.weight(.semibold))
-                                            .foregroundStyle(YuriTheme.background)
+                                            .foregroundStyle(YuriTheme.onAccent)
                                             .frame(width: 64, height: 40)
                                     }
                                 }
@@ -255,7 +255,7 @@ struct BookFormView: View {
                                     } label: {
                                         Text(option.isKnown ? option.displayName : "留空")
                                             .font(.caption.weight(.semibold))
-                                            .foregroundStyle(isSelected ? YuriTheme.background : YuriTheme.textPrimary)
+                                            .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.textPrimary)
                                             .frame(maxWidth: .infinity)
                                             .padding(.vertical, 9)
                                             .background(isSelected ? YuriTheme.accent : YuriTheme.surface, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -307,7 +307,7 @@ struct BookFormView: View {
                     } label: {
                         Text(submitButtonText)
                             .font(.subheadline.weight(.bold))
-                            .foregroundStyle(canSave ? YuriTheme.background : YuriTheme.textTertiary)
+                            .foregroundStyle(canSave ? YuriTheme.onAccent : YuriTheme.textTertiary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
                             .background(canSave ? YuriTheme.accent : YuriTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -337,7 +337,8 @@ struct BookFormView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
     }
 
     private var coverEditorSection: some View {

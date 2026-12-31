@@ -180,7 +180,7 @@ struct BatchEditSheetView: View {
                     } label: {
                         Text("套用至已選的 \(env.selectedBookIDs.count) 本書")
                             .font(.subheadline.weight(.bold))
-                            .foregroundStyle(canApply ? YuriTheme.background : YuriTheme.textTertiary)
+                            .foregroundStyle(canApply ? YuriTheme.onAccent : YuriTheme.textTertiary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
                             .background(canApply ? YuriTheme.accent : YuriTheme.surfaceElevated, in: Capsule())
@@ -202,7 +202,8 @@ struct BatchEditSheetView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
     }
 
     private func kindForeground(option: KindSelection, isSelected: Bool) -> Color {
@@ -314,9 +315,9 @@ struct BatchEditSheetView: View {
         guard patch.hasAnyChange else { return }
         let result = env.applyBatchEdit(patch)
         if result.isFullSuccess {
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            YuriHaptics.notify(.success)
         } else {
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            YuriHaptics.notify(.warning)
         }
         dismiss()
     }

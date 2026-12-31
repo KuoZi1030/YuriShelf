@@ -38,6 +38,9 @@ struct PurchaseCheckView: View {
     @State private var cameraAvailability: BarcodeCameraView.CameraAvailability = .ready
     @State private var addFormPrefill: BookLookupResult?
     @State private var noticeMessage: String?
+    @State private var activeSwipeRowID: String?
+    @State private var quickAddedBook: Book?
+    @State private var quickAddedToastToken: UUID?
 
     var body: some View {
         Group {
@@ -57,11 +60,13 @@ struct PurchaseCheckView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
     }
 
     private var mainContent: some View {
-        VStack(spacing: 0) {
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
             // 嵌入底部膠囊分頁時改由右下角「＋」小彈窗切換檢查方式；獨立 sheet 模式才顯示頂部切換列
             if !isEmbeddedTab {
                 HStack(spacing: 8) {
@@ -74,7 +79,7 @@ struct PurchaseCheckView: View {
                         } label: {
                             Text(mode.rawValue)
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(selected ? YuriTheme.background : YuriTheme.textPrimary)
+                                .foregroundStyle(selected ? YuriTheme.onAccent : YuriTheme.textPrimary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 8)
                                 .background(selected ? YuriTheme.accent : YuriTheme.surface, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -104,7 +109,7 @@ struct PurchaseCheckView: View {
                             BarcodeCameraView(
                                 isScanningActive: !isLoading,
                                 onISBNDetected: { isbn in
-                                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                    YuriHaptics.scanSuccess()
                                     query = isbn
                                     inputMode = .search
                                     Task { await runCheck(rawQuery: isbn) }
@@ -169,7 +174,7 @@ struct PurchaseCheckView: View {
                     Task { await runCheck(rawQuery: query) }
                 }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(YuriTheme.background)
+                .foregroundStyle(YuriTheme.onAccent)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -177,7 +182,69 @@ struct PurchaseCheckView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, (isEmbeddedTab && inputMode != .scan) ? 6 : 0)
-            .padding(.bottom, 10)
+            .padding(.bottom, env.recentPurchaseQueries.isEmpty ? 10 : 6)
+
+            // B5：最近搜尋紀錄膠囊（點一下即查，支援單筆移除與一鍵清除）
+            if !env.recentPurchaseQueries.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        ForEach(env.recentPurchaseQueries, id: \.self) { recent in
+                            HStack(spacing: 5) {
+                                Button {
+                                    YuriHaptics.impact(.light)
+                                    query = recent
+                                    isQueryFocused = false
+                                    Task { await runCheck(rawQuery: recent) }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "clock.arrow.circlepath")
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(YuriTheme.textTertiary)
+                                        Text(recent)
+                                            .font(.caption2.weight(.medium))
+                                            .foregroundStyle(YuriTheme.textSecondary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                                        env.removePurchaseQuery(recent)
+                                    }
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(YuriTheme.textTertiary)
+                                        .padding(2)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("移除搜尋紀錄 \(recent)")
+                            }
+                            .padding(.leading, 9)
+                            .padding(.trailing, 7)
+                            .padding(.vertical, 5)
+                            .background(YuriTheme.surface, in: Capsule())
+                            .overlay(Capsule().strokeBorder(YuriTheme.border.opacity(0.65), lineWidth: 0.75))
+                        }
+
+                        if env.recentPurchaseQueries.count >= 2 {
+                            Button("清除") {
+                                withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                                    env.clearPurchaseQueries()
+                                }
+                            }
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(YuriTheme.textTertiary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .padding(.bottom, 10)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
@@ -233,15 +300,21 @@ struct PurchaseCheckView: View {
                             .padding(.top, 8)
                         }
 
-                        // 台灣書目擴大搜尋列表（附封面、定價、ISBN、來源，已有標「已有」，依集數由小到大）
+                        // 台灣書目擴大搜尋列表（附封面、定價、ISBN、來源；右滑快速加入待買清單）
                         if !catalogResults.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("台灣書目搜尋結果（\(catalogResults.count)）")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(YuriTheme.textSecondary)
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text("台灣書目搜尋結果（\(catalogResults.count)）")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(YuriTheme.textSecondary)
+                                    Spacer()
+                                    Text("右滑快速加入待買")
+                                        .font(.caption2)
+                                        .foregroundStyle(YuriTheme.textTertiary)
+                                }
 
                                 ForEach(catalogResults) { item in
-                                    catalogRow(item)
+                                    swipeableCatalogRow(item)
                                 }
                             }
                         }
@@ -252,6 +325,16 @@ struct PurchaseCheckView: View {
                 }
             }
             .background(YuriTheme.background)
+
+            // 右滑快速加入待買後的輕提示條（附復原按鈕）
+            if let added = quickAddedBook {
+                quickAddedToast(added)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, isEmbeddedTab ? 86 : 16)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
+        .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: quickAddedBook?.id)
             .sheet(isPresented: $showPhotoPicker) {
                 NativeCameraPhotoPicker { img in
                     Task {
@@ -420,7 +503,7 @@ struct PurchaseCheckView: View {
                     } label: {
                         Label("加入待買清單", systemImage: "bag.badge.plus")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(YuriTheme.background)
+                            .foregroundStyle(YuriTheme.onAccent)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 11)
                             .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -436,12 +519,38 @@ struct PurchaseCheckView: View {
         )
     }
 
-    private func catalogRow(_ item: BookLookupResult) -> some View {
+    private func swipeableCatalogRow(_ item: BookLookupResult) -> some View {
         let ownedMatch = DuplicateDetector.findDuplicate(
             isbn: item.isbn, series: item.series, volume: item.volume, kind: item.kind, in: env.books
         )?.matchedBook
         let isOwned = ownedMatch != nil || item.isAlreadyOwned
+        let isInToBuy = DuplicateDetector.findDuplicate(
+            isbn: item.isbn, series: item.series, volume: item.volume, kind: item.kind, in: env.toBuyItems
+        ) != nil
+        let canQuickAdd = !isOwned && !isInToBuy
 
+        return YuriSwipeRow(
+            rowID: item.id,
+            activeRowID: $activeSwipeRowID,
+            isDisabled: !canQuickAdd,
+            reduceMotion: reduceMotion,
+            leadingAction: canQuickAdd
+                ? YuriSwipeAction(
+                    title: "加入待買",
+                    systemImage: "bag.badge.plus",
+                    tint: YuriTheme.accent,
+                    foreground: YuriTheme.background
+                ) {
+                    quickAddToBuy(item)
+                }
+                : nil,
+            trailingActions: []
+        ) {
+            catalogRow(item, ownedMatch: ownedMatch, isOwned: isOwned, isInToBuy: isInToBuy)
+        }
+    }
+
+    private func catalogRow(_ item: BookLookupResult, ownedMatch: Book?, isOwned: Bool, isInToBuy: Bool) -> some View {
         let isCurrentInspected = (inspectedItem?.id == item.id)
         return HStack(spacing: 10) {
             BookCoverView(
@@ -463,6 +572,8 @@ struct PurchaseCheckView: View {
                     Spacer(minLength: 4)
                     if isOwned {
                         YuriPillTag(text: "已有", color: YuriTheme.success, background: YuriTheme.success.opacity(0.16))
+                    } else if isInToBuy {
+                        YuriPillTag(text: "待買中", color: YuriTheme.accent, background: YuriTheme.accentSoft)
                     }
                 }
 
@@ -499,11 +610,76 @@ struct PurchaseCheckView: View {
         )
         .contentShape(Rectangle())
         .onTapGesture {
+            if activeSwipeRowID != nil {
+                withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                    activeSwipeRowID = nil
+                }
+                return
+            }
             withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
                 inspectedItem = item
                 matchedOwnedBook = ownedMatch
             }
         }
+    }
+
+    private func quickAddToBuy(_ item: BookLookupResult) {
+        let alreadyOwned = DuplicateDetector.findDuplicate(
+            isbn: item.isbn, series: item.series, volume: item.volume, kind: item.kind, in: env.books
+        ) != nil
+        let alreadyInToBuy = DuplicateDetector.findDuplicate(
+            isbn: item.isbn, series: item.series, volume: item.volume, kind: item.kind, in: env.toBuyItems
+        ) != nil
+        guard !alreadyOwned && !alreadyInToBuy else { return }
+
+        YuriHaptics.notify(.success)
+        let bookToAdd = item.toBook()
+        Task {
+            let saved = await env.addToBuyItem(bookToAdd)
+            await MainActor.run {
+                let token = UUID()
+                quickAddedToastToken = token
+                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    quickAddedBook = saved
+                }
+                Task {
+                    try? await Task.sleep(nanoseconds: 3_500_000_000)
+                    if quickAddedToastToken == token {
+                        withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                            quickAddedBook = nil
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func quickAddedToast(_ book: Book) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "bag.fill.badge.plus")
+                .font(.subheadline)
+                .foregroundStyle(YuriTheme.accent)
+            Text("已加入待買：《\(book.displayTitleWithVolume)》")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(YuriTheme.textPrimary)
+                .lineLimit(1)
+            Spacer(minLength: 6)
+            Button("復原") {
+                YuriHaptics.impact(.light)
+                quickAddedToastToken = nil
+                withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                    env.deleteToBuyItem(book)
+                    quickAddedBook = nil
+                }
+            }
+            .font(.caption.weight(.bold))
+            .foregroundStyle(YuriTheme.accent)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(YuriTheme.surfaceElevated, in: Capsule())
+        .overlay(Capsule().strokeBorder(YuriTheme.accentBorder, lineWidth: 0.9))
+        .shadow(color: .black.opacity(0.42), radius: 12, y: 5)
     }
 
     private func matchingSeriesBooks(series: String, kind: BookKind) -> [Book] {
@@ -564,7 +740,8 @@ struct PurchaseCheckView: View {
                 noticeMessage = "線上查無此 ISBN 書目，書庫中也沒有這本。"
             }
         } else {
-            // 書名搜尋：串接台灣書目並以 PurchaseCheckMatcher 精準比對使用者輸入的集數與類型
+            // 書名搜尋：記錄最近搜尋（B5），並以 PurchaseCheckMatcher 精準比對集數與相關度
+            env.recordPurchaseQuery(trimmed)
             let results = await env.lookupService.searchCatalog(query: trimmed, ownedBooks: env.books)
             let selection = PurchaseCheckMatcher.selectBestMatch(
                 for: trimmed,

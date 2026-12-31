@@ -38,18 +38,29 @@ struct ToBuyView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    // 核心區塊：我的待買清單（點右下角「＋」加入；左側空心圓點一鍵勾選移入書架）
-                    personalToBuySection
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        Color.clear
+                            .frame(height: 0.1)
+                            .id("toBuyTop")
+                        // 核心區塊：我的待買清單（點右下角「＋」加入；左側空心圓點一鍵勾選移入書架）
+                        personalToBuySection
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 112)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 112)
-            }
-            .background(YuriTheme.background)
-            .refreshable {
-                env.reloadFromDisk()
+                .background(YuriTheme.background)
+                .onChange(of: env.scrollToTopToken) { _, _ in
+                    guard env.selectedTab == .toBuy else { return }
+                    withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
+                        scrollProxy.scrollTo("toBuyTop", anchor: .top)
+                    }
+                }
+                .refreshable {
+                    env.reloadFromDisk()
+                }
             }
 
             // 勾選移入書架後的防誤觸復原提示條（浮在底部毛玻璃膠囊正上方）
@@ -150,7 +161,7 @@ struct ToBuyView: View {
                                 title: "移入書架",
                                 systemImage: "checkmark.circle.fill",
                                 tint: YuriTheme.accent,
-                                foreground: YuriTheme.background
+                                foreground: YuriTheme.onAccent
                             ) {
                                 completeAndMoveToBookshelf(item)
                             },
@@ -203,7 +214,7 @@ struct ToBuyView: View {
                             .frame(width: 24, height: 24)
                         Image(systemName: "checkmark")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(YuriTheme.background)
+                            .foregroundStyle(YuriTheme.onAccent)
                             .transition(.scale(scale: 0.4).combined(with: .opacity))
                     } else {
                         Circle()
@@ -341,7 +352,7 @@ struct ToBuyView: View {
 
     private func completeAndMoveToBookshelf(_ item: Book) {
         guard !completingIDs.contains(item.id) else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        YuriHaptics.notify(.success)
         withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
             completingIDs.insert(item.id)
         }
@@ -371,7 +382,7 @@ struct ToBuyView: View {
                 .lineLimit(1)
             Spacer(minLength: 4)
             Button("復原") {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                YuriHaptics.impact(.light)
                 withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
                     env.undoLastMoveToBookshelf()
                 }
@@ -577,7 +588,7 @@ private struct ShopeeBuySheetView: View {
                         } label: {
                             Label("蝦皮找書", systemImage: "safari")
                                 .font(.subheadline.weight(.bold))
-                                .foregroundStyle(YuriTheme.background)
+                                .foregroundStyle(YuriTheme.onAccent)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 13)
                                 .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -620,6 +631,6 @@ private struct ShopeeBuySheetView: View {
                 )
             }
         }
-        .preferredColorScheme(.dark)
+        .tint(YuriTheme.accent)
     }
 }
