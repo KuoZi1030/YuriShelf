@@ -335,6 +335,25 @@ public final class BookRepository: @unchecked Sendable {
     }
 
     @discardableResult
+    public func addToBuyItemsBatch(_ books: [Book]) throws -> [Book] {
+        guard !books.isEmpty else { return [] }
+        let now = Date()
+        let cleaned = books.map { item -> Book in
+            var copy = item
+            copy.title = EbookCleaner.clean(copy.title)
+            copy.series = EbookCleaner.clean(copy.series.isEmpty ? copy.title : copy.series)
+            copy.updatedAt = now
+            return copy
+        }
+        try db.withTransaction { conn in
+            for book in cleaned {
+                try insertOrReplaceToBuy(book, on: conn)
+            }
+        }
+        return cleaned
+    }
+
+    @discardableResult
     public func updateToBuyItem(_ book: Book) throws -> Book {
         var updated = book
         updated.title = EbookCleaner.clean(updated.title)

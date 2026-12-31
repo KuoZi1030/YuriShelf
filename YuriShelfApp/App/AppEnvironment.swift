@@ -20,12 +20,6 @@ final class AppEnvironment: ObservableObject {
     enum ShelfLayoutMode: String {
         case list = "list"
         case coverWall = "coverWall"
-        case rotating = "rotating"
-    }
-
-    enum RotatingShelfEngine: String, CaseIterable {
-        case sceneKit3D = "sceneKit3D"
-        case swiftUI25D = "swiftUI25D"
     }
 
     struct BatchFeedback: Identifiable, Equatable {
@@ -64,21 +58,12 @@ final class AppEnvironment: ObservableObject {
     @Published var selectedBookIDs: Set<UUID> = []
     @Published var batchFeedback: BatchFeedback?
 
-    // 持久化記憶使用者選擇的清單／封面牆／旋轉書架與分組模式（下拉重新整理時保留）
+    // 持久化記憶使用者選擇的清單／封面牆與分組模式（下拉重新整理時保留）
     @Published var groupingMode: ShelfGroupingMode {
         didSet { UserDefaults.standard.set(groupingMode.rawValue, forKey: "yuri.groupingMode") }
     }
     @Published var layoutMode: ShelfLayoutMode {
         didSet { UserDefaults.standard.set(layoutMode.rawValue, forKey: "yuri.layoutMode") }
-    }
-    @Published var rotatingEngine: RotatingShelfEngine {
-        didSet { UserDefaults.standard.set(rotatingEngine.rawValue, forKey: "yuri.rotatingEngine") }
-    }
-    @Published var rotatingDisplayLimit: RotatingShelfDisplayLimit {
-        didSet { UserDefaults.standard.set(rotatingDisplayLimit.rawValue, forKey: "yuri.rotatingDisplayLimit") }
-    }
-    @Published var rotatingRepeatFill: Bool {
-        didSet { UserDefaults.standard.set(rotatingRepeatFill, forKey: "yuri.rotatingRepeatFill") }
     }
 
     // 搜尋與篩選狀態（重新整理時保留）
@@ -104,13 +89,8 @@ final class AppEnvironment: ObservableObject {
 
         let savedGrouping = UserDefaults.standard.string(forKey: "yuri.groupingMode") ?? ShelfGroupingMode.all.rawValue
         let savedLayout = UserDefaults.standard.string(forKey: "yuri.layoutMode") ?? ShelfLayoutMode.list.rawValue
-        let savedEngine = UserDefaults.standard.string(forKey: "yuri.rotatingEngine") ?? RotatingShelfEngine.sceneKit3D.rawValue
-        let savedLimit = UserDefaults.standard.string(forKey: "yuri.rotatingDisplayLimit") ?? RotatingShelfDisplayLimit.ten.rawValue
         self.groupingMode = ShelfGroupingMode(rawValue: savedGrouping) ?? .all
         self.layoutMode = ShelfLayoutMode(rawValue: savedLayout) ?? .list
-        self.rotatingEngine = RotatingShelfEngine(rawValue: savedEngine) ?? .sceneKit3D
-        self.rotatingDisplayLimit = RotatingShelfDisplayLimit(rawValue: savedLimit) ?? .ten
-        self.rotatingRepeatFill = UserDefaults.standard.object(forKey: "yuri.rotatingRepeatFill") as? Bool ?? true
 
         reloadFromDisk()
     }
@@ -275,6 +255,25 @@ final class AppEnvironment: ObservableObject {
             reloadFromDisk()
         }
         return saved
+    }
+
+    func addToBuyItemsBatch(_ newBooks: [Book]) async {
+        guard !newBooks.isEmpty else { return }
+        let saved = (try? repository.addToBuyItemsBatch(newBooks)) ?? []
+        reloadFromDisk()
+
+        for var book in saved where book.coverPath == nil && book.coverURL != nil {
+            if let urlStr = book.coverURL,
+               let url = URL(string: urlStr),
+               let resp = try? await lookupService.http.get(url: url),
+               resp.statusCode == 200,
+               !resp.data.isEmpty,
+               let filename = try? repository.saveCoverData(resp.data, for: book.id) {
+                book.coverPath = filename
+                _ = try? repository.updateToBuyItem(book)
+            }
+        }
+        reloadFromDisk()
     }
 
     func updateToBuyItem(_ book: Book, newCoverData: Data? = nil, removeCover: Bool = false) async {

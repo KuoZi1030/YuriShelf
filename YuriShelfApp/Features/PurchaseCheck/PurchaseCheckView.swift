@@ -7,12 +7,21 @@ import YuriShelfCore
 /// - 明確顯示「已經有了」或「還沒有這本」，並列出同系列已擁有與缺少集數（小說／漫畫分開判斷）。
 /// - 檢查過程不自動入庫；未擁有時提供「加入書庫」按鈕。
 /// - 擴大書目搜尋串接墊腳石／金石堂（附封面、定價、ISBN、來源），已有項標記「已有」，依集數由小到大排序。
+enum PurchaseCheckQuickAction: Equatable {
+    case liveScan
+    case photoScan
+    case manualSearch
+}
+
 struct PurchaseCheckView: View {
     var isEmbeddedTab: Bool = false
+    var quickActionToken: UUID = UUID()
+    var quickAction: PurchaseCheckQuickAction? = nil
 
     @EnvironmentObject private var env: AppEnvironment
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var isQueryFocused: Bool
 
     enum InputMode: String, CaseIterable {
         case search = "搜尋"
@@ -53,7 +62,8 @@ struct PurchaseCheckView: View {
 
     private var mainContent: some View {
         VStack(spacing: 0) {
-                // 模式切換 + 拍照掃描入口
+            // 嵌入底部膠囊分頁時改由右下角「＋」小彈窗切換檢查方式；獨立 sheet 模式才顯示頂部切換列
+            if !isEmbeddedTab {
                 HStack(spacing: 8) {
                     ForEach(InputMode.allCases, id: \.self) { mode in
                         let selected = inputMode == mode
@@ -85,8 +95,10 @@ struct PurchaseCheckView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 8)
+            }
 
-                if inputMode == .scan {
+            if inputMode == .scan {
+                ZStack(alignment: .topTrailing) {
                     ZStack {
                         if cameraAvailability == .ready {
                             BarcodeCameraView(
@@ -115,36 +127,57 @@ struct PurchaseCheckView: View {
                             }
                         }
                     }
-                    .frame(height: 210)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
-                }
 
-                // 書名或 ISBN 搜尋欄
-                HStack(spacing: 8) {
-                    TextField("輸入書名或 13 碼 ISBN 檢查", text: $query)
-                        .font(.subheadline)
-                        .foregroundStyle(YuriTheme.textPrimary)
-                        .submitLabel(.search)
-                        .onSubmit {
-                            Task { await runCheck(rawQuery: query) }
+                    if isEmbeddedTab {
+                        Button {
+                            withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                                inputMode = .search
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(YuriTheme.textPrimary)
+                                .frame(width: 28, height: 28)
+                                .background(Color.black.opacity(0.6), in: Circle())
                         }
                         .padding(10)
-                        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .accessibilityLabel("關閉即時掃描")
+                    }
+                }
+                .frame(height: 210)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.horizontal, 16)
+                .padding(.top, isEmbeddedTab ? 6 : 0)
+                .padding(.bottom, 10)
+            }
 
-                    Button("檢查") {
+            // 書名或 ISBN 搜尋欄
+            HStack(spacing: 8) {
+                TextField("輸入書名或 13 碼 ISBN 檢查", text: $query)
+                    .font(.subheadline)
+                    .foregroundStyle(YuriTheme.textPrimary)
+                    .focused($isQueryFocused)
+                    .submitLabel(.search)
+                    .onSubmit {
                         Task { await runCheck(rawQuery: query) }
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(YuriTheme.background)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isLoading)
+                    .padding(10)
+                    .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                Button("檢查") {
+                    isQueryFocused = false
+                    Task { await runCheck(rawQuery: query) }
                 }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(YuriTheme.background)
                 .padding(.horizontal, 16)
-                .padding(.bottom, 10)
+                .padding(.vertical, 10)
+                .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isLoading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, (isEmbeddedTab && inputMode != .scan) ? 6 : 0)
+            .padding(.bottom, 10)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
@@ -172,6 +205,32 @@ struct PurchaseCheckView: View {
                         // 單本精準判定卡片
                         if let inspectedItem {
                             verdictCard(for: inspectedItem, ownedBook: matchedOwnedBook)
+                                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        } else if !isLoading && catalogResults.isEmpty && noticeMessage == nil && inputMode != .scan {
+                            VStack(spacing: 12) {
+                                ZStack {
+                                    Circle()
+                                        .fill(YuriTheme.accentSoft)
+                                        .frame(width: 58, height: 58)
+                                    Image(systemName: "checkmark.shield")
+                                        .font(.system(size: 26, weight: .light))
+                                        .foregroundStyle(YuriTheme.accent)
+                                }
+                                Text("買書前先查一下，不怕重複買")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(YuriTheme.textPrimary)
+                                Text("輸入書名或 ISBN 查詢，或點右下角「＋」切換即時掃描、拍照掃描")
+                                    .font(.caption)
+                                    .foregroundStyle(YuriTheme.textSecondary)
+                                    .multilineTextAlignment(.center)
+                                    .lineSpacing(4)
+                            }
+                            .padding(.horizontal, 22)
+                            .padding(.vertical, 32)
+                            .frame(maxWidth: .infinity)
+                            .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.65), lineWidth: 0.75))
+                            .padding(.top, 8)
                         }
 
                         // 台灣書目擴大搜尋列表（附封面、定價、ISBN、來源，已有標「已有」，依集數由小到大）
@@ -189,6 +248,7 @@ struct PurchaseCheckView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, isEmbeddedTab ? 104 : 24)
+                    .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: inspectedItem?.id)
                 }
             }
             .background(YuriTheme.background)
@@ -208,8 +268,27 @@ struct PurchaseCheckView: View {
                 }
             }
             .sheet(item: $addFormPrefill) { prefill in
-                BookFormView(mode: .create(prefill: prefill))
+                BookFormView(mode: .create(prefill: prefill), destination: .toBuy)
                     .environmentObject(env)
+            }
+            .onChange(of: quickActionToken) { _, _ in
+                guard let action = quickAction else { return }
+                switch action {
+                case .liveScan:
+                    isQueryFocused = false
+                    withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                        inputMode = .scan
+                    }
+                case .photoScan:
+                    isQueryFocused = false
+                    inputMode = .search
+                    showPhotoPicker = true
+                case .manualSearch:
+                    withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                        inputMode = .search
+                    }
+                    isQueryFocused = true
+                }
             }
     }
 
@@ -314,17 +393,38 @@ struct PurchaseCheckView: View {
                 .background(YuriTheme.background, in: RoundedRectangle(cornerRadius: 8))
             }
 
-            // 檢查過程不自動入庫；未擁有時提供「加入書庫」按鈕
+            // 檢查過程不自動入庫；未擁有時提供「加入待買清單」按鈕（若已在待買清單則提示）
             if !isOwned {
-                Button {
-                    addFormPrefill = item
-                } label: {
-                    Label("加入書庫", systemImage: "plus.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(YuriTheme.background)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 11)
-                        .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                let alreadyInToBuy = DuplicateDetector.findDuplicate(
+                    isbn: item.isbn,
+                    series: item.series,
+                    volume: item.volume,
+                    kind: item.kind,
+                    in: env.toBuyItems
+                ) != nil
+
+                if alreadyInToBuy {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(YuriTheme.accent)
+                        Text("已在待買清單中")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(YuriTheme.accent)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                    .background(YuriTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                } else {
+                    Button {
+                        addFormPrefill = item
+                    } label: {
+                        Label("加入待買清單", systemImage: "bag.badge.plus")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(YuriTheme.background)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 11)
+                            .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
                 }
             }
         }

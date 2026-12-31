@@ -13,6 +13,9 @@ struct RootView: View {
 
     @State private var showPriceSummary = false
     @State private var showAddOptionsSheet = false
+    @State private var addDestination: BookSaveDestination = .bookshelf
+    @State private var purchaseCheckTriggerID = UUID()
+    @State private var purchaseCheckAction: PurchaseCheckQuickAction?
     @State private var showManualAdd = false
     @State private var showSingleScanner = false
     @State private var showBatchScanner = false
@@ -38,8 +41,12 @@ struct RootView: View {
                         ToBuyView()
                             .transition(.opacity)
                     case .purchaseCheck:
-                        PurchaseCheckView(isEmbeddedTab: true)
-                            .transition(.opacity)
+                        PurchaseCheckView(
+                            isEmbeddedTab: true,
+                            quickActionToken: purchaseCheckTriggerID,
+                            quickAction: purchaseCheckAction
+                        )
+                        .transition(.opacity)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -47,55 +54,80 @@ struct RootView: View {
             }
             .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.isBatchManaging)
 
-            // 底部浮動毛玻璃膠囊切換列（書架｜待買清單｜購買檢查）＋ 獨立圓形「＋」按鈕（批量模式時淡出讓位）
+            // 底部柔和漸層遮罩：讓滑到毛玻璃膠囊後方的書封與文字自然過渡，不刺眼
             if !(env.isBatchManaging && env.selectedTab == .bookshelf) {
-                floatingBottomDock
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                LinearGradient(
+                    stops: [
+                        .init(color: YuriTheme.background.opacity(0), location: 0.0),
+                        .init(color: YuriTheme.background.opacity(0.65), location: 0.55),
+                        .init(color: YuriTheme.background.opacity(0.94), location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 112)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+            }
+
+            // 點擊小彈窗外部透明遮罩即順滑收起
+            if showAddOptionsSheet && !(env.isBatchManaging && env.selectedTab == .bookshelf) {
+                Color.black.opacity(0.32)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                            showAddOptionsSheet = false
+                        }
+                    }
+                    .transition(.opacity)
+            }
+
+            // 底部浮動毛玻璃膠囊切換列（書架｜待買清單｜購買檢查）＋ 獨立圓形「＋」按鈕（上方彈出精緻小選單）
+            if !(env.isBatchManaging && env.selectedTab == .bookshelf) {
+                VStack(alignment: .trailing, spacing: 10) {
+                    if showAddOptionsSheet {
+                        compactAddPopupMenu
+                            .transition(
+                                reduceMotion
+                                    ? .opacity
+                                    : .asymmetric(
+                                        insertion: .scale(scale: 0.86, anchor: .bottomTrailing).combined(with: .opacity),
+                                        removal: .scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity)
+                                    )
+                            )
+                    }
+
+                    floatingBottomDock
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 10)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
         .background(YuriTheme.background.ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .onChange(of: env.selectedTab) { _, _ in
+            if showAddOptionsSheet {
+                withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                    showAddOptionsSheet = false
+                }
+            }
+        }
         .sheet(isPresented: $showPriceSummary) {
             PriceSummaryView()
                 .environmentObject(env)
         }
-        .sheet(isPresented: $showAddOptionsSheet) {
-            AddBookOptionsSheet(
-                onSelectBatchScan: {
-                    showAddOptionsSheet = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
-                        showBatchScanner = true
-                    }
-                },
-                onSelectSingleScan: {
-                    showAddOptionsSheet = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
-                        showSingleScanner = true
-                    }
-                },
-                onSelectManualAdd: {
-                    showAddOptionsSheet = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
-                        showManualAdd = true
-                    }
-                }
-            )
-            .presentationDetents([.height(332)])
-            .presentationDragIndicator(.visible)
-            .presentationCornerRadius(28)
-        }
         .sheet(isPresented: $showManualAdd) {
-            BookFormView(mode: .create(prefill: nil))
+            BookFormView(mode: .create(prefill: nil), destination: addDestination)
                 .environmentObject(env)
         }
         .fullScreenCover(isPresented: $showSingleScanner) {
-            SingleScanView()
+            SingleScanView(destination: addDestination)
                 .environmentObject(env)
         }
         .fullScreenCover(isPresented: $showBatchScanner) {
-            BatchScanView()
+            BatchScanView(destination: addDestination)
                 .environmentObject(env)
         }
     }
@@ -126,13 +158,18 @@ struct RootView: View {
                 Button {
                     showPriceSummary = true
                 } label: {
-                    Text("價格整理")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(YuriTheme.textPrimary)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 9)
-                        .background(YuriTheme.surface, in: Capsule())
-                        .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
+                    HStack(spacing: 5) {
+                        Image(systemName: "chart.pie")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(YuriTheme.accent)
+                        Text("價格整理")
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(YuriTheme.textPrimary)
+                    }
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 8.5)
+                    .background(YuriTheme.surface, in: Capsule())
+                    .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
                 }
                 .buttonStyle(YuriPressButtonStyle())
                 .fixedSize()
@@ -162,7 +199,7 @@ struct RootView: View {
                     tab: .toBuy,
                     title: "待買清單",
                     icon: "bag",
-                    badgeCount: env.toBuyItems.count + env.missingSeriesItems.count
+                    badgeCount: env.toBuyItems.count
                 )
                 dockTabButton(
                     tab: .purchaseCheck,
@@ -184,14 +221,18 @@ struct RootView: View {
             )
             .shadow(color: Color.black.opacity(0.48), radius: 18, x: 0, y: 8)
 
-            // 右側獨立圓形「＋」按鈕：彈出批次掃描／單獨掃描／手動添加三大選項
+            // 右側獨立圓形「＋」按鈕：依目前所在分頁決定歸屬（書架 → 加入書架；待買清單 → 加入待買），點開彈出上方精緻小選單
             Button {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                showAddOptionsSheet = true
+                addDestination = (env.selectedTab == .toBuy) ? .toBuy : .bookshelf
+                withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
+                    showAddOptionsSheet.toggle()
+                }
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(YuriTheme.background)
+                    .rotationEffect(.degrees(showAddOptionsSheet ? 45 : 0))
                     .frame(width: 54, height: 54)
                     .background(YuriTheme.accent, in: Circle())
                     .overlay(
@@ -202,8 +243,142 @@ struct RootView: View {
                     .shadow(color: Color.black.opacity(0.45), radius: 10, x: 0, y: 6)
             }
             .buttonStyle(YuriPressButtonStyle(scale: 0.92))
-            .accessibilityLabel("新增書籍")
+            .accessibilityLabel(showAddOptionsSheet ? "關閉新增選單" : (env.selectedTab == .toBuy ? "加入待買清單" : "新增書籍到書架"))
         }
+    }
+
+    /// 緊貼右下角「＋」正上方彈出的毛玻璃小選單：
+    /// - 書架：加入我的書架（批次掃描／單獨掃描／手動添加）
+    /// - 待買清單：加入待買清單（批次掃描／單獨掃描／手動添加）
+    /// - 購買檢查：購買檢查方式（即時掃描／拍照掃描／手動搜尋）
+    private var compactAddPopupMenu: some View {
+        let isPurchaseCheck = (env.selectedTab == .purchaseCheck)
+        let isToBuy = (addDestination == .toBuy)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(isPurchaseCheck ? "購買檢查方式" : (isToBuy ? "加入待買清單" : "加入我的書架"))
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(YuriTheme.textTertiary)
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 4)
+
+            if isPurchaseCheck {
+                popupOptionRow(
+                    title: "即時掃描",
+                    icon: "barcode.viewfinder",
+                    iconColor: YuriTheme.accent
+                ) {
+                    showAddOptionsSheet = false
+                    purchaseCheckAction = .liveScan
+                    purchaseCheckTriggerID = UUID()
+                }
+
+                Divider()
+                    .overlay(Color.white.opacity(0.08))
+                    .padding(.horizontal, 12)
+
+                popupOptionRow(
+                    title: "拍照掃描",
+                    icon: "camera",
+                    iconColor: YuriTheme.accent
+                ) {
+                    showAddOptionsSheet = false
+                    purchaseCheckAction = .photoScan
+                    purchaseCheckTriggerID = UUID()
+                }
+
+                Divider()
+                    .overlay(Color.white.opacity(0.08))
+                    .padding(.horizontal, 12)
+
+                popupOptionRow(
+                    title: "手動搜尋",
+                    icon: "magnifyingglass",
+                    iconColor: YuriTheme.textPrimary
+                ) {
+                    showAddOptionsSheet = false
+                    purchaseCheckAction = .manualSearch
+                    purchaseCheckTriggerID = UUID()
+                }
+            } else {
+                popupOptionRow(
+                    title: "批次掃描",
+                    icon: "square.2.layers.3d",
+                    iconColor: YuriTheme.accent
+                ) {
+                    showAddOptionsSheet = false
+                    showBatchScanner = true
+                }
+
+                Divider()
+                    .overlay(Color.white.opacity(0.08))
+                    .padding(.horizontal, 12)
+
+                popupOptionRow(
+                    title: "單獨掃描",
+                    icon: "barcode.viewfinder",
+                    iconColor: YuriTheme.accent
+                ) {
+                    showAddOptionsSheet = false
+                    showSingleScanner = true
+                }
+
+                Divider()
+                    .overlay(Color.white.opacity(0.08))
+                    .padding(.horizontal, 12)
+
+                popupOptionRow(
+                    title: "手動添加",
+                    icon: "square.and.pencil",
+                    iconColor: YuriTheme.textPrimary
+                ) {
+                    showAddOptionsSheet = false
+                    showManualAdd = true
+                }
+            }
+        }
+        .padding(.bottom, 6)
+        .frame(width: 176)
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color(hex: 0x1E1B19).opacity(0.84))
+                )
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.9)
+        )
+        .shadow(color: Color.black.opacity(0.5), radius: 18, x: 0, y: 8)
+    }
+
+    private func popupOptionRow(
+        title: String,
+        icon: String,
+        iconColor: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            action()
+        } label: {
+            HStack(spacing: 11) {
+                Image(systemName: icon)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(iconColor)
+                    .frame(width: 22)
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(YuriTheme.textPrimary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(YuriPressButtonStyle(scale: 0.97))
     }
 
     private func dockTabButton(tab: AppEnvironment.MainTab, title: String, icon: String, badgeCount: Int) -> some View {
@@ -220,16 +395,19 @@ struct RootView: View {
                     Image(systemName: isSelected ? "\(icon).fill" : icon)
                         .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
                         .foregroundStyle(isSelected ? YuriTheme.textPrimary : YuriTheme.textSecondary)
+                        .symbolEffect(.bounce.up.byLayer, value: isSelected && !reduceMotion)
                         .frame(height: 22)
 
                     if badgeCount > 0 {
                         Text("\(badgeCount)")
                             .font(.system(size: 9, weight: .bold).monospacedDigit())
                             .foregroundStyle(YuriTheme.background)
+                            .contentTransition(.numericText())
                             .padding(.horizontal, 4.5)
                             .frame(minWidth: 15, minHeight: 15)
                             .background(YuriTheme.accent, in: Capsule())
                             .offset(x: 11, y: -4)
+                            .transition(.scale.combined(with: .opacity))
                     }
                 }
 
@@ -251,7 +429,14 @@ struct RootView: View {
             }
             .frame(minWidth: 66)
             .padding(.horizontal, 6)
-            .padding(.vertical, 2)
+            .padding(.vertical, 3)
+            .background {
+                if isSelected {
+                    Capsule()
+                        .fill(Color.white.opacity(0.08))
+                        .matchedGeometryEffect(id: "dockActivePill", in: dockIndicatorNamespace)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(YuriPressButtonStyle(scale: 0.96))
@@ -321,128 +506,5 @@ struct RootView: View {
             .fixedSize()
         }
         .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-// MARK: - Standalone "+" Add Options Sheet (3 Big Cards: Batch Scan / Single Scan / Manual Add)
-
-private struct AddBookOptionsSheet: View {
-    let onSelectBatchScan: () -> Void
-    let onSelectSingleScan: () -> Void
-    let onSelectManualAdd: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("新增書籍到書架")
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(YuriTheme.textPrimary)
-                Spacer()
-                Button("取消") { dismiss() }
-                    .font(.subheadline)
-                    .foregroundStyle(YuriTheme.textSecondary)
-            }
-            .padding(.top, 6)
-
-            VStack(spacing: 11) {
-                bigActionCard(
-                    title: "批次掃描",
-                    subtitle: "連續掃描多本 ISBN 條碼，一次確認全部入庫",
-                    icon: "square.2.layers.3d",
-                    style: .primaryAccent,
-                    action: onSelectBatchScan
-                )
-
-                bigActionCard(
-                    title: "單獨掃描",
-                    subtitle: "掃描單本書籍條碼，自動查詢封面、定價與簡介",
-                    icon: "barcode.viewfinder",
-                    style: .accentOutline,
-                    action: onSelectSingleScan
-                )
-
-                bigActionCard(
-                    title: "手動添加",
-                    subtitle: "自由輸入書名、集數、版本、出版社與自訂封面",
-                    icon: "square.and.pencil",
-                    style: .subtleSurface,
-                    action: onSelectManualAdd
-                )
-            }
-        }
-        .padding(.horizontal, 18)
-        .padding(.top, 14)
-        .padding(.bottom, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(YuriTheme.background)
-        .preferredColorScheme(.dark)
-    }
-
-    private enum CardStyle {
-        case primaryAccent
-        case accentOutline
-        case subtleSurface
-    }
-
-    private func bigActionCard(
-        title: String,
-        subtitle: String,
-        icon: String,
-        style: CardStyle,
-        action: @escaping () -> Void
-    ) -> some View {
-        let bg: Color = switch style {
-        case .primaryAccent: YuriTheme.accent
-        case .accentOutline, .subtleSurface: YuriTheme.surface
-        }
-        let border: Color = switch style {
-        case .primaryAccent: Color.clear
-        case .accentOutline: YuriTheme.accent
-        case .subtleSurface: YuriTheme.border
-        }
-        let titleColor: Color = (style == .primaryAccent) ? YuriTheme.background : YuriTheme.textPrimary
-        let subtitleColor: Color = (style == .primaryAccent) ? YuriTheme.background.opacity(0.78) : YuriTheme.textSecondary
-        let iconBg: Color = (style == .primaryAccent) ? YuriTheme.background.opacity(0.16) : YuriTheme.surfaceElevated
-        let iconColor: Color = switch style {
-        case .primaryAccent: YuriTheme.background
-        case .accentOutline: YuriTheme.accent
-        case .subtleSurface: YuriTheme.textPrimary
-        }
-
-        return Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: icon)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(iconColor)
-                    .frame(width: 44, height: 44)
-                    .background(iconBg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(titleColor)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(subtitleColor)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 4)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(subtitleColor)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(bg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(border, lineWidth: style == .accentOutline ? 1.5 : 1)
-            )
-        }
-        .buttonStyle(YuriPressButtonStyle(scale: 0.98))
     }
 }

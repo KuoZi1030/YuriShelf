@@ -61,6 +61,8 @@ struct BookshelfView: View {
         }
         .background(YuriTheme.background)
         .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.isBatchManaging)
+        .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.layoutMode)
+        .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.groupingMode)
         .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: env.batchFeedback)
         .sheet(isPresented: $showFilterSheet) {
             FilterSheetView()
@@ -164,7 +166,7 @@ struct BookshelfView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(YuriTheme.border, lineWidth: 1))
 
-            // 清單／封面牆／旋轉書架（純圖示分段控制，奶油白高亮，持久化）
+            // 清單／封面牆（純圖示分段控制，奶油白高亮，持久化）
             HStack(spacing: 0) {
                 toolbarSegmentIcon(
                     systemName: "list.bullet",
@@ -186,17 +188,6 @@ struct BookshelfView: View {
                 ) {
                     withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                         env.layoutMode = .coverWall
-                    }
-                }
-                toolbarSegmentIcon(
-                    systemName: "view.3d",
-                    isSelected: env.layoutMode == .rotating,
-                    namespace: layoutNamespace,
-                    effectID: "layoutActive",
-                    accessibilityLabel: "旋轉書架模式"
-                ) {
-                    withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
-                        env.layoutMode = .rotating
                     }
                 }
             }
@@ -305,9 +296,9 @@ struct BookshelfView: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(isSelected ? YuriTheme.background : YuriTheme.textSecondary)
-                .frame(width: 36, height: 34)
+                .frame(width: 42, height: 34)
                 .background {
                     if isSelected {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -405,18 +396,6 @@ struct BookshelfView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if env.layoutMode == .rotating {
-            ScrollView {
-                RotatingBookshelfView(
-                    onTapBook: { handleBookTap($0) },
-                    onEditBook: { editingBook = $0 },
-                    onDeleteBook: { deletingBook = $0 }
-                )
-                .padding(.bottom, env.isBatchManaging ? 16 : 96)
-            }
-            .refreshable {
-                await env.refreshAllPreservingState()
-            }
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
@@ -427,13 +406,19 @@ struct BookshelfView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 // 規格 5.1：系列標題＋本數，書架頁絕不顯示缺集標籤；批量模式加「整組勾選」（嚴格依系列＋類型）
                                 HStack(alignment: .center, spacing: 8) {
+                                    Capsule()
+                                        .fill(YuriTheme.accent.opacity(0.85))
+                                        .frame(width: 3, height: 14)
                                     Text(group.displayTitle)
                                         .font(.subheadline.weight(.bold))
                                         .foregroundStyle(YuriTheme.textPrimary)
                                         .lineLimit(1)
                                     Text("\(group.count) 本")
-                                        .font(.caption.monospacedDigit())
+                                        .font(.caption2.weight(.medium).monospacedDigit())
                                         .foregroundStyle(YuriTheme.textSecondary)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 2)
+                                        .background(YuriTheme.surface, in: Capsule())
                                         .fixedSize()
                                     Spacer(minLength: 4)
                                     if env.isBatchManaging {
@@ -441,7 +426,7 @@ struct BookshelfView: View {
                                             .transition(.opacity.combined(with: .scale(scale: 0.92)))
                                     }
                                 }
-                                .padding(.top, 6)
+                                .padding(.top, 8)
 
                                 booksSectionContent(group.books)
                             }
@@ -732,7 +717,7 @@ struct BookshelfView: View {
 
 // MARK: - Batch Selection Checkmark Badge (Top-Left Corner of Cover)
 
-struct BatchCheckBadge: View {
+private struct BatchCheckBadge: View {
     let isSelected: Bool
 
     var body: some View {
@@ -776,6 +761,7 @@ private struct BookListRowView: View {
                 cornerRadius: 6
             )
             .frame(width: 52, height: 78)
+            .shadow(color: .black.opacity(0.32), radius: 4, y: 2)
             .overlay(alignment: .topLeading) {
                 if isBatchMode {
                     BatchCheckBadge(isSelected: isSelected)
@@ -823,23 +809,12 @@ private struct BookListRowView: View {
                         .lineLimit(1)
                 }
 
-                HStack(spacing: 8) {
-                    if !book.isbn.isEmpty {
-                        Text(book.isbn)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(YuriTheme.textTertiary)
-                            .lineLimit(1)
-                    }
-                    if book.kind.isKnown {
+                if book.kind.isKnown {
+                    HStack(spacing: 8) {
                         YuriPillTag(text: book.kind.displayName)
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
-                    if let price = book.price {
-                        Text(PriceSummaryCalculator.formatNTD(price))
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(YuriTheme.textSecondary)
-                            .lineLimit(1)
-                    }
+                    .padding(.top, 2)
                 }
             }
         }
@@ -885,6 +860,7 @@ private struct BookCoverWallCardView: View {
                 container: container,
                 cornerRadius: 8
             )
+            .shadow(color: .black.opacity(0.36), radius: 6, y: 3)
             .overlay(alignment: .topLeading) {
                 if isBatchMode {
                     BatchCheckBadge(isSelected: isSelected)

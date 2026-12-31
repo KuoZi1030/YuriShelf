@@ -3,9 +3,9 @@ import UIKit
 import YuriShelfCore
 
 /// 純淨版待買清單分頁：
-/// - 僅保留使用者「手動加入」或「掃描加入」的個人待買書籍（徹底移除市面清單與搜尋爬蟲區塊）。
+/// - 僅保留使用者「手動加入」或「掃描加入」的個人待買書籍（無市面清單、無搜尋、無缺集優先）。
 /// - 每本書左側提供空心圓點（○）：點一下勾選後以玫瑰粉打勾動畫消除並自動移入「我的書架」，附 4 秒復原提示。
-/// - 點擊書籍卡片可檢視內容簡介並一鍵「蝦皮找書」；若書架已有藏書，下方保留「缺集優先」自動偵測。
+/// - 點擊書籍卡片可檢視內容簡介並一鍵「蝦皮找書」。
 struct ToBuyView: View {
     struct BuySheetTarget: Identifiable {
         let id = UUID()
@@ -27,8 +27,6 @@ struct ToBuyView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var buyTarget: BuySheetTarget?
-    @State private var showManualAddToBuy = false
-    @State private var showScanAddToBuy = false
     @State private var editingToBuyItem: Book?
     @State private var deletingToBuyItem: Book?
     @State private var completingIDs: Set<UUID> = []
@@ -41,16 +39,8 @@ struct ToBuyView: View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // 頂部快速操作：手動加入 ＋ 掃描加入
-                    quickAddActionBar
-
-                    // 核心區塊：我的待買清單（左側空心圓點一鍵勾選移入書架）
+                    // 核心區塊：我的待買清單（點右下角「＋」加入；左側空心圓點一鍵勾選移入書架）
                     personalToBuySection
-
-                    // 若書架有藏書，保留自動偵測的缺集優先區塊
-                    if !env.books.isEmpty {
-                        missingSection
-                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -59,9 +49,6 @@ struct ToBuyView: View {
             .background(YuriTheme.background)
             .refreshable {
                 env.reloadFromDisk()
-                if !env.books.isEmpty {
-                    await env.checkLatestVolumesForLibrary()
-                }
             }
 
             // 勾選移入書架後的防誤觸復原提示條（浮在底部毛玻璃膠囊正上方）
@@ -73,16 +60,8 @@ struct ToBuyView: View {
             }
         }
         .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.lastMovedToBookshelf?.id)
-        .sheet(isPresented: $showManualAddToBuy) {
-            BookFormView(mode: .create(prefill: nil), destination: .toBuy)
-                .environmentObject(env)
-        }
         .sheet(item: $editingToBuyItem) { item in
             BookFormView(mode: .edit(item), destination: .toBuy)
-                .environmentObject(env)
-        }
-        .fullScreenCover(isPresented: $showScanAddToBuy) {
-            SingleScanView(destination: .toBuy)
                 .environmentObject(env)
         }
         .sheet(item: $buyTarget) { target in
@@ -108,45 +87,6 @@ struct ToBuyView: View {
         }
     }
 
-    // MARK: - Top Quick Add Capsules (Manual + Scan)
-
-    private var quickAddActionBar: some View {
-        HStack(spacing: 10) {
-            Button {
-                showManualAddToBuy = true
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text("手動加入")
-                        .font(.system(size: 14, weight: .semibold))
-                }
-                .foregroundStyle(YuriTheme.textPrimary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(YuriTheme.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
-            }
-            .buttonStyle(YuriPressButtonStyle())
-
-            Button {
-                showScanAddToBuy = true
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "barcode.viewfinder")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text("掃描加入")
-                        .font(.system(size: 14, weight: .semibold))
-                }
-                .foregroundStyle(YuriTheme.background)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(YuriTheme.accent, in: Capsule())
-            }
-            .buttonStyle(YuriPressButtonStyle())
-        }
-    }
-
     // MARK: - Personal To-Buy List (with Hollow Circle Check-to-Bookshelf)
 
     private var personalToBuySection: some View {
@@ -159,34 +99,44 @@ struct ToBuyView: View {
                     Text("\(env.toBuyItems.count) 本")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(YuriTheme.textSecondary)
+                        .contentTransition(.numericText())
                 }
                 Spacer()
                 if estimatedToBuyTotal > 0 {
                     Text("預估 \(PriceSummaryCalculator.formatNTD(estimatedToBuyTotal))")
-                        .font(.caption.weight(.medium).monospacedDigit())
+                        .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(YuriTheme.accent)
+                        .contentTransition(.numericText())
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(YuriTheme.accentSoft, in: Capsule())
                 }
             }
 
             if env.toBuyItems.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "bag")
-                        .font(.system(size: 30, weight: .light))
-                        .foregroundStyle(YuriTheme.textTertiary)
+                VStack(spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .fill(YuriTheme.accentSoft)
+                            .frame(width: 58, height: 58)
+                        Image(systemName: "bag")
+                            .font(.system(size: 26, weight: .light))
+                            .foregroundStyle(YuriTheme.accent)
+                    }
                     Text("待買清單還是空的")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(YuriTheme.textPrimary)
-                    Text("點上方「手動加入」或「掃描加入」紀錄想買的書，買到後點左側圓點即可一鍵勾選移入書架")
+                    Text("點右下角「＋」用批次掃描、單獨掃描或手動加入紀錄想買的書，買到後點左側圓點即可一鍵勾選移入書架")
                         .font(.caption)
                         .foregroundStyle(YuriTheme.textSecondary)
                         .multilineTextAlignment(.center)
-                        .lineSpacing(3)
+                        .lineSpacing(4)
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 28)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 32)
                 .frame(maxWidth: .infinity)
-                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.6), lineWidth: 0.75))
+                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.65), lineWidth: 0.75))
             } else {
                 LazyVStack(spacing: 10) {
                     ForEach(env.toBuyItems) { item in
@@ -204,18 +154,23 @@ struct ToBuyView: View {
     private func toBuyRow(_ item: Book) -> some View {
         let isCompleting = completingIDs.contains(item.id)
         return HStack(alignment: .center, spacing: 10) {
-            // 左側空心圓點：點擊打勾並移入「我的書架」
+            // 左側空心圓點：點擊打勾並移入「我的書架」（帶擴散光暈與彈簧回彈）
             Button {
                 completeAndMoveToBookshelf(item)
             } label: {
                 ZStack {
                     if isCompleting {
                         Circle()
+                            .fill(YuriTheme.accent.opacity(0.24))
+                            .frame(width: 34, height: 34)
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                        Circle()
                             .fill(YuriTheme.accent)
                             .frame(width: 24, height: 24)
                         Image(systemName: "checkmark")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(YuriTheme.background)
+                            .transition(.scale(scale: 0.4).combined(with: .opacity))
                     } else {
                         Circle()
                             .strokeBorder(YuriTheme.accent.opacity(0.85), lineWidth: 1.8)
@@ -224,6 +179,7 @@ struct ToBuyView: View {
                 }
                 .frame(width: 36, height: 48)
                 .contentShape(Rectangle())
+                .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.65), value: isCompleting)
             }
             .buttonStyle(YuriPressButtonStyle(scale: 0.88))
             .disabled(isCompleting)
@@ -238,6 +194,7 @@ struct ToBuyView: View {
                 cornerRadius: 6
             )
             .frame(width: 48, height: 72)
+            .shadow(color: .black.opacity(0.32), radius: 4, y: 2)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {
@@ -381,128 +338,6 @@ struct ToBuyView: View {
         .background(YuriTheme.surfaceElevated, in: Capsule())
         .overlay(Capsule().strokeBorder(YuriTheme.accentBorder, lineWidth: 1))
         .shadow(color: Color.black.opacity(0.45), radius: 12, y: 4)
-    }
-
-    // MARK: - Secondary Section: Missing Volumes from Owned Bookshelf
-
-    private var missingSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("缺集優先")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(YuriTheme.textPrimary)
-                Spacer()
-                Button {
-                    Task { await env.checkLatestVolumesForLibrary() }
-                } label: {
-                    HStack(spacing: 4) {
-                        if env.isCheckingLatestVolumes {
-                            ProgressView().scaleEffect(0.7).tint(YuriTheme.accent)
-                        } else {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.caption2.weight(.semibold))
-                        }
-                        Text("檢查最新集數")
-                            .font(.caption.weight(.semibold))
-                    }
-                    .foregroundStyle(YuriTheme.accent)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(YuriTheme.accentSoft, in: Capsule())
-                }
-                .disabled(env.isCheckingLatestVolumes || env.books.isEmpty)
-            }
-
-            let items = env.missingSeriesItems
-            if items.isEmpty {
-                Text("目前書架中的系列皆無已知缺集")
-                    .font(.caption)
-                    .foregroundStyle(YuriTheme.textSecondary)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            } else {
-                LazyVStack(spacing: 10) {
-                    ForEach(items) { item in
-                        missingRow(item)
-                    }
-                }
-            }
-        }
-    }
-
-    private func missingRow(_ item: MissingSeriesItem) -> some View {
-        let detail = item.primaryMissingDetail
-        return HStack(spacing: 12) {
-            BookCoverView(
-                title: item.seriesKey.series,
-                volume: String(item.lowestMissingVolume),
-                coverPath: detail?.coverURL == nil ? item.referenceCoverPath : nil,
-                coverURL: detail?.coverURL ?? item.referenceCoverURL,
-                container: env.container,
-                cornerRadius: 6
-            )
-            .frame(width: 48, height: 72)
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(item.displaySeriesTitle)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(YuriTheme.textPrimary)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    YuriPillTag(text: item.missingSummaryLabel)
-                }
-
-                let pub = detail?.publisher.isEmpty == false ? detail!.publisher : item.referencePublisher
-                let author = detail?.author.isEmpty == false ? detail!.author : item.referenceAuthor
-                let meta = [author, pub].filter { !$0.isEmpty }.joined(separator: "・")
-                if !meta.isEmpty {
-                    Text(meta)
-                        .font(.caption2)
-                        .foregroundStyle(YuriTheme.textSecondary)
-                        .lineLimit(1)
-                }
-
-                HStack(spacing: 8) {
-                    if let isbn = detail?.isbn, !isbn.isEmpty {
-                        Text(isbn)
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(YuriTheme.textTertiary)
-                    }
-                    if let price = detail?.price {
-                        Text(PriceSummaryCalculator.formatNTD(price))
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(YuriTheme.textSecondary)
-                    }
-                    if let latest = item.latestPublishedVolume {
-                        Text("台版最新第 \(latest) 集")
-                            .font(.caption2)
-                            .foregroundStyle(YuriTheme.textTertiary)
-                    }
-                }
-            }
-        }
-        .padding(10)
-        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(YuriTheme.accentBorder.opacity(0.6), lineWidth: 0.75))
-        .contentShape(Rectangle())
-        .onTapGesture {
-            buyTarget = BuySheetTarget(
-                title: item.seriesKey.series,
-                volume: String(item.lowestMissingVolume),
-                isbn: detail?.isbn,
-                author: detail?.author ?? item.referenceAuthor,
-                publisher: detail?.publisher ?? item.referencePublisher,
-                kind: item.seriesKey.kind,
-                price: detail?.price,
-                priceNote: detail?.priceNote,
-                coverPath: detail?.coverURL == nil ? item.referenceCoverPath : nil,
-                coverURL: detail?.coverURL ?? item.referenceCoverURL,
-                description: detail?.description,
-                descriptionSource: detail?.descriptionSource
-            )
-        }
     }
 }
 
