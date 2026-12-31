@@ -20,6 +20,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.5.0",
+          "buildVersion": "47",
+          "date": "2026-12-31T17:50:05Z",
+          "localizedDescription": "feat(v1.5.0): 系統設定、深淺自動外觀與4款強調色、清單右滑編輯左滑快刪、批量左側連選、一鍵回頂、原生翻頁與購買檢查右滑入待買 (#15)",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.5.0/YuriShelf-v1.5.0.ipa",
+          "size": 2261034,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.4.1",
           "buildVersion": "41",
           "date": "2026-12-31T16:33:59Z",
