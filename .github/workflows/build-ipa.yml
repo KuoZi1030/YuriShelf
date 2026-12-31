@@ -34,32 +34,48 @@ jobs:
           fi
           xcodegen generate
 
+      - name: 讀取版本號並設定輸出檔名
+        id: version
+        run: |
+          APP_VER="$(grep -E 'MARKETING_VERSION:' project.yml | head -1 | sed -E 's/.*"(.*)".*/\1/')"
+          if [ -z "$APP_VER" ]; then
+            APP_VER="1.0.0"
+          fi
+          echo "app_version=${APP_VER}" >> "$GITHUB_OUTPUT"
+          echo "ipa_name=YuriShelf-v${APP_VER}.ipa" >> "$GITHUB_OUTPUT"
+
       - name: 編譯並打包未簽名 .ipa（供 AltStore / SideStore 側載）
         run: |
           chmod +x scripts/build_ipa.sh
-          OUTPUT_IPA="$PWD/build/YuriShelf-unsigned.ipa" ./scripts/build_ipa.sh
+          MARKETING_VERSION="${{ steps.version.outputs.app_version }}" \
+          BUILD_NUMBER="${{ github.run_number }}" \
+          OUTPUT_IPA="$PWD/build/${{ steps.version.outputs.ipa_name }}" \
+          ./scripts/build_ipa.sh
 
       - name: 上傳 .ipa 檔案為 Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: YuriShelf-iOS-IPA
-          path: build/YuriShelf-unsigned.ipa
+          name: YuriShelf-v${{ steps.version.outputs.app_version }}-IPA
+          path: build/${{ steps.version.outputs.ipa_name }}
           retention-days: 30
 
-      - name: 自動發佈 GitHub Release（直接附加 .ipa）
+      - name: 自動發佈 GitHub Release（帶版本號與直接可下載的 .ipa）
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
+          APP_VER="${{ steps.version.outputs.app_version }}"
+          IPA_FILE="build/${{ steps.version.outputs.ipa_name }}"
+          BASE_TAG="v${APP_VER}"
+          if gh release view "$BASE_TAG" >/dev/null 2>&1; then
+            TAG="${BASE_TAG}-b${{ github.run_number }}"
+          else
+            TAG="$BASE_TAG"
+          fi
           SHORT_SHA="${GITHUB_SHA:0:7}"
           COMMIT_MSG="$(git log -1 --pretty=%s)"
-          NOTES="$(printf '自動編譯產出（供 AltStore / SideStore 直接側載，免解壓縮）\n\n- Commit: `%s`\n- 變更摘要：%s\n- 直接點擊下方 `YuriShelf-unsigned.ipa` 下載即可' "$SHORT_SHA" "$COMMIT_MSG")"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "build/YuriShelf-unsigned.ipa" --clobber
-          else
-            gh release create "$TAG" "build/YuriShelf-unsigned.ipa" \
-              --title "YuriShelf ${TAG}" \
-              --notes "$NOTES" \
-              --latest
-          fi
+          NOTES="$(printf '版本：%s（Build %s）\n自動編譯產出（供 AltStore / SideStore 直接側載，免解壓縮）\n\n- Commit: `%s`\n- 變更摘要：%s\n- 直接點擊下方 `%s` 下載即可' "$TAG" "${{ github.run_number }}" "$SHORT_SHA" "$COMMIT_MSG" "${{ steps.version.outputs.ipa_name }}")"
+          gh release create "$TAG" "$IPA_FILE" \
+            --title "YuriShelf ${TAG}" \
+            --notes "$NOTES" \
+            --latest

@@ -40,10 +40,17 @@ public struct Book: Identifiable, Codable, Hashable, Sendable {
         priceNote: String? = nil,
         notes: String? = nil,
         createdAt: Date = Date(),
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        allowEmptySeries: Bool = false
     ) {
         let cleanedTitle = EbookCleaner.clean(title)
-        let resolvedSeries = EbookCleaner.clean((series?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? series! : cleanedTitle))
+        let resolvedSeries: String
+        if let rawSeries = series {
+            let cleanedSeries = EbookCleaner.clean(rawSeries)
+            resolvedSeries = (cleanedSeries.isEmpty && !allowEmptySeries) ? cleanedTitle : cleanedSeries
+        } else {
+            resolvedSeries = cleanedTitle
+        }
         self.id = id
         self.title = cleanedTitle
         self.series = resolvedSeries

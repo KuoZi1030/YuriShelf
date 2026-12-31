@@ -21,14 +21,38 @@ final class AppEnvironment: ObservableObject {
         case coverWall = "coverWall"
     }
 
+    struct BatchFeedback: Identifiable, Equatable {
+        enum Kind: Equatable {
+            case success
+            case partial
+            case error
+        }
+
+        let id = UUID()
+        let kind: Kind
+        let title: String
+        let detail: String?
+    }
+
     let container: AppGroupContainer
     let repository: BookRepository
     let lookupService: TaiwanBookLookupService
 
-    @Published var selectedTab: MainTab = .bookshelf
+    @Published var selectedTab: MainTab = .bookshelf {
+        didSet {
+            if selectedTab != .bookshelf && isBatchManaging {
+                exitBatchMode()
+            }
+        }
+    }
     @Published var books: [Book] = []
     @Published var seriesLatest: [SeriesLatest] = []
     @Published var discoverItems: [DiscoverItem] = []
+
+    // 批量管理模式狀態
+    @Published var isBatchManaging = false
+    @Published var selectedBookIDs: Set<UUID> = []
+    @Published var batchFeedback: BatchFeedback?
 
     // 持久化記憶使用者選擇的清單／封面牆與分組模式（下拉重新整理時保留）
     @Published var groupingMode: ShelfGroupingMode {
@@ -103,12 +127,24 @@ final class AppEnvironment: ObservableObject {
         PriceSummaryCalculator.calculate(from: books)
     }
 
+    var selectedBooks: [Book] {
+        VolumeSorter.sort(books.filter { selectedBookIDs.contains($0.id) })
+    }
+
+    var areAllVisibleSelected: Bool {
+        BatchSelectionHelper.areAllVisibleSelected(visibleBooks: filteredBooks, selection: selectedBookIDs)
+    }
+
     // MARK: - Persistence Actions
 
     func reloadFromDisk() {
         books = (try? repository.listBooks()) ?? []
         seriesLatest = (try? repository.listSeriesLatest()) ?? []
         discoverItems = (try? repository.listDiscoverItems()) ?? []
+        let validIDs = Set(books.map(\.id))
+        if !selectedBookIDs.isSubset(of: validIDs) {
+            selectedBookIDs.formIntersection(validIDs)
+        }
     }
 
     func refreshAllPreservingState() async {
@@ -184,6 +220,149 @@ final class AppEnvironment: ObservableObject {
         try? repository.deleteBook(id: book.id)
         reloadFromDisk()
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    // MARK: - Batch Management Actions
+
+    func enterBatchMode() {
+        selectedBookIDs.removeAll()
+        batchFeedback = nil
+        isBatchManaging = true
+    }
+
+    func exitBatchMode() {
+        selectedBookIDs.removeAll()
+        isBatchManaging = false
+    }
+
+    func toggleSelection(for bookID: UUID) {
+        if selectedBookIDs.contains(bookID) {
+            selectedBookIDs.remove(bookID)
+        } else {
+            selectedBookIDs.insert(bookID)
+        }
+    }
+
+    func toggleSelectAllVisible() {
+        selectedBookIDs = BatchSelectionHelper.toggleSelectAllVisible(
+            visibleBooks: filteredBooks,
+            currentSelection: selectedBookIDs
+        )
+    }
+
+    func toggleGroupSelection(_ group: SeriesGroup) {
+        selectedBookIDs = BatchSelectionHelper.toggleGroupSelection(
+            for: group,
+            currentSelection: selectedBookIDs
+        )
+    }
+
+    func groupSelectionState(for group: SeriesGroup) -> BatchGroupSelectionState {
+        BatchSelectionHelper.groupSelectionState(for: group, selection: selectedBookIDs)
+    }
+
+    @discardableResult
+    func applyBatchEdit(_ patch: BatchEditPatch) -> BatchOperationResult {
+        guard !selectedBookIDs.isEmpty, patch.hasAnyChange else {
+            return BatchOperationResult(succeededIDs: [], failures: [])
+        }
+        let result = repository.batchUpdateBooks(ids: selectedBookIDs, patch: patch)
+        reloadFromDisk()
+        WidgetCenter.shared.reloadAllTimelines()
+
+        if result.isFullSuccess {
+            selectedBookIDs.removeAll()
+            // 規格：套用後顯示成功回饋、清空勾選、留在批量模式可繼續操作
+            showBatchFeedback(
+                BatchFeedback(kind: .success, title: "已更新 \(result.succeededCount) 本書", detail: nil),
+                autoDismissSeconds: 2.5
+            )
+        } else if result.isPartialSuccess {
+            selectedBookIDs.subtract(result.succeededIDs)
+            let failedSummary = result.failures
+                .prefix(4)
+                .map { "\($0.bookTitle)（\($0.reason)）" }
+                .joined(separator: "、")
+            showBatchFeedback(
+                BatchFeedback(
+                    kind: .partial,
+                    title: "已更新 \(result.succeededCount) 本，\(result.failedCount) 本失敗",
+                    detail: "失敗項目：\(failedSummary)"
+                ),
+                autoDismissSeconds: nil
+            )
+        } else if result.isFullFailure {
+            let reason = result.failures.first?.reason ?? "請稍後重試"
+            showBatchFeedback(
+                BatchFeedback(
+                    kind: .error,
+                    title: "批量編輯失敗（\(result.failedCount) 本）",
+                    detail: reason
+                ),
+                autoDismissSeconds: nil
+            )
+        }
+        return result
+    }
+
+    @discardableResult
+    func applyBatchDelete() -> BatchOperationResult {
+        guard !selectedBookIDs.isEmpty else {
+            return BatchOperationResult(succeededIDs: [], failures: [])
+        }
+        let result = repository.batchDeleteBooks(ids: selectedBookIDs)
+        reloadFromDisk()
+        WidgetCenter.shared.reloadAllTimelines()
+
+        if result.isFullSuccess {
+            // 規格：刪除完成後自動離開批量模式，書架總本數與分組即時更新
+            exitBatchMode()
+            showBatchFeedback(
+                BatchFeedback(kind: .success, title: "已刪除 \(result.succeededCount) 本書", detail: nil),
+                autoDismissSeconds: 2.5
+            )
+        } else if result.isPartialSuccess {
+            selectedBookIDs.subtract(result.succeededIDs)
+            let failedSummary = result.failures
+                .prefix(4)
+                .map { "\($0.bookTitle)（\($0.reason)）" }
+                .joined(separator: "、")
+            showBatchFeedback(
+                BatchFeedback(
+                    kind: .partial,
+                    title: "已刪除 \(result.succeededCount) 本，\(result.failedCount) 本失敗",
+                    detail: "未刪除項目：\(failedSummary)"
+                ),
+                autoDismissSeconds: nil
+            )
+        } else if result.isFullFailure {
+            let reason = result.failures.first?.reason ?? "請稍後重試"
+            showBatchFeedback(
+                BatchFeedback(
+                    kind: .error,
+                    title: "批量刪除失敗（\(result.failedCount) 本）",
+                    detail: reason
+                ),
+                autoDismissSeconds: nil
+            )
+        }
+        return result
+    }
+
+    func showBatchFeedback(_ feedback: BatchFeedback, autoDismissSeconds: Double?) {
+        batchFeedback = feedback
+        guard let autoDismissSeconds else { return }
+        let targetID = feedback.id
+        Task {
+            try? await Task.sleep(nanoseconds: UInt64(autoDismissSeconds * 1_000_000_000))
+            if batchFeedback?.id == targetID {
+                batchFeedback = nil
+            }
+        }
+    }
+
+    func dismissBatchFeedback() {
+        batchFeedback = nil
     }
 
     // MARK: - To-Buy: Latest Volumes & Missing Detail Enrichment

@@ -18,6 +18,16 @@ OUTPUT_IPA="${OUTPUT_IPA:-$BUILD_DIR/YuriShelf.ipa}"
 DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-}"
 BUNDLE_ID="${BUNDLE_ID:-com.yurishelf.app}"
 APP_GROUP_ID="${APP_GROUP_ID:-group.${BUNDLE_ID}}"
+MARKETING_VERSION_OVERRIDE="${MARKETING_VERSION:-}"
+BUILD_NUMBER_OVERRIDE="${BUILD_NUMBER:-}"
+
+VERSION_ARGS=()
+if [ -n "$MARKETING_VERSION_OVERRIDE" ]; then
+  VERSION_ARGS+=("MARKETING_VERSION=$MARKETING_VERSION_OVERRIDE")
+fi
+if [ -n "$BUILD_NUMBER_OVERRIDE" ]; then
+  VERSION_ARGS+=("CURRENT_PROJECT_VERSION=$BUILD_NUMBER_OVERRIDE")
+fi
 
 if ! command -v xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null 2>&1; then
   echo "❌ 找不到可用的 Xcode（xcodebuild）。請安裝 Xcode，或使用 GitHub Actions（.github/workflows/build-ipa.yml）雲端編譯 .ipa。"
@@ -50,6 +60,7 @@ if [ -n "$DEVELOPMENT_TEAM" ]; then
     DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
     PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
     APP_GROUP_ID="$APP_GROUP_ID" \
+    ${VERSION_ARGS[@]+"${VERSION_ARGS[@]}"} \
     -allowProvisioningUpdates
 else
   echo "📦 產出未簽名 Payload .ipa（專供 AltStore / SideStore 側載簽名）"
@@ -63,7 +74,8 @@ else
     CODE_SIGNING_REQUIRED=NO \
     CODE_SIGNING_ALLOWED=NO \
     AD_HOC_CODE_SIGNING_ALLOWED=YES \
-    APP_GROUP_ID="$APP_GROUP_ID"
+    APP_GROUP_ID="$APP_GROUP_ID" \
+    ${VERSION_ARGS[@]+"${VERSION_ARGS[@]}"}
 fi
 
 APP_PATH="$ARCHIVE_PATH/Products/Applications/YuriShelf.app"
