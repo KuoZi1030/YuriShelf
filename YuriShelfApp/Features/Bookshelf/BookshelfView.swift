@@ -10,6 +10,8 @@ import YuriShelfCore
 struct BookshelfView: View {
     @EnvironmentObject private var env: AppEnvironment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var groupingNamespace
+    @Namespace private var layoutNamespace
 
     @State private var selectedBookForDetail: Book?
     @State private var editingBook: Book?
@@ -30,8 +32,8 @@ struct BookshelfView: View {
         VStack(spacing: 0) {
             toolbarRow
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 6)
+                .padding(.top, 2)
+                .padding(.bottom, 10)
 
             if env.isSearchExpanded {
                 expandedSearchBar
@@ -110,72 +112,83 @@ struct BookshelfView: View {
 
     private var toolbarRow: some View {
         HStack(spacing: 10) {
-            // 全部／系列分組（純圖示分段控制 + 繁中無障礙標籤）
-            HStack(spacing: 2) {
+            // 全部／系列分組（純圖示分段控制，奶油白高亮，附繁中無障礙標籤）
+            HStack(spacing: 0) {
                 toolbarSegmentIcon(
-                    systemName: "square.stack",
+                    systemName: "book.closed",
                     isSelected: env.groupingMode == .all,
+                    namespace: groupingNamespace,
+                    effectID: "groupingActive",
                     accessibilityLabel: "全部書籍"
                 ) {
-                    withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                         env.groupingMode = .all
                     }
                 }
                 toolbarSegmentIcon(
                     systemName: "books.vertical",
                     isSelected: env.groupingMode == .series,
+                    namespace: groupingNamespace,
+                    effectID: "groupingActive",
                     accessibilityLabel: "系列分組"
                 ) {
-                    withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                         env.groupingMode = .series
                     }
                 }
             }
-            .padding(3)
-            .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(YuriTheme.border, lineWidth: 0.75))
+            .background(YuriTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(YuriTheme.border, lineWidth: 1))
 
-            // 清單／封面牆（純圖示分段控制 + 持久化）
-            HStack(spacing: 2) {
+            // 清單／封面牆（純圖示分段控制，奶油白高亮，持久化）
+            HStack(spacing: 0) {
                 toolbarSegmentIcon(
                     systemName: "list.bullet",
                     isSelected: env.layoutMode == .list,
+                    namespace: layoutNamespace,
+                    effectID: "layoutActive",
                     accessibilityLabel: "清單模式"
                 ) {
-                    withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                         env.layoutMode = .list
                     }
                 }
                 toolbarSegmentIcon(
-                    systemName: "square.grid.3x3",
+                    systemName: "square.grid.2x2",
                     isSelected: env.layoutMode == .coverWall,
+                    namespace: layoutNamespace,
+                    effectID: "layoutActive",
                     accessibilityLabel: "封面牆模式"
                 ) {
-                    withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                         env.layoutMode = .coverWall
                     }
                 }
             }
-            .padding(3)
-            .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(YuriTheme.border, lineWidth: 0.75))
+            .background(YuriTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(YuriTheme.border, lineWidth: 1))
 
             Spacer()
 
-            // 篩選圖示（啟用時顯示數字徽章）
+            // 篩選圖示（漏斗樣式，啟用時顯示數字徽章）
             Button {
                 showFilterSheet = true
             } label: {
                 ZStack(alignment: .topTrailing) {
-                    Image(systemName: "line.3.horizontal.decrease")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(env.filterCriteria.hasActiveFilters ? YuriTheme.accent : YuriTheme.textSecondary)
-                        .frame(width: 36, height: 36)
+                    FunnelIcon()
+                        .stroke(
+                            env.filterCriteria.hasActiveFilters ? YuriTheme.accent : YuriTheme.textSecondary,
+                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+                        )
+                        .frame(width: 15, height: 15)
+                        .frame(width: 38, height: 38)
                         .background(
                             env.filterCriteria.hasActiveFilters ? YuriTheme.accentSoft : YuriTheme.surface,
                             in: Circle()
                         )
-                        .overlay(Circle().strokeBorder(env.filterCriteria.hasActiveFilters ? YuriTheme.accentBorder : YuriTheme.border, lineWidth: 0.75))
+                        .overlay(Circle().strokeBorder(env.filterCriteria.hasActiveFilters ? YuriTheme.accentBorder : YuriTheme.border, lineWidth: 1))
 
                     if env.filterCriteria.activeFilterCount > 0 {
                         Text("\(env.filterCriteria.activeFilterCount)")
@@ -188,6 +201,7 @@ struct BookshelfView: View {
                     }
                 }
             }
+            .buttonStyle(YuriPressButtonStyle())
             .accessibilityLabel("篩選書籍")
 
             // 圓形搜尋圖示（點擊展開搜尋框）
@@ -203,15 +217,19 @@ struct BookshelfView: View {
                 }
             } label: {
                 Image(systemName: env.isSearchExpanded ? "xmark" : "magnifyingglass")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(env.isSearchExpanded || !env.filterCriteria.searchQuery.isEmpty ? YuriTheme.accent : YuriTheme.textSecondary)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 38, height: 38)
                     .background(
                         (env.isSearchExpanded || !env.filterCriteria.searchQuery.isEmpty) ? YuriTheme.accentSoft : YuriTheme.surface,
                         in: Circle()
                     )
-                    .overlay(Circle().strokeBorder(YuriTheme.border, lineWidth: 0.75))
+                    .overlay(Circle().strokeBorder(
+                        (env.isSearchExpanded || !env.filterCriteria.searchQuery.isEmpty) ? YuriTheme.accentBorder : YuriTheme.border,
+                        lineWidth: 1
+                    ))
             }
+            .buttonStyle(YuriPressButtonStyle())
             .accessibilityLabel(env.isSearchExpanded ? "關閉搜尋" : "搜尋書架")
         }
     }
@@ -219,15 +237,25 @@ struct BookshelfView: View {
     private func toolbarSegmentIcon(
         systemName: String,
         isSelected: Bool,
+        namespace: Namespace.ID,
+        effectID: String,
         accessibilityLabel: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(isSelected ? YuriTheme.textPrimary : YuriTheme.textTertiary)
-                .frame(width: 34, height: 30)
-                .background(isSelected ? YuriTheme.accent.opacity(0.28) : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(isSelected ? YuriTheme.background : YuriTheme.textSecondary)
+                .frame(width: 44, height: 34)
+                .background {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(YuriTheme.textPrimary)
+                            .padding(1)
+                            .matchedGeometryEffect(id: effectID, in: namespace)
+                    }
+                }
+                .contentShape(Rectangle())
         }
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -272,36 +300,26 @@ struct BookshelfView: View {
     @ViewBuilder
     private var contentArea: some View {
         if env.books.isEmpty {
-            // 規格 5.1 空狀態：僅顯示「書架還是空的」，不加額外說明小字；下方左「手動添加」、右「掃描」
-            VStack(spacing: 20) {
-                Spacer()
-                Text("書架還是空的")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(YuriTheme.textPrimary)
-                HStack(spacing: 12) {
-                    Button {
-                        showManualAdd = true
-                    } label: {
-                        Label("手動添加", systemImage: "plus")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(YuriTheme.textPrimary)
-                            .frame(minWidth: 124)
-                            .padding(.vertical, 12)
-                            .background(YuriTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(YuriTheme.border, lineWidth: 1))
-                    }
-                    Button {
-                        showSingleScanner = true
-                    } label: {
-                        Label("掃描", systemImage: "barcode.viewfinder")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(YuriTheme.background)
-                            .frame(minWidth: 124)
-                            .padding(.vertical, 12)
-                            .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
+            // 空狀態：簡約書本圖示 ＋「書架還是空的」（無多餘小字）＋ Muse 風格三顆膠囊按鈕
+            VStack(spacing: 0) {
+                Spacer(minLength: 24)
+
+                VStack(spacing: 14) {
+                    Image(systemName: "book.closed")
+                        .font(.system(size: 46, weight: .light))
+                        .foregroundStyle(YuriTheme.textTertiary)
+
+                    Text("書架還是空的")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(YuriTheme.textPrimary)
                 }
-                Spacer()
+
+                threeActionPills
+                    .padding(.horizontal, 16)
+                    .padding(.top, 28)
+
+                Spacer(minLength: 48)
+                Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if env.filteredBooks.isEmpty {
@@ -392,53 +410,77 @@ struct BookshelfView: View {
         }
     }
 
-    // MARK: - Bottom 3 Action Buttons (Manual / Scan / Batch Scan)
+    // MARK: - Muse-Style 3 Action Capsules (Manual / Scan / Batch Scan)
 
-    private var bottomActionBar: some View {
+    private var threeActionPills: some View {
         HStack(spacing: 10) {
             Button {
                 showManualAdd = true
             } label: {
-                Label("手動添加", systemImage: "plus")
-                    .font(.caption.weight(.semibold))
+                Text("手動添加")
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(YuriTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(YuriTheme.border, lineWidth: 0.75))
+                    .padding(.vertical, 13)
+                    .padding(.horizontal, 8)
+                    .background(YuriTheme.surface, in: Capsule())
+                    .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
             }
+            .buttonStyle(YuriPressButtonStyle())
 
             Button {
                 showSingleScanner = true
             } label: {
-                Label("掃描", systemImage: "barcode.viewfinder")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(YuriTheme.background)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                HStack(spacing: 6) {
+                    Image(systemName: "barcode.viewfinder")
+                        .font(.system(size: 14, weight: .medium))
+                    Text("掃描")
+                        .font(.system(size: 14, weight: .medium))
+                }
+                .foregroundStyle(YuriTheme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .padding(.horizontal, 8)
+                .background(YuriTheme.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(YuriTheme.accent, lineWidth: 1.5))
             }
+            .buttonStyle(YuriPressButtonStyle())
 
             Button {
                 showBatchScanner = true
             } label: {
-                Label("批次掃描", systemImage: "viewfinder.circle")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(YuriTheme.accent)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .background(YuriTheme.accentSoft, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(YuriTheme.accentBorder, lineWidth: 0.75))
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(
-            YuriTheme.background
-                .overlay(alignment: .top) {
-                    Rectangle().fill(YuriTheme.border.opacity(0.6)).frame(height: 0.5)
+                HStack(spacing: 6) {
+                    Image(systemName: "square.2.layers.3d")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("批次掃描")
+                        .font(.system(size: 14, weight: .semibold))
                 }
-        )
+                .foregroundStyle(YuriTheme.background)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .padding(.horizontal, 8)
+                .background(YuriTheme.accent, in: Capsule())
+            }
+            .buttonStyle(YuriPressButtonStyle())
+        }
+    }
+
+    private var bottomActionBar: some View {
+        threeActionPills
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(
+                YuriTheme.background
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(YuriTheme.border.opacity(0.6)).frame(height: 0.5)
+                    }
+            )
     }
 }
 

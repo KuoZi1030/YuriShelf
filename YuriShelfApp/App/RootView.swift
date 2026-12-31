@@ -18,7 +18,7 @@ struct RootView: View {
 
             tabSwitcher
                 .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+                .padding(.bottom, 12)
 
             ZStack {
                 if env.selectedTab == .bookshelf {
@@ -29,6 +29,7 @@ struct RootView: View {
                         .transition(.opacity)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.selectedTab)
         }
         .background(YuriTheme.background.ignoresSafeArea())
@@ -47,49 +48,58 @@ struct RootView: View {
         HStack(alignment: .center, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("我的書架")
-                    .font(.title3.weight(.bold))
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(YuriTheme.textSecondary)
+                Text("\(env.books.count)")
+                    .font(.system(size: 28, weight: .bold, design: .serif))
+                    .monospacedDigit()
                     .foregroundStyle(YuriTheme.textPrimary)
-                Text("\(env.books.count) 本")
-                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .contentTransition(.numericText())
+                Text("本")
+                    .font(.system(size: 14, weight: .regular))
                     .foregroundStyle(YuriTheme.textSecondary)
             }
+            .fixedSize(horizontal: true, vertical: false)
 
             Spacer(minLength: 4)
 
-            // 規格 5.3 / 5.4：「購買檢查」僅置於書架分頁頂部（待買分頁不放）
+            // 規格 4.1 / 6：「購買檢查」僅置於書架分頁頂部（待買分頁不放）
             if env.selectedTab == .bookshelf {
                 Button {
                     showPurchaseCheck = true
                 } label: {
                     Text("購買檢查")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(YuriTheme.textPrimary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(YuriTheme.surface, in: Capsule())
-                        .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 0.75))
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(YuriTheme.background)
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 9)
+                        .background(YuriTheme.accent, in: Capsule())
                 }
+                .buttonStyle(YuriPressButtonStyle())
+                .fixedSize()
 
                 Button {
                     showPriceSummary = true
                 } label: {
                     Text("價格整理")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(YuriTheme.accent)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(YuriTheme.accentSoft, in: Capsule())
-                        .overlay(Capsule().strokeBorder(YuriTheme.accentBorder, lineWidth: 0.75))
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(YuriTheme.textPrimary)
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 9)
+                        .background(YuriTheme.surface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
                 }
+                .buttonStyle(YuriPressButtonStyle())
+                .fixedSize()
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 10)
+        .padding(.top, 12)
+        .padding(.bottom, 12)
     }
 
     private var tabSwitcher: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 10) {
             ForEach(AppEnvironment.MainTab.allCases, id: \.self) { tab in
                 let isSelected = (env.selectedTab == tab)
                 Button {
@@ -97,33 +107,37 @@ struct RootView: View {
                         env.selectedTab = tab
                     }
                 } label: {
-                    ZStack {
+                    HStack(spacing: 6) {
+                        Text(tab.rawValue)
+                            .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
+                            .foregroundStyle(isSelected ? YuriTheme.background : YuriTheme.textSecondary)
+                        if tab == .toBuy && !env.missingSeriesItems.isEmpty {
+                            Text("\(env.missingSeriesItems.count)")
+                                .font(.caption2.weight(.bold).monospacedDigit())
+                                .foregroundStyle(isSelected ? YuriTheme.textPrimary : YuriTheme.background)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(isSelected ? YuriTheme.background : YuriTheme.accent, in: Capsule())
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 8)
+                    .background {
                         if isSelected {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(YuriTheme.accent.opacity(0.24))
+                            Capsule()
+                                .fill(YuriTheme.textPrimary)
                                 .matchedGeometryEffect(id: "activeTabBG", in: tabNamespace)
+                        } else {
+                            Capsule()
+                                .fill(YuriTheme.surface)
+                                .overlay(Capsule().strokeBorder(YuriTheme.border.opacity(0.6), lineWidth: 0.75))
                         }
-                        HStack(spacing: 6) {
-                            Text(tab.rawValue)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(isSelected ? YuriTheme.textPrimary : YuriTheme.textSecondary)
-                            if tab == .toBuy && !env.missingSeriesItems.isEmpty {
-                                Text("\(env.missingSeriesItems.count)")
-                                    .font(.caption2.weight(.bold).monospacedDigit())
-                                    .foregroundStyle(YuriTheme.background)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 1)
-                                    .background(YuriTheme.accent, in: Capsule())
-                            }
-                        }
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity)
                     }
                 }
+                .buttonStyle(YuriPressButtonStyle(scale: 0.97))
             }
+            Spacer()
         }
-        .padding(3)
-        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.7), lineWidth: 0.75))
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

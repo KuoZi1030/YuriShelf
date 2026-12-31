@@ -266,10 +266,14 @@ struct ToBuyView: View {
             Text(title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(selected ? YuriTheme.background : YuriTheme.textSecondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(selected ? YuriTheme.accent : YuriTheme.surface, in: Capsule())
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .background(selected ? YuriTheme.textPrimary : YuriTheme.surface, in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(selected ? Color.clear : YuriTheme.border.opacity(0.65), lineWidth: 0.75)
+                )
         }
+        .buttonStyle(YuriPressButtonStyle(scale: 0.97))
     }
 
     private func discoverRow(_ item: DiscoverItem) -> some View {
