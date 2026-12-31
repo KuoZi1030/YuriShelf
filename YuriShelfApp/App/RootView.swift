@@ -14,6 +14,8 @@ struct RootView: View {
     @State private var showPriceSummary = false
     @State private var showAddOptionsSheet = false
     @State private var addDestination: BookSaveDestination = .bookshelf
+    @State private var purchaseCheckTriggerID = UUID()
+    @State private var purchaseCheckAction: PurchaseCheckQuickAction?
     @State private var showManualAdd = false
     @State private var showSingleScanner = false
     @State private var showBatchScanner = false
@@ -39,8 +41,12 @@ struct RootView: View {
                         ToBuyView()
                             .transition(.opacity)
                     case .purchaseCheck:
-                        PurchaseCheckView(isEmbeddedTab: true)
-                            .transition(.opacity)
+                        PurchaseCheckView(
+                            isEmbeddedTab: true,
+                            quickActionToken: purchaseCheckTriggerID,
+                            quickAction: purchaseCheckAction
+                        )
+                        .transition(.opacity)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -220,50 +226,94 @@ struct RootView: View {
         }
     }
 
-    /// 緊貼右下角「＋」正上方彈出的毛玻璃小選單（批次掃描／單獨掃描／手動添加）
+    /// 緊貼右下角「＋」正上方彈出的毛玻璃小選單：
+    /// - 書架：加入我的書架（批次掃描／單獨掃描／手動添加）
+    /// - 待買清單：加入待買清單（批次掃描／單獨掃描／手動添加）
+    /// - 購買檢查：購買檢查方式（即時掃描／拍照掃描／手動搜尋）
     private var compactAddPopupMenu: some View {
+        let isPurchaseCheck = (env.selectedTab == .purchaseCheck)
         let isToBuy = (addDestination == .toBuy)
         return VStack(alignment: .leading, spacing: 2) {
-            Text(isToBuy ? "加入待買清單" : "加入我的書架")
+            Text(isPurchaseCheck ? "購買檢查方式" : (isToBuy ? "加入待買清單" : "加入我的書架"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(YuriTheme.textTertiary)
                 .padding(.horizontal, 14)
                 .padding(.top, 10)
                 .padding(.bottom, 4)
 
-            popupOptionRow(
-                title: "批次掃描",
-                icon: "square.2.layers.3d",
-                iconColor: YuriTheme.accent
-            ) {
-                showAddOptionsSheet = false
-                showBatchScanner = true
-            }
+            if isPurchaseCheck {
+                popupOptionRow(
+                    title: "即時掃描",
+                    icon: "barcode.viewfinder",
+                    iconColor: YuriTheme.accent
+                ) {
+                    showAddOptionsSheet = false
+                    purchaseCheckAction = .liveScan
+                    purchaseCheckTriggerID = UUID()
+                }
 
-            Divider()
-                .overlay(Color.white.opacity(0.08))
-                .padding(.horizontal, 12)
+                Divider()
+                    .overlay(Color.white.opacity(0.08))
+                    .padding(.horizontal, 12)
 
-            popupOptionRow(
-                title: "單獨掃描",
-                icon: "barcode.viewfinder",
-                iconColor: YuriTheme.accent
-            ) {
-                showAddOptionsSheet = false
-                showSingleScanner = true
-            }
+                popupOptionRow(
+                    title: "拍照掃描",
+                    icon: "camera",
+                    iconColor: YuriTheme.accent
+                ) {
+                    showAddOptionsSheet = false
+                    purchaseCheckAction = .photoScan
+                    purchaseCheckTriggerID = UUID()
+                }
 
-            Divider()
-                .overlay(Color.white.opacity(0.08))
-                .padding(.horizontal, 12)
+                Divider()
+                    .overlay(Color.white.opacity(0.08))
+                    .padding(.horizontal, 12)
 
-            popupOptionRow(
-                title: "手動添加",
-                icon: "square.and.pencil",
-                iconColor: YuriTheme.textPrimary
-            ) {
-                showAddOptionsSheet = false
-                showManualAdd = true
+                popupOptionRow(
+                    title: "手動搜尋",
+                    icon: "magnifyingglass",
+                    iconColor: YuriTheme.textPrimary
+                ) {
+                    showAddOptionsSheet = false
+                    purchaseCheckAction = .manualSearch
+                    purchaseCheckTriggerID = UUID()
+                }
+            } else {
+                popupOptionRow(
+                    title: "批次掃描",
+                    icon: "square.2.layers.3d",
+                    iconColor: YuriTheme.accent
+                ) {
+                    showAddOptionsSheet = false
+                    showBatchScanner = true
+                }
+
+                Divider()
+                    .overlay(Color.white.opacity(0.08))
+                    .padding(.horizontal, 12)
+
+                popupOptionRow(
+                    title: "單獨掃描",
+                    icon: "barcode.viewfinder",
+                    iconColor: YuriTheme.accent
+                ) {
+                    showAddOptionsSheet = false
+                    showSingleScanner = true
+                }
+
+                Divider()
+                    .overlay(Color.white.opacity(0.08))
+                    .padding(.horizontal, 12)
+
+                popupOptionRow(
+                    title: "手動添加",
+                    icon: "square.and.pencil",
+                    iconColor: YuriTheme.textPrimary
+                ) {
+                    showAddOptionsSheet = false
+                    showManualAdd = true
+                }
             }
         }
         .padding(.bottom, 6)
