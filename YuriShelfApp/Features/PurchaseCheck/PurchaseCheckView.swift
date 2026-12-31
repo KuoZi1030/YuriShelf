@@ -202,7 +202,14 @@ struct PurchaseCheckView: View {
     // MARK: - Verdict Card (已經有了 / 還沒有這本 + 同系列已擁有與缺集)
 
     private func verdictCard(for item: BookLookupResult, ownedBook: Book?) -> some View {
-        let isOwned = (ownedBook != nil) || item.isAlreadyOwned
+        let liveOwnedBook = ownedBook ?? DuplicateDetector.findDuplicate(
+            isbn: item.isbn,
+            series: item.series,
+            volume: item.volume,
+            kind: item.kind,
+            in: env.books
+        )?.matchedBook
+        let isOwned = (liveOwnedBook != nil) || item.isAlreadyOwned
         let seriesBooks = matchingSeriesBooks(series: item.series, kind: item.kind)
         let ownedVolumes = Set(seriesBooks.compactMap(\.numericVolume)).sorted()
         let latestKnown = env.seriesLatest.first(where: {
@@ -228,24 +235,24 @@ struct PurchaseCheckView: View {
 
             HStack(alignment: .top, spacing: 12) {
                 BookCoverView(
-                    title: ownedBook?.title ?? item.title,
-                    volume: ownedBook?.volume ?? item.volume,
-                    coverPath: ownedBook?.coverPath,
-                    coverURL: ownedBook?.coverURL ?? item.coverURL,
+                    title: liveOwnedBook?.title ?? item.title,
+                    volume: liveOwnedBook?.volume ?? item.volume,
+                    coverPath: liveOwnedBook?.coverPath,
+                    coverURL: liveOwnedBook?.coverURL ?? item.coverURL,
                     container: env.container,
                     cornerRadius: 8
                 )
                 .frame(width: 64, height: 96)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(ownedBook?.displayTitleWithVolume ?? item.displayTitleWithVolume)
+                    Text(liveOwnedBook?.displayTitleWithVolume ?? item.displayTitleWithVolume)
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(YuriTheme.textPrimary)
 
                     let subtitle = [
-                        ownedBook?.author ?? item.author,
-                        ownedBook?.publisher ?? item.publisher,
-                        ownedBook?.edition ?? item.edition ?? ""
+                        liveOwnedBook?.author ?? item.author,
+                        liveOwnedBook?.publisher ?? item.publisher,
+                        liveOwnedBook?.edition ?? item.edition ?? ""
                     ].filter { !$0.isEmpty }.joined(separator: "・")
 
                     if !subtitle.isEmpty {
@@ -260,7 +267,7 @@ struct PurchaseCheckView: View {
                             .foregroundStyle(YuriTheme.textTertiary)
                     }
 
-                    if let price = ownedBook?.price ?? item.price {
+                    if let price = liveOwnedBook?.price ?? item.price {
                         Text(PriceSummaryCalculator.formatNTD(price))
                             .font(.caption.weight(.semibold).monospacedDigit())
                             .foregroundStyle(YuriTheme.textPrimary)

@@ -116,12 +116,19 @@ public enum PriceSummaryCalculator {
         )
     }
 
-    /// 新台幣千分位格式化（例如 `NT$1,280`）。
+    /// 新台幣千分位格式化（例如 `NT$1,280`，零 NumberFormatter 配置開銷）。
     public static func formatNTD(_ amount: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.groupingSeparator = ","
-        let formatted = formatter.string(from: NSNumber(value: amount)) ?? "\(amount)"
-        return "NT$\(formatted)"
+        let negative = amount < 0
+        let digits = String(abs(amount))
+        var result = ""
+        result.reserveCapacity(digits.count + digits.count / 3 + 4)
+        for (idx, ch) in digits.reversed().enumerated() {
+            if idx > 0 && idx % 3 == 0 {
+                result.append(",")
+            }
+            result.append(ch)
+        }
+        let formatted = String(result.reversed())
+        return negative ? "-NT$\(formatted)" : "NT$\(formatted)"
     }
 }

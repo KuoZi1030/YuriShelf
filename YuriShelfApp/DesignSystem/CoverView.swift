@@ -118,7 +118,14 @@ final class CoverImageCache: @unchecked Sendable {
         cache.setObject(image, forKey: key as NSString)
     }
 
+    func removeImage(forKey key: String) {
+        cache.removeObject(forKey: key as NSString)
+    }
+
     func fetchImage(from url: URL) async -> UIImage? {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+            return nil
+        }
         let key = url.absoluteString
         if let existing = image(forKey: key) {
             return existing
@@ -138,6 +145,7 @@ final class CoverImageCache: @unchecked Sendable {
               let http = response as? HTTPURLResponse,
               (200...299).contains(http.statusCode),
               !data.isEmpty,
+              data.count <= 15 * 1024 * 1024,
               let uiImage = UIImage(data: data) else {
             return nil
         }

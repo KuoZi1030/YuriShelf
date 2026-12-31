@@ -205,10 +205,14 @@ final class AppEnvironment: ObservableObject {
     func updateBook(_ book: Book, newCoverData: Data? = nil, removeCover: Bool = false) async {
         var toUpdate = book
         if removeCover {
+            if let oldPath = toUpdate.coverPath, !oldPath.isEmpty {
+                CoverImageCache.shared.removeImage(forKey: "local:\(oldPath)")
+            }
             repository.removeCoverFile(filename: toUpdate.coverPath)
             toUpdate.coverPath = nil
             toUpdate.coverURL = nil
         } else if let newCoverData, let filename = try? repository.saveCoverData(newCoverData, for: toUpdate.id) {
+            CoverImageCache.shared.removeImage(forKey: "local:\(filename)")
             toUpdate.coverPath = filename
         }
         _ = try? repository.updateBook(toUpdate)
@@ -217,6 +221,9 @@ final class AppEnvironment: ObservableObject {
     }
 
     func deleteBook(_ book: Book) {
+        if let oldPath = book.coverPath, !oldPath.isEmpty {
+            CoverImageCache.shared.removeImage(forKey: "local:\(oldPath)")
+        }
         try? repository.deleteBook(id: book.id)
         reloadFromDisk()
         WidgetCenter.shared.reloadAllTimelines()
@@ -310,7 +317,20 @@ final class AppEnvironment: ObservableObject {
         guard !selectedBookIDs.isEmpty else {
             return BatchOperationResult(succeededIDs: [], failures: [])
         }
+        let targetCoverPaths = Dictionary(
+            uniqueKeysWithValues: books
+                .filter { selectedBookIDs.contains($0.id) }
+                .compactMap { b -> (UUID, String)? in
+                    guard let path = b.coverPath, !path.isEmpty else { return nil }
+                    return (b.id, path)
+                }
+        )
         let result = repository.batchDeleteBooks(ids: selectedBookIDs)
+        for deletedID in result.succeededIDs {
+            if let path = targetCoverPaths[deletedID] {
+                CoverImageCache.shared.removeImage(forKey: "local:\(path)")
+            }
+        }
         reloadFromDisk()
         WidgetCenter.shared.reloadAllTimelines()
 

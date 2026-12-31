@@ -360,17 +360,16 @@ public final class TaiwanBookLookupService: Sendable {
         formatter.dateFormat = "yyyy-MM-dd"
         let today = formatter.string(from: Date())
 
-        // 以金石堂官方 GL/百合漫畫（pba）與 GL/百合輕小說（rca）分類專區為主，輔以墊腳石百合書目（不傳送任何使用者書庫資料）
+        // 以金石堂官方 GL/百合漫畫（pba）與 GL/百合輕小說（rca）分類專區作為純淨市面清單（墊腳石僅作後續精準補圖，避免模糊搜尋混入非百合書）
         async let glManga = kingstone.fetchCategory(code: "pba", forcedKind: .manga, maxResults: 60)
         async let glNovel = kingstone.fetchCategory(code: "rca", forcedKind: .novel, maxResults: 60)
-        async let tcsbGL = tcsb.search(keyword: "百合")
-        let (r1, r2, r3) = await (glManga, glNovel, tcsbGL)
+        let (r1, r2) = await (glManga, glNovel)
 
         let ownedSeriesNorm = Set(ownedBooks.map { DuplicateDetector.normalizeForMatch($0.series) })
         let ownedSeriesKeys = Set(ownedBooks.map { "\(DuplicateDetector.normalizeForMatch($0.series))|\($0.kind.rawValue)" })
 
         var bySeries: [String: (item: BookLookupResult, maxVol: Int?)] = [:]
-        for raw in (r1 + r2 + r3) {
+        for raw in (r1 + r2) {
             let normSeries = DuplicateDetector.normalizeForMatch(raw.series)
             guard !normSeries.isEmpty else { continue }
             let kindKey = "\(normSeries)|\(raw.kind.rawValue)"
