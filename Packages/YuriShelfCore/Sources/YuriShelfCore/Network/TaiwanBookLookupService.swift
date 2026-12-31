@@ -287,6 +287,50 @@ public final class TaiwanBookLookupService: Sendable {
         return matched
     }
 
+    /// 依 ISBN 或「書名＋集數」即時補抓書籍完整故事簡介、ISBN、出版社與原價（供待買／購買管道頁使用）。
+    public func fetchBookDetail(
+        title: String,
+        volume: String?,
+        isbn: String?,
+        kind: BookKind = .unknown
+    ) async -> BookLookupResult? {
+        let digits = ISBNUtility.digitsOnly(isbn ?? "")
+        if ISBNUtility.isValidISBN13(digits) {
+            let byISBN = await lookupIsbn(digits)
+            if byISBN.found { return byISBN }
+        }
+
+        if let ksDetail = await kingstone.lookupByTitle(title: title, volume: volume, kind: kind) {
+            // 若金石堂拿到了 ISBN 但沒有定價或封面，順便向墊腳石補齊
+            if !ksDetail.isbn.isEmpty && (ksDetail.price == nil || ksDetail.coverURL == nil) {
+                if let tcsbRes = await tcsb.lookup(isbn: ksDetail.isbn) {
+                    var merged = ksDetail
+                    if merged.price == nil, let p = tcsbRes.price {
+                        merged.price = p
+                        merged.priceNote = tcsbRes.priceNote
+                    }
+                    if merged.coverURL == nil { merged.coverURL = tcsbRes.coverURL }
+                    if merged.description == nil, let d = tcsbRes.description {
+                        merged.description = d
+                        merged.descriptionSource = tcsbRes.descriptionSource
+                    }
+                    return merged
+                }
+            }
+            return ksDetail
+        }
+
+        let cleanTitle = EbookCleaner.clean(title).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanTitle.isEmpty else { return nil }
+        let query = (volume?.isEmpty == false) ? "\(cleanTitle) \(volume!)" : cleanTitle
+        let normTarget = DuplicateDetector.normalizeForMatch(cleanTitle)
+        let tcsbHits = await tcsb.search(keyword: query)
+        return tcsbHits.first { hit in
+            let normHit = DuplicateDetector.normalizeForMatch(hit.series)
+            return normHit == normTarget || normHit.contains(normTarget) || normTarget.contains(normHit)
+        }
+    }
+
     // MARK: - 4. latestVolumes (小說與漫畫分開查證台版最新集數，查不到不寫入)
 
     public func latestVolumes(for seriesKeys: [SeriesKey]) async -> [SeriesLatest] {

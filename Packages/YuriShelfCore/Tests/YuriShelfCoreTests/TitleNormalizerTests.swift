@@ -147,4 +147,21 @@ struct TitleNormalizerTests {
         #expect(n1 == n2)
         #expect(n2 == n3)
     }
+
+    @Test("金石堂商品頁優先擷取 pdintro_txt1field 真實故事簡介而非 JSON-LD 單行書目")
+    func kingstoneProductPageExtractsRealStorySynopsis() {
+        let html = """
+        <script type="application/ld+json">
+        {"@type":["Product","Book"],"gtin13":"9786264455183","name":"安達與島村SS（２）","author":{"name":"入間人間"},"publisher":{"name":"台灣角川"},"description":"安達與島村SS（２） | 作者: 入間人間 | ISBN: 9786264455183"}
+        </script>
+        <div class="pdintro_txt1field panelCon">
+          <span>★描述兩人之間比日常還要日常的短篇小故事第二彈！<br />我已經跟安達同居了一段時間。</span>
+        </div>
+        """
+        let parsed = KingstoneScraper.parseProductPage(html: html, expectedISBN: "9786264455183")
+        #expect(parsed != nil)
+        #expect(parsed?.description?.contains("短篇小故事第二彈") == true)
+        #expect(parsed?.description?.contains("| ISBN:") == false)
+        #expect(parsed?.descriptionSource == "金石堂")
+    }
 }
