@@ -11,7 +11,6 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var dockIndicatorNamespace
 
-    @State private var showPurchaseCheck = false
     @State private var showPriceSummary = false
     @State private var showAddOptionsSheet = false
     @State private var showManualAdd = false
@@ -31,11 +30,15 @@ struct RootView: View {
                 }
 
                 ZStack {
-                    if env.selectedTab == .bookshelf {
+                    switch env.selectedTab {
+                    case .bookshelf:
                         BookshelfView()
                             .transition(.opacity)
-                    } else {
+                    case .toBuy:
                         ToBuyView()
+                            .transition(.opacity)
+                    case .purchaseCheck:
+                        PurchaseCheckView(isEmbeddedTab: true)
                             .transition(.opacity)
                     }
                 }
@@ -44,20 +47,16 @@ struct RootView: View {
             }
             .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.isBatchManaging)
 
-            // 底部浮動毛玻璃膠囊切換列 ＋ 獨立圓形「＋」按鈕（批量模式時淡出讓位）
+            // 底部浮動毛玻璃膠囊切換列（書架｜待買清單｜購買檢查）＋ 獨立圓形「＋」按鈕（批量模式時淡出讓位）
             if !(env.isBatchManaging && env.selectedTab == .bookshelf) {
                 floatingBottomDock
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 16)
                     .padding(.bottom, 10)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
         .background(YuriTheme.background.ignoresSafeArea())
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showPurchaseCheck) {
-            PurchaseCheckView()
-                .environmentObject(env)
-        }
         .sheet(isPresented: $showPriceSummary) {
             PriceSummaryView()
                 .environmentObject(env)
@@ -122,36 +121,21 @@ struct RootView: View {
 
             Spacer(minLength: 4)
 
-            // 規格 4.1 / 6：「購買檢查」僅置於書架分頁頂部（待買分頁不放）；批量模式淡出以鎖定頂部高度不跳動
+            // 頂部右側提供「價格整理」入口（「購買檢查」已整合進底部浮動膠囊）
             if env.selectedTab == .bookshelf {
-                HStack(spacing: 8) {
-                    Button {
-                        showPurchaseCheck = true
-                    } label: {
-                        Text("購買檢查")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(YuriTheme.background)
-                            .padding(.horizontal, 15)
-                            .padding(.vertical, 9)
-                            .background(YuriTheme.accent, in: Capsule())
-                    }
-                    .buttonStyle(YuriPressButtonStyle())
-                    .fixedSize()
-
-                    Button {
-                        showPriceSummary = true
-                    } label: {
-                        Text("價格整理")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(YuriTheme.textPrimary)
-                            .padding(.horizontal, 15)
-                            .padding(.vertical, 9)
-                            .background(YuriTheme.surface, in: Capsule())
-                            .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
-                    }
-                    .buttonStyle(YuriPressButtonStyle())
-                    .fixedSize()
+                Button {
+                    showPriceSummary = true
+                } label: {
+                    Text("價格整理")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(YuriTheme.textPrimary)
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 9)
+                        .background(YuriTheme.surface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
                 }
+                .buttonStyle(YuriPressButtonStyle())
+                .fixedSize()
                 .opacity(env.isBatchManaging ? 0 : 1)
                 .allowsHitTesting(!env.isBatchManaging)
                 .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: env.isBatchManaging)
@@ -165,9 +149,9 @@ struct RootView: View {
     // MARK: - Floating Frosted Capsule Dock + Standalone "+" Button
 
     private var floatingBottomDock: some View {
-        HStack(spacing: 12) {
-            // 左側毛玻璃切換膠囊：最左邊「書架」，再來「待買清單」
-            HStack(spacing: 4) {
+        HStack(spacing: 10) {
+            // 左側毛玻璃切換膠囊：書架｜待買清單｜購買檢查
+            HStack(spacing: 2) {
                 dockTabButton(
                     tab: .bookshelf,
                     title: "書架",
@@ -180,8 +164,14 @@ struct RootView: View {
                     icon: "bag",
                     badgeCount: env.missingSeriesItems.count
                 )
+                dockTabButton(
+                    tab: .purchaseCheck,
+                    title: "購買檢查",
+                    icon: "checkmark.shield",
+                    badgeCount: 0
+                )
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 8)
             .padding(.vertical, 7)
             .background {
                 Capsule()
@@ -200,9 +190,9 @@ struct RootView: View {
                 showAddOptionsSheet = true
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(YuriTheme.background)
-                    .frame(width: 56, height: 56)
+                    .frame(width: 54, height: 54)
                     .background(YuriTheme.accent, in: Circle())
                     .overlay(
                         Circle()
@@ -259,8 +249,8 @@ struct RootView: View {
                         isSource: isSelected
                     )
             }
-            .frame(minWidth: 78)
-            .padding(.horizontal, 8)
+            .frame(minWidth: 66)
+            .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .contentShape(Rectangle())
         }

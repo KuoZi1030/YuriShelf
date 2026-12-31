@@ -8,7 +8,8 @@ import YuriShelfCore
 final class AppEnvironment: ObservableObject {
     enum MainTab: String, CaseIterable {
         case bookshelf = "書架"
-        case toBuy = "待買"
+        case toBuy = "待買清單"
+        case purchaseCheck = "購買檢查"
     }
 
     enum ShelfGroupingMode: String {
