@@ -20,6 +20,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.4.1",
+          "buildVersion": "41",
+          "date": "2026-12-31T16:33:59Z",
+          "localizedDescription": "fix(v1.4.1): 修正系列折疊動畫重疊、購買檢查指定集數誤判與作者編碼亂碼 (#14)",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.4.1/YuriShelf-v1.4.1.ipa",
+          "size": 2096399,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.4.0",
           "buildVersion": "38",
           "date": "2026-12-31T15:57:43Z",
