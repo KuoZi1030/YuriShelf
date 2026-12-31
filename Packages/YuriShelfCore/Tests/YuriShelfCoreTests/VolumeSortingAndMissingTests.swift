@@ -61,21 +61,21 @@ struct VolumeSortingAndMissingTests {
         #expect(missing[2].missingSummaryLabel == "缺第 8 集")
     }
 
-    @Test("同系列換副標題或漏打波浪號（如《每週密會》1-8 集）自動合併為同一系列且不誤報缺集")
+    @Test("同系列換副標題或無空格黏連漏波浪號（如《每週密會》1-8 集）自動合併為同一系列且不誤報缺集")
     func multiArcSubtitlesMergeIntoSingleSeriesWithoutFalseMissing() {
         let books = [
-            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "1", kind: .novel),
-            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "2", kind: .novel),
-            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "3", kind: .novel),
-            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "4", kind: .novel),
-            Book(title: "我買下了與她的每週密會～在一個屋簷下，屬於兩人的祕密～", volume: "5", kind: .novel),
-            Book(title: "我買下了與她的每週密會 在一個屋簷下，屬於兩人的祕密～", volume: "6", kind: .novel),
-            Book(title: "我買下了與她的每週密會～在一個屋簷下，屬於兩人的祕密～", volume: "7", kind: .novel),
-            Book(title: "我買下了與她的每週密會～在一個屋簷下，屬於兩人的祕密～", volume: "8", kind: .novel),
+            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "1", author: "羽田宇佐", kind: .novel),
+            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "2", author: "羽田宇佐", kind: .novel),
+            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "3", author: "羽田宇佐", kind: .novel),
+            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "4", author: "羽田宇佐", kind: .novel),
+            Book(title: "我買下了與她的每週密會～在一個屋簷下，屬於兩人的祕密～", volume: "5", author: "羽田宇佐", kind: .novel),
+            Book(title: "我買下了與她的每週密會在一個屋簷下，屬於兩人的祕密～", volume: "6", author: "羽田宇佐", kind: .novel),
+            Book(title: "我買下了與她的每週密會～在一個屋簷下，屬於兩人的祕密～", volume: "7", author: "羽田宇佐", kind: .novel),
+            Book(title: "我買下了與她的每週密會～在一個屋簷下，屬於兩人的祕密～", volume: "8", author: "羽田宇佐", kind: .novel),
             // 同名漫畫仍應嚴格分離，外傳 SS 亦不可誤併
-            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "1", kind: .manga),
-            Book(title: "安達與島村", volume: "1", kind: .novel),
-            Book(title: "安達與島村 SS", volume: "1", kind: .novel)
+            Book(title: "我買下了與她的每週密會~以五千圓為藉口，共度兩人時光~", volume: "1", author: "羽田宇佐", kind: .manga),
+            Book(title: "安達與島村", volume: "1", author: "入間人間", kind: .novel),
+            Book(title: "安達與島村 SS", volume: "1", author: "入間人間", kind: .novel)
         ]
 
         let groups = VolumeSorter.groupBySeries(books)
@@ -88,6 +88,13 @@ struct VolumeSortingAndMissingTests {
 
         let weeklyManga = groups.first(where: { $0.key.series == "我買下了與她的每週密會" && $0.key.kind == .manga })
         #expect(weeklyManga?.count == 1)
+
+        // 篩選該系列也應完整命中全部 8 本（含第 6 集）
+        var criteria = LibraryFilterCriteria()
+        criteria.selectedSeriesKeys = [weeklyNovel!.key]
+        let filtered = LibraryFilterEngine.apply(criteria, to: books)
+        #expect(filtered.count == 8)
+        #expect(filtered.map(\.volume) == ["1", "2", "3", "4", "5", "6", "7", "8"])
 
         // 1-8 集齊全，絕不可誤報缺集
         let missing = MissingVolumeCalculator.calculate(books: books, seriesLatest: [])

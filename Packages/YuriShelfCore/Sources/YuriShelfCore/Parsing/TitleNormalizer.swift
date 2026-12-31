@@ -286,7 +286,7 @@ public enum TitleNormalizer {
                let numRange = Range(match.range(at: 1), in: text) {
                 let vol = normalizeNumericVolume(String(text[numRange]))
                 var cleaned = text
-                cleaned.replaceSubrange(fullRange, with: "")
+                cleaned.replaceSubrange(fullRange, with: " ")
                 return (cleaned, vol)
             }
         }

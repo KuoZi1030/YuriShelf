@@ -92,6 +92,7 @@ public enum LibraryFilterEngine {
         authorCanonicalMap: [String: String]? = nil
     ) -> [Book] {
         let map = authorCanonicalMap ?? AuthorNormalizer.canonicalMap(for: books.map(\.author))
+        let seriesKeyMap = VolumeSorter.canonicalSeriesKeyMap(for: books)
         let trimmedQuery = criteria.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let digitQuery = ISBNUtility.digitsOnly(trimmedQuery)
 
@@ -102,8 +103,11 @@ public enum LibraryFilterEngine {
             if !criteria.selectedPublishers.isEmpty && !criteria.selectedPublishers.contains(book.publisher) {
                 return false
             }
-            if !criteria.selectedSeriesKeys.isEmpty && !criteria.selectedSeriesKeys.contains(book.seriesKey) {
-                return false
+            if !criteria.selectedSeriesKeys.isEmpty {
+                let resolvedKey = seriesKeyMap[book.seriesKey] ?? book.seriesKey
+                if !criteria.selectedSeriesKeys.contains(resolvedKey) && !criteria.selectedSeriesKeys.contains(book.seriesKey) {
+                    return false
+                }
             }
             if !criteria.selectedAuthors.isEmpty {
                 let canonical = AuthorNormalizer.canonicalName(book.author, using: map)

@@ -164,7 +164,7 @@ struct BookshelfView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(YuriTheme.border, lineWidth: 1))
 
-            // 清單／封面牆／旋轉書架（純圖示分段控制，奶油白高亮，持久化）
+            // 清單／封面牆（純圖示分段控制，奶油白高亮，持久化）
             HStack(spacing: 0) {
                 toolbarSegmentIcon(
                     systemName: "list.bullet",
@@ -186,17 +186,6 @@ struct BookshelfView: View {
                 ) {
                     withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                         env.layoutMode = .coverWall
-                    }
-                }
-                toolbarSegmentIcon(
-                    systemName: "view.3d",
-                    isSelected: env.layoutMode == .rotating,
-                    namespace: layoutNamespace,
-                    effectID: "layoutActive",
-                    accessibilityLabel: "旋轉書架模式"
-                ) {
-                    withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
-                        env.layoutMode = .rotating
                     }
                 }
             }
@@ -305,9 +294,9 @@ struct BookshelfView: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(isSelected ? YuriTheme.background : YuriTheme.textSecondary)
-                .frame(width: 36, height: 34)
+                .frame(width: 42, height: 34)
                 .background {
                     if isSelected {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -405,18 +394,6 @@ struct BookshelfView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if env.layoutMode == .rotating {
-            ScrollView {
-                RotatingBookshelfView(
-                    onTapBook: { handleBookTap($0) },
-                    onEditBook: { editingBook = $0 },
-                    onDeleteBook: { deletingBook = $0 }
-                )
-                .padding(.bottom, env.isBatchManaging ? 16 : 96)
-            }
-            .refreshable {
-                await env.refreshAllPreservingState()
-            }
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
@@ -732,7 +709,7 @@ struct BookshelfView: View {
 
 // MARK: - Batch Selection Checkmark Badge (Top-Left Corner of Cover)
 
-struct BatchCheckBadge: View {
+private struct BatchCheckBadge: View {
     let isSelected: Bool
 
     var body: some View {
