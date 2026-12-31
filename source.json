@@ -20,6 +20,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.4.0",
+          "buildVersion": "38",
+          "date": "2026-12-31T15:57:43Z",
+          "localizedDescription": "feat(v1.4.0): 顯示設定開關、封面 2/3/4 欄、系列折疊、特裝角標、滑動手勢、完整備份與曬書架分享圖 (#13)",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.4.0/YuriShelf-v1.4.0.ipa",
+          "size": 2060639,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.3.0",
           "buildVersion": "28",
           "date": "2026-12-31T15:10:34Z",
