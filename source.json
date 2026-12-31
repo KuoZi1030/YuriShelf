@@ -20,6 +20,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.1.7",
+          "buildVersion": "23",
+          "date": "2026-12-31T14:18:42Z",
+          "localizedDescription": "fix(v1.1.7): 攔截 403 死圖封面、修正書名完字與簡介補抓、實體書白名單 (#10)",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.1.7/YuriShelf-v1.1.7.ipa",
+          "size": 1813470,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.1.6",
           "buildVersion": "21",
           "date": "2026-12-31T13:59:28Z",
