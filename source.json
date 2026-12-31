@@ -1,0 +1,44 @@
+{
+  "name": "YuriShelf 百合書架",
+  "subtitle": "台灣百合漫畫／輕小說個人書庫管理",
+  "description": "百合漫畫與輕小說個人書庫管理 App 官方自動更新來源（支援 SideStore / AltStore）。",
+  "iconURL": "https://raw.githubusercontent.com/KuoZi1030/YuriShelf/main/YuriShelfApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+  "website": "https://github.com/KuoZi1030/YuriShelf",
+  "tintColor": "#C98C9B",
+  "featuredApps": [
+    "com.yurishelf.app"
+  ],
+  "apps": [
+    {
+      "name": "百合書架",
+      "bundleIdentifier": "com.yurishelf.app",
+      "developerName": "KuoZi1030",
+      "subtitle": "台灣百合漫畫／輕小說個人書庫管理",
+      "localizedDescription": "個人書庫管理工具，支援台灣書店（墊腳石、金石堂、台灣角川）ISBN 掃描與批次掃描、清單／封面牆、系列分組、購買檢查、缺集優先與市面百合作品、價格整理及批量管理。",
+      "iconURL": "https://raw.githubusercontent.com/KuoZi1030/YuriShelf/main/YuriShelfApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+      "tintColor": "#C98C9B",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "1.1.5",
+          "buildVersion": "14",
+          "date": "2026-12-31T13:42:43Z",
+          "localizedDescription": "YuriShelf v1.1.5：台灣書店 ISBN 掃描＆批次掃描、清單／封面牆、系列分組、購買檢查、缺集追蹤＆GL 百合漫畫輕小說專區、價格整理、批量管理與新版百合花圖示。",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.1.5/YuriShelf-v1.1.5.ipa",
+          "size": 1736883,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups"
+        ],
+        "privacy": {
+          "NSCameraUsageDescription": "需要使用相機掃描書籍背面的 ISBN 條碼，快速查詢台灣書目與加入書架。",
+          "NSPhotoLibraryUsageDescription": "需要使用相簿權限，讓您上傳自訂封面或從照片辨識 ISBN 條碼。"
+        }
+      }
+    }
+  ],
+  "news": []
+}

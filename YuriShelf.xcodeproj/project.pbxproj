@@ -1,0 +1,622 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		034C2029753AEA6852D3A40D /* BatchScanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE0F5C3410AEA43DCFE0B00 /* BatchScanView.swift */; };
+		06C42E4E853C5BF0E54FADF2 /* SingleScanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9CC4252CB152FE9A860120 /* SingleScanView.swift */; };
+		14C977BF8AF41CBAE2E2C94B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7AAEFFBA1980D741BF005043 /* Assets.xcassets */; };
+		2486A92EFE3493BDEC1048EA /* FilterSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204BEF7C0B2B4F2DF0BC5FB2 /* FilterSheetView.swift */; };
+		2E4B59A55DA582BA72A7E24F /* BookshelfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 592B018DFB549DC3A3C3208B /* BookshelfView.swift */; };
+		3AF02504AEE348DE189DEBB5 /* PriceSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC9D8B77DA52B12B87ED4C0D /* PriceSummaryView.swift */; };
+		3B4DF03A67EC5211166E2C0D /* YuriShelfCore in Frameworks */ = {isa = PBXBuildFile; productRef = B5268D1F78562C1363D6A109 /* YuriShelfCore */; };
+		48F0C1DE7857D4097D34EEBA /* ToBuyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41D56FD2CB654EF501458654 /* ToBuyView.swift */; };
+		523625FE8AB2E9E60A96E443 /* YuriShelfCore in Frameworks */ = {isa = PBXBuildFile; productRef = A59D937D14213A8A30BD658A /* YuriShelfCore */; };
+		54E75A06B03BDAC9952CD2AB /* YuriShelfApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BEDC77625645494E7409DA0 /* YuriShelfApp.swift */; };
+		77E6896AA0583A698DB333FA /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7317D541B4CCA32C2C84858 /* AppEnvironment.swift */; };
+		78E7E726BCAE544BA08DE4EF /* CoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2924A8E1C01F97F6BF9C693 /* CoverView.swift */; };
+		82BB8BDF858DF16A3CCCFC62 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45CE055487B21982FF30249A /* Theme.swift */; };
+		8FE0EAD53C52602B3585AF82 /* BookDetailPagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CACED9D3C476DD46DE49E4E8 /* BookDetailPagerView.swift */; };
+		968C0D932038B075F2E0D985 /* YuriShelfWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 30063D4B47113922C9672647 /* YuriShelfWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		96BB62AB301512ABE5303340 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E8FAC7185BCDFE84B18E5D6 /* RootView.swift */; };
+		98BD3AB1DBE62DA9DA0F732F /* PurchaseCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B53E10FFB24A02024EE3F7 /* PurchaseCheckView.swift */; };
+		B4A90AD7CE56C25697BE66BE /* BarcodeCameraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71F0900191167C13D109B4AB /* BarcodeCameraView.swift */; };
+		BFE04D5B9B4921D1DAD0A9EF /* BookFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D1817418FCA685F34730679 /* BookFormView.swift */; };
+		C723EF40E3865D2D9055A3FA /* BookshelfWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39492BE5317A87DB7D3F00B8 /* BookshelfWidget.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5200423BF35FCEA62E484F77 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 752D834713C0A0E9A52EF92A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 57DDE25FBD43ECC5C0903262;
+			remoteInfo = YuriShelfWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		023DE0F437F9CBC359CE52D1 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				968C0D932038B075F2E0D985 /* YuriShelfWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		204BEF7C0B2B4F2DF0BC5FB2 /* FilterSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterSheetView.swift; sourceTree = "<group>"; };
+		2BEDC77625645494E7409DA0 /* YuriShelfApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YuriShelfApp.swift; sourceTree = "<group>"; };
+		2E8FAC7185BCDFE84B18E5D6 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		30063D4B47113922C9672647 /* YuriShelfWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = YuriShelfWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		39492BE5317A87DB7D3F00B8 /* BookshelfWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookshelfWidget.swift; sourceTree = "<group>"; };
+		41D56FD2CB654EF501458654 /* ToBuyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToBuyView.swift; sourceTree = "<group>"; };
+		45CE055487B21982FF30249A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		4D1817418FCA685F34730679 /* BookFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookFormView.swift; sourceTree = "<group>"; };
+		5041A35A0F165F2998617AB8 /* YuriShelfApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = YuriShelfApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		592B018DFB549DC3A3C3208B /* BookshelfView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookshelfView.swift; sourceTree = "<group>"; };
+		6FE0F5C3410AEA43DCFE0B00 /* BatchScanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchScanView.swift; sourceTree = "<group>"; };
+		71F0900191167C13D109B4AB /* BarcodeCameraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeCameraView.swift; sourceTree = "<group>"; };
+		78B53E10FFB24A02024EE3F7 /* PurchaseCheckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchaseCheckView.swift; sourceTree = "<group>"; };
+		7AAEFFBA1980D741BF005043 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A7317D541B4CCA32C2C84858 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
+		B2924A8E1C01F97F6BF9C693 /* CoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverView.swift; sourceTree = "<group>"; };
+		CACED9D3C476DD46DE49E4E8 /* BookDetailPagerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookDetailPagerView.swift; sourceTree = "<group>"; };
+		CC9CC4252CB152FE9A860120 /* SingleScanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleScanView.swift; sourceTree = "<group>"; };
+		E70EB3323B76512969A60431 /* YuriShelfCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = YuriShelfCore; path = Packages/YuriShelfCore; sourceTree = SOURCE_ROOT; };
+		FC9D8B77DA52B12B87ED4C0D /* PriceSummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceSummaryView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		BE05EE9DE017A2037C390758 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				523625FE8AB2E9E60A96E443 /* YuriShelfCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E20D8E389B09B3A981F529F1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3B4DF03A67EC5211166E2C0D /* YuriShelfCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		279B7DD301816EB543F51086 /* PurchaseCheck */ = {
+			isa = PBXGroup;
+			children = (
+				78B53E10FFB24A02024EE3F7 /* PurchaseCheckView.swift */,
+			);
+			path = PurchaseCheck;
+			sourceTree = "<group>";
+		};
+		3E3BB1ED0D01EE4AE624F01C /* YuriShelfWidget */ = {
+			isa = PBXGroup;
+			children = (
+				39492BE5317A87DB7D3F00B8 /* BookshelfWidget.swift */,
+			);
+			path = YuriShelfWidget;
+			sourceTree = "<group>";
+		};
+		53D001AF003A7C748E13D707 /* Bookshelf */ = {
+			isa = PBXGroup;
+			children = (
+				592B018DFB549DC3A3C3208B /* BookshelfView.swift */,
+				204BEF7C0B2B4F2DF0BC5FB2 /* FilterSheetView.swift */,
+			);
+			path = Bookshelf;
+			sourceTree = "<group>";
+		};
+		6186B5F73D7B0F2CA0B26A15 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				E70EB3323B76512969A60431 /* YuriShelfCore */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		634F396B41475013EE765AEC /* BookDetail */ = {
+			isa = PBXGroup;
+			children = (
+				CACED9D3C476DD46DE49E4E8 /* BookDetailPagerView.swift */,
+			);
+			path = BookDetail;
+			sourceTree = "<group>";
+		};
+		82C135617D545CE8295D14A0 /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				B2924A8E1C01F97F6BF9C693 /* CoverView.swift */,
+				45CE055487B21982FF30249A /* Theme.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		8C4E28ED95029DF700ED43B2 = {
+			isa = PBXGroup;
+			children = (
+				6186B5F73D7B0F2CA0B26A15 /* Packages */,
+				A1489B791A1D241A37418DC0 /* YuriShelfApp */,
+				3E3BB1ED0D01EE4AE624F01C /* YuriShelfWidget */,
+				E23C5252FFD9EB729EBC0EBD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		989218D7D743974151B10F9B /* Scanner */ = {
+			isa = PBXGroup;
+			children = (
+				71F0900191167C13D109B4AB /* BarcodeCameraView.swift */,
+				6FE0F5C3410AEA43DCFE0B00 /* BatchScanView.swift */,
+				4D1817418FCA685F34730679 /* BookFormView.swift */,
+				CC9CC4252CB152FE9A860120 /* SingleScanView.swift */,
+			);
+			path = Scanner;
+			sourceTree = "<group>";
+		};
+		A1489B791A1D241A37418DC0 /* YuriShelfApp */ = {
+			isa = PBXGroup;
+			children = (
+				7AAEFFBA1980D741BF005043 /* Assets.xcassets */,
+				F45ACAFC7CA9AD23FD5DB9C2 /* App */,
+				82C135617D545CE8295D14A0 /* DesignSystem */,
+				B8C4A6BB6D0C16709D61A670 /* Features */,
+			);
+			path = YuriShelfApp;
+			sourceTree = "<group>";
+		};
+		B8C4A6BB6D0C16709D61A670 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				634F396B41475013EE765AEC /* BookDetail */,
+				53D001AF003A7C748E13D707 /* Bookshelf */,
+				E8A4F40FBE23D327CBAE3B66 /* PriceSummary */,
+				279B7DD301816EB543F51086 /* PurchaseCheck */,
+				989218D7D743974151B10F9B /* Scanner */,
+				F8C95A3E549F307C107161F5 /* ToBuy */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		E23C5252FFD9EB729EBC0EBD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5041A35A0F165F2998617AB8 /* YuriShelfApp.app */,
+				30063D4B47113922C9672647 /* YuriShelfWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E8A4F40FBE23D327CBAE3B66 /* PriceSummary */ = {
+			isa = PBXGroup;
+			children = (
+				FC9D8B77DA52B12B87ED4C0D /* PriceSummaryView.swift */,
+			);
+			path = PriceSummary;
+			sourceTree = "<group>";
+		};
+		F45ACAFC7CA9AD23FD5DB9C2 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				A7317D541B4CCA32C2C84858 /* AppEnvironment.swift */,
+				2E8FAC7185BCDFE84B18E5D6 /* RootView.swift */,
+				2BEDC77625645494E7409DA0 /* YuriShelfApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		F8C95A3E549F307C107161F5 /* ToBuy */ = {
+			isa = PBXGroup;
+			children = (
+				41D56FD2CB654EF501458654 /* ToBuyView.swift */,
+			);
+			path = ToBuy;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		57DDE25FBD43ECC5C0903262 /* YuriShelfWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E6639392B2CEEFA9540313C /* Build configuration list for PBXNativeTarget "YuriShelfWidget" */;
+			buildPhases = (
+				0CFC0164C9404611C20D8AD2 /* Sources */,
+				BE05EE9DE017A2037C390758 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = YuriShelfWidget;
+			packageProductDependencies = (
+				A59D937D14213A8A30BD658A /* YuriShelfCore */,
+			);
+			productName = YuriShelfWidget;
+			productReference = 30063D4B47113922C9672647 /* YuriShelfWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		8BB8840CE28DE12BEF708C97 /* YuriShelfApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1294B40F660C1EFC555F59A2 /* Build configuration list for PBXNativeTarget "YuriShelfApp" */;
+			buildPhases = (
+				7EB4E2ABF96C84F3DBDE0BA6 /* Sources */,
+				6CEF6C067C3A81A723D2C51A /* Resources */,
+				E20D8E389B09B3A981F529F1 /* Frameworks */,
+				023DE0F437F9CBC359CE52D1 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D1C885779112088C9FA682A4 /* PBXTargetDependency */,
+			);
+			name = YuriShelfApp;
+			packageProductDependencies = (
+				B5268D1F78562C1363D6A109 /* YuriShelfCore */,
+			);
+			productName = YuriShelfApp;
+			productReference = 5041A35A0F165F2998617AB8 /* YuriShelfApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		752D834713C0A0E9A52EF92A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = E4A5891F3628B3AFD30305FC /* Build configuration list for PBXProject "YuriShelf" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 8C4E28ED95029DF700ED43B2;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F31A7D5A1635731E2A8A3F14 /* XCLocalSwiftPackageReference "Packages/YuriShelfCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E23C5252FFD9EB729EBC0EBD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				8BB8840CE28DE12BEF708C97 /* YuriShelfApp */,
+				57DDE25FBD43ECC5C0903262 /* YuriShelfWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		6CEF6C067C3A81A723D2C51A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				14C977BF8AF41CBAE2E2C94B /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0CFC0164C9404611C20D8AD2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C723EF40E3865D2D9055A3FA /* BookshelfWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7EB4E2ABF96C84F3DBDE0BA6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				77E6896AA0583A698DB333FA /* AppEnvironment.swift in Sources */,
+				B4A90AD7CE56C25697BE66BE /* BarcodeCameraView.swift in Sources */,
+				034C2029753AEA6852D3A40D /* BatchScanView.swift in Sources */,
+				8FE0EAD53C52602B3585AF82 /* BookDetailPagerView.swift in Sources */,
+				BFE04D5B9B4921D1DAD0A9EF /* BookFormView.swift in Sources */,
+				2E4B59A55DA582BA72A7E24F /* BookshelfView.swift in Sources */,
+				78E7E726BCAE544BA08DE4EF /* CoverView.swift in Sources */,
+				2486A92EFE3493BDEC1048EA /* FilterSheetView.swift in Sources */,
+				3AF02504AEE348DE189DEBB5 /* PriceSummaryView.swift in Sources */,
+				98BD3AB1DBE62DA9DA0F732F /* PurchaseCheckView.swift in Sources */,
+				96BB62AB301512ABE5303340 /* RootView.swift in Sources */,
+				06C42E4E853C5BF0E54FADF2 /* SingleScanView.swift in Sources */,
+				82BB8BDF858DF16A3CCCFC62 /* Theme.swift in Sources */,
+				48F0C1DE7857D4097D34EEBA /* ToBuyView.swift in Sources */,
+				54E75A06B03BDAC9952CD2AB /* YuriShelfApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D1C885779112088C9FA682A4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 57DDE25FBD43ECC5C0903262 /* YuriShelfWidget */;
+			targetProxy = 5200423BF35FCEA62E484F77 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		17FEDA1EC38BF20E2903FE01 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_GROUP_ID = group.com.yurishelf.app;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_LANGUAGE = "zh-Hant";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Release;
+		};
+		3F8230BC31FD79C988456DC6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = YuriShelfWidget/YuriShelfWidget.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = YuriShelfWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.yurishelf.app.widget;
+				PRODUCT_NAME = YuriShelfWidget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		478913680C65883CFE937CEA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_GROUP_ID = group.com.yurishelf.app;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_LANGUAGE = "zh-Hant";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+		737CAC2AAC59778BF484CB40 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = YuriShelfApp/YuriShelf.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = YuriShelfApp/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.yurishelf.app;
+				PRODUCT_NAME = YuriShelf;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B606B3852BE9D48EE7CBC3D1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = YuriShelfWidget/YuriShelfWidget.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = YuriShelfWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.yurishelf.app.widget;
+				PRODUCT_NAME = YuriShelfWidget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BA9B103BC022004238BD845C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = YuriShelfApp/YuriShelf.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = YuriShelfApp/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.yurishelf.app;
+				PRODUCT_NAME = YuriShelf;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1294B40F660C1EFC555F59A2 /* Build configuration list for PBXNativeTarget "YuriShelfApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BA9B103BC022004238BD845C /* Debug */,
+				737CAC2AAC59778BF484CB40 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7E6639392B2CEEFA9540313C /* Build configuration list for PBXNativeTarget "YuriShelfWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3F8230BC31FD79C988456DC6 /* Debug */,
+				B606B3852BE9D48EE7CBC3D1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E4A5891F3628B3AFD30305FC /* Build configuration list for PBXProject "YuriShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				478913680C65883CFE937CEA /* Debug */,
+				17FEDA1EC38BF20E2903FE01 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F31A7D5A1635731E2A8A3F14 /* XCLocalSwiftPackageReference "Packages/YuriShelfCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/YuriShelfCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A59D937D14213A8A30BD658A /* YuriShelfCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = YuriShelfCore;
+		};
+		B5268D1F78562C1363D6A109 /* YuriShelfCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = YuriShelfCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 752D834713C0A0E9A52EF92A /* Project object */;
+}
