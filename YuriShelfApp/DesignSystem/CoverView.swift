@@ -125,6 +125,17 @@ final class CoverImageCache: @unchecked Sendable {
         cache.removeObject(forKey: key as NSString)
     }
 
+    /// 清除記憶體與 URLCache 遠端圖片快取（保留本機手動上傳封面）。
+    func clearRemoteCache() {
+        cache.removeAllObjects()
+        session.configuration.urlCache?.removeAllCachedResponses()
+    }
+
+    /// 目前 URLCache 遠端封面磁碟快取估算容量（bytes）。
+    func remoteDiskCacheBytes() -> Int {
+        session.configuration.urlCache?.currentDiskUsage ?? 0
+    }
+
     func fetchImage(from url: URL) async -> UIImage? {
         guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
             return nil

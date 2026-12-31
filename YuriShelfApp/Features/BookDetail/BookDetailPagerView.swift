@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import YuriShelfCore
 
 /// 規格 5.1 書籍簡介頁：
@@ -15,7 +16,6 @@ struct BookDetailPagerView: View {
     let onDelete: (Book) -> Void
 
     @State private var currentIndex: Int
-    @State private var dragOffsetX: CGFloat = 0
     @State private var boundaryHint: String?
 
     init(
@@ -31,10 +31,14 @@ struct BookDetailPagerView: View {
         self._currentIndex = State(initialValue: idx)
     }
 
-    private var currentBook: Book? {
-        guard books.indices.contains(currentIndex) else { return nil }
-        let base = books[currentIndex]
+    private func resolvedBook(at index: Int) -> Book? {
+        guard books.indices.contains(index) else { return nil }
+        let base = books[index]
         return env.books.first(where: { $0.id == base.id }) ?? base
+    }
+
+    private var currentBook: Book? {
+        resolvedBook(at: currentIndex)
     }
 
     var body: some View {
@@ -45,50 +49,22 @@ struct BookDetailPagerView: View {
                 VStack(spacing: 0) {
                     topBar(book: book)
 
-                    GeometryReader { geo in
-                        BookDetailContentView(book: book, container: env.container)
-                            .frame(width: geo.size.width)
-                            .offset(x: dragOffsetX)
-                            .simultaneousGesture(
-                                DragGesture(minimumDistance: 18)
-                                    .onChanged { value in
-                                        let dx = value.translation.width
-                                        let dy = value.translation.height
-                                        // 只在明顯水平滑動時跟手位移，不干擾上下捲動
-                                        guard abs(dx) > abs(dy) * 1.15 else { return }
-                                        let isAtStart = (currentIndex == 0 && dx > 0)
-                                        let isAtEnd = (currentIndex == books.count - 1 && dx < 0)
-                                        if isAtStart || isAtEnd {
-                                            // 邊界阻力回彈
-                                            dragOffsetX = dx * 0.28
-                                        } else {
-                                            dragOffsetX = dx
-                                        }
-                                    }
-                                    .onEnded { value in
-                                        let dx = value.translation.width
-                                        let dy = value.translation.height
-                                        let threshold = max(64, geo.size.width * 0.18)
-
-                                        if abs(dx) > abs(dy) * 1.1 {
-                                            if dx < -threshold {
-                                                stepForward(width: geo.size.width)
-                                                return
-                                            } else if dx > threshold {
-                                                stepBackward(width: geo.size.width)
-                                                return
-                                            } else if (currentIndex == 0 && dx > 30) {
-                                                showBoundaryMessage("已經是第一本")
-                                            } else if (currentIndex == books.count - 1 && dx < -30) {
-                                                showBoundaryMessage("已經是最後一本")
-                                            }
-                                        }
-
-                                        withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
-                                            dragOffsetX = 0
-                                        }
-                                    }
-                            )
+                    // 使用 iOS 原生分頁物理引擎（預載前後各 2 頁），左右滑動下一本無縫緊貼滑入，絕不出現黑幕空白或反向回彈
+                    TabView(selection: $currentIndex) {
+                        ForEach(books.indices, id: \.self) { idx in
+                            Group {
+                                if abs(idx - currentIndex) <= 2, let pageBook = resolvedBook(at: idx) {
+                                    BookDetailContentView(book: pageBook, container: env.container)
+                                } else {
+                                    Color.clear
+                                }
+                            }
+                            .tag(idx)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    .onChange(of: currentIndex) { _, _ in
+                        YuriHaptics.selection()
                     }
 
                     bottomPagerBar
@@ -107,14 +83,15 @@ struct BookDetailPagerView: View {
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
         .focusable()
         .onKeyPress(.leftArrow) {
-            stepBackward(width: 320)
+            stepBackward()
             return .handled
         }
         .onKeyPress(.rightArrow) {
-            stepForward(width: 320)
+            stepForward()
             return .handled
         }
     }
@@ -137,6 +114,7 @@ struct BookDetailPagerView: View {
             Text("\(currentIndex + 1)/\(max(books.count, 1))")
                 .font(.caption.weight(.semibold).monospacedDigit())
                 .foregroundStyle(YuriTheme.textSecondary)
+                .contentTransition(.numericText())
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(YuriTheme.surface, in: Capsule())
@@ -170,7 +148,7 @@ struct BookDetailPagerView: View {
     private var bottomPagerBar: some View {
         HStack(spacing: 14) {
             Button {
-                stepBackward(width: 320)
+                stepBackward()
             } label: {
                 Label("上一本", systemImage: "chevron.left")
                     .font(.caption.weight(.semibold))
@@ -179,9 +157,10 @@ struct BookDetailPagerView: View {
                     .padding(.vertical, 10)
                     .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
+            .buttonStyle(YuriPressButtonStyle())
 
             Button {
-                stepForward(width: 320)
+                stepForward()
             } label: {
                 HStack(spacing: 4) {
                     Text("下一本")
@@ -193,6 +172,7 @@ struct BookDetailPagerView: View {
                 .padding(.vertical, 10)
                 .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
+            .buttonStyle(YuriPressButtonStyle())
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -203,31 +183,23 @@ struct BookDetailPagerView: View {
         )
     }
 
-    private func stepBackward(width: CGFloat) {
+    private func stepBackward() {
         guard currentIndex > 0 else {
-            withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
-                dragOffsetX = 0
-            }
             showBoundaryMessage("已經是第一本")
             return
         }
-        withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+        withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
             currentIndex -= 1
-            dragOffsetX = 0
         }
     }
 
-    private func stepForward(width: CGFloat) {
+    private func stepForward() {
         guard currentIndex < books.count - 1 else {
-            withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
-                dragOffsetX = 0
-            }
             showBoundaryMessage("已經是最後一本")
             return
         }
-        withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+        withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
             currentIndex += 1
-            dragOffsetX = 0
         }
     }
 
@@ -251,7 +223,7 @@ private struct BookDetailContentView: View {
     let container: AppGroupContainer
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
                 // 大封面置中展示
                 HStack {

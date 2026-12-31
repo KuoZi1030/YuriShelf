@@ -109,7 +109,7 @@ struct BatchScanView: View {
                         VStack {
                             Text("已掃到 \(banner)")
                                 .font(.caption2.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(YuriTheme.background)
+                                .foregroundStyle(YuriTheme.onAccent)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .background(YuriTheme.success, in: Capsule())
@@ -136,7 +136,7 @@ struct BatchScanView: View {
                         enqueueScannedISBN(digits)
                     }
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(YuriTheme.background)
+                    .foregroundStyle(YuriTheme.onAccent)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
                     .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -177,7 +177,7 @@ struct BatchScanView: View {
                             : (isImporting ? "入庫中…" : "全部入庫（\(importableCount) 本）")
                         Text(ctaText)
                             .font(.subheadline.weight(.bold))
-                            .foregroundStyle(importableCount > 0 ? YuriTheme.background : YuriTheme.textTertiary)
+                            .foregroundStyle(importableCount > 0 ? YuriTheme.onAccent : YuriTheme.textTertiary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
                             .background(
@@ -201,7 +201,8 @@ struct BatchScanView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
     }
 
     private func batchRow(item: Binding<PendingItem>) -> some View {
@@ -318,7 +319,7 @@ struct BatchScanView: View {
         }
         recentScanTimestamps[isbn] = now
 
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        YuriHaptics.scanSuccess()
         lastScannedBanner = isbn
         Task {
             try? await Task.sleep(nanoseconds: 1_500_000_000)

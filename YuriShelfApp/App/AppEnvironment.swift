@@ -104,6 +104,40 @@ final class AppEnvironment: ObservableObject {
     @Published var discoverItems: [DiscoverItem] = []
     @Published var lastMovedToBookshelf: Book?
     private var lastMovedToastToken: UUID?
+    @Published var lastDeletedBook: Book?
+    private var lastDeletedCoverData: Data?
+    private var lastDeletedToastToken: UUID?
+
+    // 系統設定（外觀、強調色、手勢、觸覺、掃碼音效、啟動預設分頁）
+    @Published var appearanceMode: YuriAppearanceMode {
+        didSet { UserDefaults.standard.set(appearanceMode.rawValue, forKey: "yuri.appearanceMode") }
+    }
+    @Published var accentTheme: YuriAccentTheme {
+        didSet {
+            YuriTheme.activeAccentTheme = accentTheme
+            UserDefaults.standard.set(accentTheme.rawValue, forKey: "yuri.accentTheme")
+        }
+    }
+    @Published var isSwipeDeleteEnabled: Bool {
+        didSet { UserDefaults.standard.set(isSwipeDeleteEnabled, forKey: "yuri.swipeDeleteEnabled") }
+    }
+    @Published var isHapticsEnabled: Bool {
+        didSet { UserDefaults.standard.set(isHapticsEnabled, forKey: "yuri.hapticsEnabled") }
+    }
+    @Published var isScanSoundEnabled: Bool {
+        didSet { UserDefaults.standard.set(isScanSoundEnabled, forKey: "yuri.scanSoundEnabled") }
+    }
+    @Published var defaultLaunchTab: MainTab {
+        didSet { UserDefaults.standard.set(defaultLaunchTab.rawValue, forKey: "yuri.defaultLaunchTab") }
+    }
+
+    // B3 一鍵滑回頂部訊號 ＋ B5 購買檢查最近搜尋紀錄 ＋ A5 一鍵補齊封面簡介狀態
+    @Published var scrollToTopToken = UUID()
+    @Published var recentPurchaseQueries: [String] {
+        didSet { UserDefaults.standard.set(recentPurchaseQueries, forKey: "yuri.recentPurchaseQueries") }
+    }
+    @Published var isEnrichingMissingMetadata = false
+    @Published var enrichProgressText: String?
 
     // 批量管理模式狀態
     @Published var isBatchManaging = false
@@ -166,6 +200,35 @@ final class AppEnvironment: ObservableObject {
         } else {
             self.collapsedSeriesKeys = []
         }
+
+        let savedAppearance = UserDefaults.standard.string(forKey: "yuri.appearanceMode") ?? YuriAppearanceMode.dark.rawValue
+        self.appearanceMode = YuriAppearanceMode(rawValue: savedAppearance) ?? .dark
+
+        let savedAccent = UserDefaults.standard.string(forKey: "yuri.accentTheme") ?? YuriAccentTheme.rose.rawValue
+        let resolvedAccent = YuriAccentTheme(rawValue: savedAccent) ?? .rose
+        YuriTheme.activeAccentTheme = resolvedAccent
+        self.accentTheme = resolvedAccent
+
+        if UserDefaults.standard.object(forKey: "yuri.swipeDeleteEnabled") == nil {
+            self.isSwipeDeleteEnabled = true
+        } else {
+            self.isSwipeDeleteEnabled = UserDefaults.standard.bool(forKey: "yuri.swipeDeleteEnabled")
+        }
+
+        if UserDefaults.standard.object(forKey: "yuri.hapticsEnabled") == nil {
+            self.isHapticsEnabled = true
+        } else {
+            self.isHapticsEnabled = UserDefaults.standard.bool(forKey: "yuri.hapticsEnabled")
+        }
+
+        self.isScanSoundEnabled = UserDefaults.standard.bool(forKey: "yuri.scanSoundEnabled")
+
+        let savedLaunchTab = UserDefaults.standard.string(forKey: "yuri.defaultLaunchTab") ?? MainTab.bookshelf.rawValue
+        let resolvedLaunchTab = MainTab(rawValue: savedLaunchTab) ?? .bookshelf
+        self.defaultLaunchTab = resolvedLaunchTab
+        self.selectedTab = resolvedLaunchTab
+
+        self.recentPurchaseQueries = UserDefaults.standard.stringArray(forKey: "yuri.recentPurchaseQueries") ?? []
 
         reloadFromDisk()
     }
@@ -304,6 +367,163 @@ final class AppEnvironment: ObservableObject {
         try? repository.deleteBook(id: book.id)
         reloadFromDisk()
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// 書架清單左滑快速移除（保留封面位元組於記憶體 4 秒，讓使用者誤觸可一鍵復原）。
+    func quickDeleteBookWithUndo(_ book: Book) {
+        let backupCoverBytes = repository.loadCoverData(filename: book.coverPath)
+        deleteBook(book)
+
+        let token = UUID()
+        lastDeletedToastToken = token
+        lastDeletedCoverData = backupCoverBytes
+        lastDeletedBook = book
+
+        Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if lastDeletedToastToken == token {
+                lastDeletedBook = nil
+                lastDeletedCoverData = nil
+            }
+        }
+    }
+
+    func undoQuickDeleteBook() {
+        guard var book = lastDeletedBook else { return }
+        let coverBytes = lastDeletedCoverData
+        lastDeletedToastToken = nil
+        lastDeletedBook = nil
+        lastDeletedCoverData = nil
+
+        if let coverBytes, !coverBytes.isEmpty {
+            if let restoredFilename = try? repository.saveCoverData(coverBytes, for: book.id) {
+                book.coverPath = restoredFilename
+                CoverImageCache.shared.removeImage(forKey: "local:\(restoredFilename)")
+            }
+        }
+        _ = try? repository.addBook(book)
+        reloadFromDisk()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    // MARK: - Scroll-to-Top & Purchase Search History (B3 / B5)
+
+    func requestScrollToTop() {
+        scrollToTopToken = UUID()
+    }
+
+    func recordPurchaseQuery(_ raw: String) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        // 純 13 碼 ISBN 掃碼紀錄不佔用文字搜尋歷史，保持膠囊清單乾淨易讀
+        if ISBNUtility.isValidISBN13(ISBNUtility.digitsOnly(trimmed)) { return }
+        var updated = recentPurchaseQueries.filter { $0.caseInsensitiveCompare(trimmed) != .orderedSame }
+        updated.insert(trimmed, at: 0)
+        if updated.count > 8 {
+            updated = Array(updated.prefix(8))
+        }
+        recentPurchaseQueries = updated
+    }
+
+    func removePurchaseQuery(_ query: String) {
+        recentPurchaseQueries.removeAll { $0 == query }
+    }
+
+    func clearPurchaseQueries() {
+        recentPurchaseQueries.removeAll()
+    }
+
+    // MARK: - Cover Cache Management & One-Tap Metadata Enrichment (A5)
+
+    func localCoverDiskBytes() -> Int {
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: container.coversDirectoryURL,
+            includingPropertiesForKeys: [.fileSizeKey]
+        ) else { return 0 }
+        return files.reduce(0) { sum, url in
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            return sum + size
+        }
+    }
+
+    func totalCoverCacheBytes() -> Int {
+        localCoverDiskBytes() + CoverImageCache.shared.remoteDiskCacheBytes()
+    }
+
+    func clearRemoteCoverCache() {
+        CoverImageCache.shared.clearRemoteCache()
+    }
+
+    func enrichMissingCoversAndSynopses() async -> (updated: Int, checked: Int) {
+        guard !isEnrichingMissingMetadata else { return (0, 0) }
+        isEnrichingMissingMetadata = true
+        defer {
+            isEnrichingMissingMetadata = false
+            enrichProgressText = nil
+        }
+
+        let targets = books.filter { book in
+            let missingCover = (book.coverPath == nil || book.coverPath?.isEmpty == true)
+                && (book.coverURL == nil || book.coverURL?.isEmpty == true)
+            let missingDesc = (book.description == nil || book.description?.isEmpty == true)
+            return missingCover || missingDesc
+        }
+
+        guard !targets.isEmpty else {
+            return (0, 0)
+        }
+
+        var updatedCount = 0
+        for (idx, book) in targets.enumerated() {
+            enrichProgressText = "正在檢查 \(idx + 1)/\(targets.count)：\(book.displayTitleWithVolume)"
+            let lookup: BookLookupResult?
+            if ISBNUtility.isValidISBN13(book.isbn) {
+                let res = await lookupService.lookupIsbn(book.isbn)
+                lookup = res.found ? res : nil
+            } else {
+                lookup = await lookupService.fetchBookDetail(
+                    title: book.title,
+                    volume: book.volume.isEmpty ? nil : book.volume,
+                    isbn: book.isbn.isEmpty ? nil : book.isbn,
+                    kind: book.kind
+                )
+            }
+
+            guard let found = lookup else { continue }
+            var modified = book
+            var didChange = false
+
+            if (modified.coverPath == nil || modified.coverPath?.isEmpty == true),
+               (modified.coverURL == nil || modified.coverURL?.isEmpty == true),
+               let coverURL = found.coverURL, !coverURL.isEmpty {
+                modified.coverURL = coverURL
+                didChange = true
+            }
+            if (modified.description == nil || modified.description?.isEmpty == true),
+               let desc = found.description, !desc.isEmpty {
+                modified.description = desc
+                modified.descriptionSource = found.descriptionSource ?? found.source
+                didChange = true
+            }
+            if modified.price == nil, let price = found.price {
+                modified.price = price
+                didChange = true
+            }
+
+            if didChange {
+                _ = try? repository.updateBook(modified)
+                if modified.coverPath == nil && modified.coverURL != nil {
+                    _ = await lookupService.cacheCoverIfNeeded(for: modified, repository: repository)
+                }
+                updatedCount += 1
+            }
+        }
+
+        if updatedCount > 0 {
+            reloadFromDisk()
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        return (updatedCount, targets.count)
     }
 
     // MARK: - To-Buy Wishlist Actions

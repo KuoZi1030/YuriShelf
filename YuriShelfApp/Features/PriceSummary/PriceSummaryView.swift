@@ -136,7 +136,8 @@ struct PriceSummaryView: View {
                     .environmentObject(env)
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
     }
 
     private func summaryCard(_ summary: PriceSummary) -> some View {

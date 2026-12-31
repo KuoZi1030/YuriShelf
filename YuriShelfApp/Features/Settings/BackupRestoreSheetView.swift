@@ -97,7 +97,7 @@ struct BackupRestoreSheetView: View {
             ) { result in
                 switch result {
                 case .success:
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    YuriHaptics.notify(.success)
                     showFeedback("已完成備份檔匯出，可隨時於「檔案／iCloud 雲碟」取用。", isError: false)
                 case .failure(let error):
                     if (error as NSError).code != NSUserCancelledError {
@@ -121,7 +121,8 @@ struct BackupRestoreSheetView: View {
                 Text("此操作會清除目前書架與待買清單，並完全替換為備份檔內的資料。")
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
     }
 
     private var currentLibrarySummaryCard: some View {
@@ -188,7 +189,7 @@ struct BackupRestoreSheetView: View {
                     Text(isPreparingExport ? "正在打包封面與書單…" : "一鍵匯出備份檔")
                         .font(.subheadline.weight(.semibold))
                 }
-                .foregroundStyle(YuriTheme.background)
+                .foregroundStyle(YuriTheme.onAccent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .background(YuriTheme.accent, in: Capsule())
@@ -279,7 +280,7 @@ struct BackupRestoreSheetView: View {
                 } label: {
                     Text("合併匯入（推薦）")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(YuriTheme.background)
+                        .foregroundStyle(YuriTheme.onAccent)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
                         .background(YuriTheme.accent, in: Capsule())
@@ -379,7 +380,7 @@ struct BackupRestoreSheetView: View {
         guard let data = pendingImportData else { return }
         do {
             let report = try env.restoreBackupArchive(from: data, mode: mode)
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            YuriHaptics.notify(.success)
             pendingImportData = nil
             pendingPreview = nil
             let modeLabel = (mode == .merge) ? "合併匯入" : "完整覆蓋還原"

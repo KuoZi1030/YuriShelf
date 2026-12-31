@@ -1,27 +1,123 @@
+import AudioToolbox
 import SwiftUI
+import UIKit
 
-/// 規格 1.3 視覺設計系統：深暖炭黑底 ＋ 奶油白高對比強調／文字 ＋ 低飽和玫瑰粉強調色。
+/// 外觀模式：深色／淺色／自動跟隨系統。
+public enum YuriAppearanceMode: String, CaseIterable, Identifiable, Codable {
+    case dark = "dark"
+    case light = "light"
+    case system = "system"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .dark: return "深色"
+        case .light: return "淺色"
+        case .system: return "自動"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .dark: return "經典深暖炭灰"
+        case .light: return "溫潤奶油書房"
+        case .system: return "跟隨 iOS 外觀"
+        }
+    }
+
+    public var colorScheme: ColorScheme? {
+        switch self {
+        case .dark: return .dark
+        case .light: return .light
+        case .system: return nil
+        }
+    }
+}
+
+/// 4 款低飽和文青強調色主題（深淺雙色模式皆精心調校對比度）。
+public enum YuriAccentTheme: String, CaseIterable, Identifiable, Codable {
+    case rose = "rose"
+    case lavender = "lavender"
+    case sage = "sage"
+    case milkTea = "milkTea"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .rose: return "玫瑰粉"
+        case .lavender: return "霧紫薰衣草"
+        case .sage: return "鼠尾草綠"
+        case .milkTea: return "暖奶茶金"
+        }
+    }
+
+    public var darkHex: UInt32 {
+        switch self {
+        case .rose: return 0xC98C9B
+        case .lavender: return 0xA99AC9
+        case .sage: return 0x8EB39D
+        case .milkTea: return 0xC9A682
+        }
+    }
+
+    public var lightHex: UInt32 {
+        switch self {
+        case .rose: return 0xB86F82
+        case .lavender: return 0x7E6EA8
+        case .sage: return 0x5A886D
+        case .milkTea: return 0xA67B51
+        }
+    }
+
+    public var adaptiveColor: Color {
+        Color.adaptive(darkHex: darkHex, lightHex: lightHex)
+    }
+
+    public var swatchColor: Color {
+        Color(hex: darkHex)
+    }
+}
+
+/// 全域視覺設計系統：支援深暖炭灰／溫潤奶油書房雙外觀與 4 款低飽和強調色。
 public enum YuriTheme {
-    // 背景色階（深暖炭黑，貼合 Muse 視覺質感）
-    public static let background = Color(hex: 0x141211)
-    public static let surface = Color(hex: 0x1E1B19)
-    public static let surfaceElevated = Color(hex: 0x292522)
-    public static let border = Color(hex: 0x36302C)
+    /// 供即時同步更新目前強調色（由 `AppEnvironment` 啟動與變更時同步寫入）。
+    public static var activeAccentTheme: YuriAccentTheme = {
+        if let raw = UserDefaults.standard.string(forKey: "yuri.accentTheme"),
+           let saved = YuriAccentTheme(rawValue: raw) {
+            return saved
+        }
+        return .rose
+    }()
 
-    // 文字與奶油白高亮色階
-    public static let textPrimary = Color(hex: 0xF5F0E8)
-    public static let textSecondary = Color(hex: 0xABA199)
-    public static let textTertiary = Color(hex: 0x7D746D)
+    // 背景色階（自適應深色暖炭灰 / 淺色溫潤奶油書房）
+    public static let background = Color.adaptive(darkHex: 0x141211, lightHex: 0xF7F2EB)
+    public static let surface = Color.adaptive(darkHex: 0x1E1B19, lightHex: 0xFFFFFF)
+    public static let surfaceElevated = Color.adaptive(darkHex: 0x292522, lightHex: 0xEFE8DE)
+    public static let border = Color.adaptive(darkHex: 0x36302C, lightHex: 0xE2D8CC)
 
-    // 低飽和玫瑰粉強調色
-    public static let accent = Color(hex: 0xC98C9B)
-    public static let accentSoft = Color(hex: 0xC98C9B).opacity(0.16)
-    public static let accentBorder = Color(hex: 0xC98C9B).opacity(0.45)
+    // 浮動毛玻璃與彈窗專用層次色
+    public static let dockGlassTint = Color.adaptive(darkHex: 0x1A1715, darkAlpha: 0.72, lightHex: 0xFFFDF9, lightAlpha: 0.82)
+    public static let popupGlassTint = Color.adaptive(darkHex: 0x1E1B19, darkAlpha: 0.88, lightHex: 0xFFFFFF, lightAlpha: 0.92)
+    public static let glassBorder = Color.adaptive(darkHex: 0xFFFFFF, darkAlpha: 0.12, lightHex: 0x241E1B, lightAlpha: 0.09)
 
-    // 語意色（低飽和、和諧融入暖炭灰底）
-    public static let success = Color(hex: 0x7EB890)
-    public static let warning = Color(hex: 0xD9A86C)
-    public static let danger = Color(hex: 0xD46B70)
+    // 文字色階
+    public static let textPrimary = Color.adaptive(darkHex: 0xF5F0E8, lightHex: 0x241E1B)
+    public static let textSecondary = Color.adaptive(darkHex: 0xABA199, lightHex: 0x6A5F58)
+    public static let textTertiary = Color.adaptive(darkHex: 0x7D746D, lightHex: 0x998D85)
+
+    // 強調色（依使用者選擇的低飽和配色即時切換）
+    public static var accent: Color { activeAccentTheme.adaptiveColor }
+    public static var accentSoft: Color { activeAccentTheme.adaptiveColor.opacity(0.15) }
+    public static var accentBorder: Color { activeAccentTheme.adaptiveColor.opacity(0.45) }
+    /// 強調色實心按鈕上的高對比前景色（深色模式為深炭字、淺色模式為純白字）。
+    public static let onAccent = Color.adaptive(darkHex: 0x141211, lightHex: 0xFFFFFF)
+
+    // 語意色（深淺雙模式和諧融入）
+    public static let success = Color.adaptive(darkHex: 0x7EB890, lightHex: 0x4E8E63)
+    public static let warning = Color.adaptive(darkHex: 0xD9A86C, lightHex: 0xBE843C)
+    public static let danger = Color.adaptive(darkHex: 0xD46B70, lightHex: 0xC65359)
 
     // 微動畫規範（150ms–280ms，尊重系統減少動態效果）
     public static func standardAnimation(reduceMotion: Bool) -> Animation? {
@@ -37,6 +133,46 @@ public enum YuriTheme {
     }
 }
 
+/// 集中式觸覺回饋與掃碼音效管理（尊重系統設定開關 A1 / A2）。
+@MainActor
+public enum YuriHaptics {
+    public static var isEnabled: Bool {
+        if UserDefaults.standard.object(forKey: "yuri.hapticsEnabled") == nil {
+            return true
+        }
+        return UserDefaults.standard.bool(forKey: "yuri.hapticsEnabled")
+    }
+
+    public static var isScanSoundEnabled: Bool {
+        UserDefaults.standard.bool(forKey: "yuri.scanSoundEnabled")
+    }
+
+    public static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
+        guard isEnabled else { return }
+        UIImpactFeedbackGenerator(style: style).impactOccurred()
+    }
+
+    public static func selection() {
+        guard isEnabled else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    public static func notify(_ type: UINotificationFeedbackGenerator.FeedbackType) {
+        guard isEnabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(type)
+    }
+
+    /// 條碼掃描成功回饋：依設定決定震動與書店靜音／提示音。
+    public static func scanSuccess() {
+        if isEnabled {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        }
+        if isScanSoundEnabled {
+            AudioServicesPlaySystemSound(1057)
+        }
+    }
+}
+
 public extension Color {
     init(hex: UInt32, alpha: Double = 1.0) {
         let r = Double((hex >> 16) & 0xFF) / 255.0
@@ -44,21 +180,38 @@ public extension Color {
         let b = Double(hex & 0xFF) / 255.0
         self.init(.sRGB, red: r, green: g, blue: b, opacity: alpha)
     }
+
+    static func adaptive(
+        darkHex: UInt32,
+        darkAlpha: CGFloat = 1.0,
+        lightHex: UInt32,
+        lightAlpha: CGFloat = 1.0
+    ) -> Color {
+        Color(uiColor: UIColor { traits in
+            let isDark = traits.userInterfaceStyle == .dark
+            let hex = isDark ? darkHex : lightHex
+            let alpha = isDark ? darkAlpha : lightAlpha
+            let r = CGFloat((hex >> 16) & 0xFF) / 255.0
+            let g = CGFloat((hex >> 8) & 0xFF) / 255.0
+            let b = CGFloat(hex & 0xFF) / 255.0
+            return UIColor(red: r, green: g, blue: b, alpha: alpha)
+        })
+    }
 }
 
 /// 統一的次要標籤膠囊樣式（不溢出、簡潔）。
 struct YuriPillTag: View {
     let text: String
-    var color: Color = YuriTheme.accent
-    var background: Color = YuriTheme.accentSoft
+    var color: Color? = nil
+    var background: Color? = nil
 
     var body: some View {
         Text(text)
             .font(.caption2.weight(.medium))
-            .foregroundStyle(color)
+            .foregroundStyle(color ?? YuriTheme.accent)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
-            .background(background, in: Capsule())
+            .background(background ?? YuriTheme.accentSoft, in: Capsule())
             .lineLimit(1)
     }
 }

@@ -89,9 +89,9 @@ struct BatchDeleteSheetView: View {
                         Button(role: .destructive) {
                             let result = env.applyBatchDelete()
                             if result.isFullSuccess {
-                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                YuriHaptics.notify(.success)
                             } else {
-                                UINotificationFeedbackGenerator().notificationOccurred(.error)
+                                YuriHaptics.notify(.error)
                             }
                             dismiss()
                         } label: {
@@ -117,6 +117,7 @@ struct BatchDeleteSheetView: View {
             .navigationTitle("批量刪除確認")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(env.appearanceMode.colorScheme)
+        .tint(YuriTheme.accent)
     }
 }
