@@ -3,6 +3,8 @@ name: Build iOS IPA (YuriShelf)
 on:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - 'source.json'
   pull_request:
   workflow_dispatch:
 
@@ -60,12 +62,14 @@ jobs:
           retention-days: 30
 
       - name: 自動發佈 GitHub Release（帶版本號與直接可下載的 .ipa）
+        id: release
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           APP_VER="${{ steps.version.outputs.app_version }}"
-          IPA_FILE="build/${{ steps.version.outputs.ipa_name }}"
+          IPA_NAME="${{ steps.version.outputs.ipa_name }}"
+          IPA_FILE="build/${IPA_NAME}"
           BASE_TAG="v${APP_VER}"
           if gh release view "$BASE_TAG" >/dev/null 2>&1; then
             TAG="${BASE_TAG}-b${{ github.run_number }}"
@@ -74,8 +78,33 @@ jobs:
           fi
           SHORT_SHA="${GITHUB_SHA:0:7}"
           COMMIT_MSG="$(git log -1 --pretty=%s)"
-          NOTES="$(printf '版本：%s（Build %s）\n自動編譯產出（供 AltStore / SideStore 直接側載，免解壓縮）\n\n- Commit: `%s`\n- 變更摘要：%s\n- 直接點擊下方 `%s` 下載即可' "$TAG" "${{ github.run_number }}" "$SHORT_SHA" "$COMMIT_MSG" "${{ steps.version.outputs.ipa_name }}")"
+          NOTES="$(printf '版本：%s（Build %s）\n自動編譯產出（供 AltStore / SideStore 直接側載，免解壓縮）\n\n- Commit: `%s`\n- 變更摘要：%s\n- 直接點擊下方 `%s` 下載即可' "$TAG" "${{ github.run_number }}" "$SHORT_SHA" "$COMMIT_MSG" "$IPA_NAME")"
           gh release create "$TAG" "$IPA_FILE" \
             --title "YuriShelf ${TAG}" \
             --notes "$NOTES" \
             --latest
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "download_url=https://github.com/${{ github.repository }}/releases/download/${TAG}/${IPA_NAME}" >> "$GITHUB_OUTPUT"
+          echo "commit_msg=${COMMIT_MSG}" >> "$GITHUB_OUTPUT"
+
+      - name: 自動同步更新 SideStore / AltStore source.json
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_NOTES: ${{ steps.release.outputs.commit_msg }}
+        run: |
+          python3 scripts/update_sidestore_source.py \
+            --source-file source.json \
+            --repo "${{ github.repository }}" \
+            --branch "${{ github.ref_name }}" \
+            --version "${{ steps.version.outputs.app_version }}" \
+            --build-version "${{ github.run_number }}" \
+            --download-url "${{ steps.release.outputs.download_url }}" \
+            --ipa-path "build/${{ steps.version.outputs.ipa_name }}" \
+            --notes "$RELEASE_NOTES"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(sidestore): sync source.json for ${{ steps.release.outputs.tag }} [skip ci]"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi

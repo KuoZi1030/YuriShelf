@@ -1,0 +1,71 @@
+{
+  "name": "YuriShelf 百合書架",
+  "subtitle": "台灣百合漫畫／輕小說個人書庫管理",
+  "description": "百合漫畫與輕小說個人書庫管理 App 官方自動更新來源（支援 SideStore / AltStore）。",
+  "iconURL": "https://raw.githubusercontent.com/KuoZi1030/YuriShelf/main/YuriShelfApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+  "website": "https://github.com/KuoZi1030/YuriShelf",
+  "tintColor": "#C98C9B",
+  "featuredApps": [
+    "com.yurishelf.app"
+  ],
+  "apps": [
+    {
+      "name": "百合書架",
+      "bundleIdentifier": "com.yurishelf.app",
+      "developerName": "KuoZi1030",
+      "subtitle": "台灣百合漫畫／輕小說個人書庫管理",
+      "localizedDescription": "個人書庫管理工具，支援台灣書店（墊腳石、金石堂、台灣角川）ISBN 掃描與批次掃描、清單／封面牆、系列分組、購買檢查、缺集優先與市面百合作品、價格整理及批量管理。",
+      "iconURL": "https://raw.githubusercontent.com/KuoZi1030/YuriShelf/main/YuriShelfApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+      "tintColor": "#C98C9B",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "1.1.5",
+          "buildVersion": "14",
+          "date": "2026-12-31T13:38:30Z",
+          "localizedDescription": "智慧合併墊腳石與金石堂搜尋結果（補齊作者＋原價優先）並明確標註售價",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.1.5/YuriShelf-v1.1.5.ipa",
+          "size": 1736883,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.4",
+          "buildVersion": "12",
+          "date": "2026-12-31T13:33:57Z",
+          "localizedDescription": "過濾非書籍周邊、待買書名旁直接標注集數、合併首刷與標點分裂系列",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.1.4/YuriShelf-v1.1.4.ipa",
+          "size": 1733058,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.3",
+          "buildVersion": "10",
+          "date": "2026-12-31T13:26:50Z",
+          "localizedDescription": "修復封面顯示、串接金石堂 GL 百合輕小說／漫畫專區與 8 項全面健檢修復優化",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.1.3/YuriShelf-v1.1.3.ipa",
+          "size": 1723819,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
+          "buildVersion": "5",
+          "date": "2026-12-31T13:13:36Z",
+          "localizedDescription": "新增批量管理功能、更換新版百合花 App Icon 與版本化 Release",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.1.0/YuriShelf-v1.1.0.ipa",
+          "size": 1696887,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups"
+        ],
+        "privacy": {
+          "NSCameraUsageDescription": "需要使用相機掃描書籍背面的 ISBN 條碼，快速查詢台灣書目與加入書架。",
+          "NSPhotoLibraryUsageDescription": "需要使用相簿權限，讓您上傳自訂封面或從照片辨識 ISBN 條碼。"
+        }
+      }
+    }
+  ],
+  "news": []
+}
