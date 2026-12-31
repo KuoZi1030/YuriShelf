@@ -64,4 +64,38 @@ struct TitleNormalizerTests {
         #expect(ISBNUtility.isValidISBN13("9786260251444"))
         #expect(ISBNUtility.pickValidISBN13(from: ["1929979006805", "9786260251444"]) == "9786260251444")
     }
+
+    @Test("無空白尾隨集數（如輕鬆百合09）正確拆解，且金石堂搜尋卡封面網址正確擷取")
+    func attachedVolumeAndKingstoneCardCover() {
+        let p9 = TitleNormalizer.parse(rawTitle: "輕鬆百合09")
+        let p12 = TitleNormalizer.parse(rawTitle: "輕鬆百合12")
+        #expect(p9.series == "輕鬆百合")
+        #expect(p9.volume == "9")
+        #expect(p12.series == "輕鬆百合")
+        #expect(p12.volume == "12")
+
+        let cardHTML = """
+        <li class="displayunit search-product">
+          <div class="coverbox">
+            <a href="/basic/2019479964179/?lid=search">
+              <picture>
+                <source type="image/webp" srcset="https://assets.kingstone.com.tw/book/images/product/20194/2019479964179/2019479964179m.webp" />
+                <img alt="輕鬆百合 17" src="https://assets.kingstone.com.tw/book/images/product/20194/2019479964179/2019479964179m.jpg" />
+              </picture>
+              <img src="https://assets.kingstone.com.tw/images/frame_anniver_20261008.png" class="imgFrame" />
+            </a>
+          </div>
+          <h3 class="pdnamebox"><a href="/basic/2019479964179/">輕鬆百合 17</a></h3>
+          <span class="author"><b><a>なもり</a></b> 著</span>
+          <span class="publish"><b><a>東立</a></b> 出版</span>
+        </li>
+        """
+        let cards = KingstoneScraper.parseSearchResultCards(html: cardHTML, maxResults: 5)
+        #expect(cards.count == 1)
+        #expect(cards[0].series == "輕鬆百合")
+        #expect(cards[0].volume == "17")
+        #expect(cards[0].author == "なもり")
+        #expect(cards[0].publisher == "東立")
+        #expect(cards[0].coverURL == "https://assets.kingstone.com.tw/book/images/product/20194/2019479964179/2019479964179m.jpg")
+    }
 }

@@ -97,7 +97,7 @@ public enum HTMLParsingHelper {
         guard let lower = url?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !lower.isEmpty else {
             return true
         }
-        let blockedKeywords = ["restricted.jpg", "restricted.webp", "noimg", "no_image", "placeholder", "default_book"]
+        let blockedKeywords = ["restricted.jpg", "restricted.webp", "noimg", "no_image", "placeholder", "default_book", "frame_anniver", "imgframe"]
         return blockedKeywords.contains { lower.contains($0) }
     }
 }

@@ -121,13 +121,17 @@ public struct KingstoneScraper: Sendable {
             guard !cleanRawTitle.isEmpty else { continue }
 
             let authorRaw = HTMLParsingHelper.firstMatch(pattern: #"class="author"[^>]*>([\s\S]*?)</span>"#, in: snippet)
-                .map { HTMLParsingHelper.stripHTMLTags($0) } ?? ""
+                .map { HTMLParsingHelper.stripHTMLTags($0).replacingOccurrences(of: #"\s*著\s*$"#, with: "", options: .regularExpression) } ?? ""
             let pubRaw = HTMLParsingHelper.firstMatch(pattern: #"class="publish"[^>]*>([\s\S]*?)</span>"#, in: snippet)
-                .map { HTMLParsingHelper.stripHTMLTags($0) } ?? ""
+                .map { HTMLParsingHelper.stripHTMLTags($0).replacingOccurrences(of: #"\s*出版\s*$"#, with: "", options: .regularExpression) } ?? ""
 
-            let coverRaw = HTMLParsingHelper.firstMatch(pattern: #"<img[^>]+data-src="(https://[^"]+)"#, in: snippet)
-                ?? HTMLParsingHelper.firstMatch(pattern: #"<img[^>]+src="(https://assets\.kingstone\.com\.tw/prodassets/[^"]+)"#, in: snippet)
-            let cover = HTMLParsingHelper.isPlaceholderCoverURL(coverRaw) ? nil : coverRaw
+            let coverCandidates = [
+                HTMLParsingHelper.firstMatch(pattern: #"<img[^>]+src="(https://assets\.kingstone\.com\.tw/book/images/product/[^"]+)"#, in: snippet),
+                HTMLParsingHelper.firstMatch(pattern: #"<source[^>]+srcset="(https://assets\.kingstone\.com\.tw/book/images/product/[^"]+)"#, in: snippet),
+                HTMLParsingHelper.firstMatch(pattern: #"<img[^>]+data-src="(https://[^"]+)"#, in: snippet),
+                HTMLParsingHelper.firstMatch(pattern: #"<img[^>]+src="(https://assets\.kingstone\.com\.tw/prodassets/[^"]+)"#, in: snippet)
+            ]
+            let cover = coverCandidates.compactMap { $0 }.first { !HTMLParsingHelper.isPlaceholderCoverURL($0) }
 
             // 搜尋卡片通常顯示售價，標註 priceNote = "售價"（若頁內有定價則優先取定價）
             var price: Int?

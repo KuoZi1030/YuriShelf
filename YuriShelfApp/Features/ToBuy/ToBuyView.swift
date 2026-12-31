@@ -29,6 +29,7 @@ struct ToBuyView: View {
     @State private var isSearchingMore = false
     @State private var moreCatalogResults: [BookLookupResult] = []
     @State private var buyTarget: BuySheetTarget?
+    @State private var didAttemptCoverRefresh = false
 
     private var filteredDiscoverItems: [DiscoverItem] {
         env.visibleDiscoverItems.filter { item in
@@ -63,8 +64,11 @@ struct ToBuyView: View {
             await env.refreshDiscoverItems(force: true)
         }
         .task {
-            if env.discoverItems.isEmpty {
-                await env.refreshDiscoverItems(force: false)
+            let missingCoverCount = env.discoverItems.filter { $0.coverURL == nil }.count
+            let mostlyMissingCovers = !didAttemptCoverRefresh && !env.discoverItems.isEmpty && (missingCoverCount * 2 >= env.discoverItems.count)
+            if env.discoverItems.isEmpty || mostlyMissingCovers {
+                if mostlyMissingCovers { didAttemptCoverRefresh = true }
+                await env.refreshDiscoverItems(force: mostlyMissingCovers)
             }
         }
         .sheet(item: $buyTarget) { target in
