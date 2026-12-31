@@ -627,16 +627,8 @@ struct BookshelfView: View {
             let canSwipeDelete = env.isSwipeDeleteEnabled
             LazyVStack(spacing: 8) {
                 ForEach(books) { book in
-                    let actions: [YuriSwipeAction] = canSwipeDelete
+                    let deleteActions: [YuriSwipeAction] = canSwipeDelete
                         ? [
-                            YuriSwipeAction(
-                                title: "編輯",
-                                systemImage: "pencil",
-                                tint: YuriTheme.surfaceElevated,
-                                foreground: YuriTheme.textPrimary
-                            ) {
-                                editingBook = book
-                            },
                             YuriSwipeAction(
                                 title: "移除",
                                 systemImage: "trash",
@@ -649,24 +641,22 @@ struct BookshelfView: View {
                                 }
                             }
                         ]
-                        : [
-                            YuriSwipeAction(
-                                title: "編輯",
-                                systemImage: "pencil",
-                                tint: YuriTheme.surfaceElevated,
-                                foreground: YuriTheme.textPrimary
-                            ) {
-                                editingBook = book
-                            }
-                        ]
+                        : []
 
                     YuriSwipeRow(
                         rowID: book.id,
                         activeRowID: $activeSwipeRowID,
                         isDisabled: env.isBatchManaging,
                         reduceMotion: reduceMotion,
-                        leadingAction: nil,
-                        trailingActions: actions,
+                        leadingAction: YuriSwipeAction(
+                            title: "編輯",
+                            systemImage: "pencil",
+                            tint: YuriTheme.accent,
+                            foreground: YuriTheme.onAccent
+                        ) {
+                            editingBook = book
+                        },
+                        trailingActions: deleteActions,
                         allowsFullTrailingSwipe: canSwipeDelete
                     ) {
                         BookListRowView(

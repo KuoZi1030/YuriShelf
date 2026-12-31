@@ -46,7 +46,10 @@ struct YuriSwipeRow<RowID: Hashable, Content: View>: View {
     private let buttonWidth: CGFloat = 68
     private let leadingRevealWidth: CGFloat = 88
     private let leadingFullSwipeThreshold: CGFloat = 136
-    private let trailingFullSwipeThreshold: CGFloat = 178
+
+    private var trailingFullSwipeThreshold: CGFloat {
+        max(136, trailingRevealWidth + 56)
+    }
 
     private var trailingRevealWidth: CGFloat {
         CGFloat(trailingActions.count) * buttonWidth + CGFloat(max(trailingActions.count - 1, 0)) * 6 + 8
@@ -124,7 +127,10 @@ struct YuriSwipeRow<RowID: Hashable, Content: View>: View {
     }
 
     private func trailingActionButton(_ item: YuriSwipeAction) -> some View {
-        Button {
+        let stretchedWidth: CGFloat = (allowsFullTrailingSwipe && trailingActions.count == 1)
+            ? max(buttonWidth, min(-currentOffset - 8, 168))
+            : buttonWidth
+        return Button {
             closeRow()
             item.action()
         } label: {
@@ -136,7 +142,7 @@ struct YuriSwipeRow<RowID: Hashable, Content: View>: View {
                     .lineLimit(1)
             }
             .foregroundStyle(item.foreground)
-            .frame(width: buttonWidth)
+            .frame(width: stretchedWidth)
             .frame(maxHeight: .infinity)
             .background(item.tint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
