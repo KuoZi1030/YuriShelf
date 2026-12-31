@@ -41,7 +41,8 @@ public final class BookRepository: @unchecked Sendable {
                     priceNote: row.optionalText(14),
                     notes: row.optionalText(15),
                     createdAt: Date(timeIntervalSince1970: row.double(16)),
-                    updatedAt: Date(timeIntervalSince1970: row.double(17))
+                    updatedAt: Date(timeIntervalSince1970: row.double(17)),
+                    allowEmptySeries: true
                 )
             }
         }
@@ -447,7 +448,8 @@ public final class BookRepository: @unchecked Sendable {
                     priceNote: row.optionalText(14),
                     notes: row.optionalText(15),
                     createdAt: Date(timeIntervalSince1970: row.double(16)),
-                    updatedAt: Date(timeIntervalSince1970: row.double(17))
+                    updatedAt: Date(timeIntervalSince1970: row.double(17)),
+                    allowEmptySeries: true
                 )
             }
         }
