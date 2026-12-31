@@ -67,12 +67,12 @@ struct ToBuyView: View {
         }
         .task {
             let missingCoverCount = env.discoverItems.filter { $0.coverURL == nil }.count
-            let mostlyMissingCovers = !env.discoverItems.isEmpty && (missingCoverCount * 2 >= env.discoverItems.count)
+            let hasMissingCovers = !env.discoverItems.isEmpty && missingCoverCount >= 3
             let missingNovels = !env.discoverItems.isEmpty && !env.discoverItems.contains { $0.kind == .novel }
             let hasDirtyItems = env.discoverItems.contains {
                 NonBookFilter.isNonBook(title: $0.title) || $0.title.hasSuffix("首刷")
             }
-            let needsAutoRepair = !didAttemptCoverRefresh && (mostlyMissingCovers || missingNovels || hasDirtyItems)
+            let needsAutoRepair = !didAttemptCoverRefresh && (hasMissingCovers || missingNovels || hasDirtyItems)
             if env.discoverItems.isEmpty || needsAutoRepair {
                 if needsAutoRepair { didAttemptCoverRefresh = true }
                 await env.refreshDiscoverItems(force: needsAutoRepair)

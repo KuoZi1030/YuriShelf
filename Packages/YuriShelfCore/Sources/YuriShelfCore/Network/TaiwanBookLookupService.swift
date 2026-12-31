@@ -516,34 +516,46 @@ public final class TaiwanBookLookupService: Sendable {
             return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
         }
 
-        // 對金石堂 (限) 遮蔽封面（restricted.jpg）的作品，嘗試以墊腳石精準比對補抓封面
-        let missingCoverIndices = items.indices.filter { items[$0].coverURL == nil }.prefix(12)
+        // 對金石堂 (限) 遮蔽封面（restricted.jpg）或缺少封面的作品，分批以墊腳石精準比對補抓封面（同時回填 ISBN 與原價）
+        let missingCoverIndices = items.indices.filter { items[$0].coverURL == nil }
         if !missingCoverIndices.isEmpty {
             let tcsbRef = self.tcsb
-            let enrichedCovers: [(Int, String)] = await withTaskGroup(of: (Int, String?).self) { group in
-                for idx in missingCoverIndices {
-                    let targetTitle = items[idx].series
-                    let normTarget = DuplicateDetector.normalizeForMatch(targetTitle)
-                    group.addTask {
-                        guard normTarget.count >= 2 else { return (idx, nil) }
-                        let hits = await tcsbRef.search(keyword: targetTitle)
-                        let matched = hits.first { hit in
-                            guard let cover = hit.coverURL, !cover.isEmpty else { return false }
-                            let normHit = DuplicateDetector.normalizeForMatch(hit.series)
-                            return normHit == normTarget
-                                || (normTarget.count >= 4 && (normHit.hasPrefix(normTarget) || normTarget.hasPrefix(normHit)))
+            let batchSize = 8
+            for batchStart in stride(from: 0, to: missingCoverIndices.count, by: batchSize) {
+                let batch = missingCoverIndices[batchStart..<min(batchStart + batchSize, missingCoverIndices.count)]
+                let enriched: [(Int, BookLookupResult)] = await withTaskGroup(of: (Int, BookLookupResult?).self) { group in
+                    for idx in batch {
+                        let targetTitle = items[idx].series
+                        let normTarget = DuplicateDetector.normalizeForMatch(targetTitle)
+                        group.addTask {
+                            guard normTarget.count >= 2 else { return (idx, nil) }
+                            let hits = await tcsbRef.search(keyword: targetTitle)
+                            let matched = hits.first { hit in
+                                guard let cover = hit.coverURL, !cover.isEmpty else { return false }
+                                let normHit = DuplicateDetector.normalizeForMatch(hit.series)
+                                return normHit == normTarget
+                                    || (normTarget.count >= 4 && (normHit.hasPrefix(normTarget) || normTarget.hasPrefix(normHit)))
+                            }
+                            return (idx, matched)
                         }
-                        return (idx, matched?.coverURL)
+                    }
+                    var found: [(Int, BookLookupResult)] = []
+                    for await (idx, hit) in group {
+                        if let hit { found.append((idx, hit)) }
+                    }
+                    return found
+                }
+                for (idx, hit) in enriched {
+                    if let coverURL = hit.coverURL {
+                        items[idx].coverURL = coverURL
+                    }
+                    if items[idx].isbn == nil && !hit.isbn.isEmpty {
+                        items[idx].isbn = hit.isbn
+                    }
+                    if let regPrice = hit.price, hit.priceNote == nil {
+                        items[idx].price = regPrice
                     }
                 }
-                var found: [(Int, String)] = []
-                for await (idx, url) in group {
-                    if let url { found.append((idx, url)) }
-                }
-                return found
-            }
-            for (idx, coverURL) in enrichedCovers {
-                items[idx].coverURL = coverURL
             }
         }
 

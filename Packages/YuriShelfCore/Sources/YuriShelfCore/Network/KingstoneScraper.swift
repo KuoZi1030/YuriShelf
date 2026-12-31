@@ -262,6 +262,21 @@ public struct KingstoneScraper: Sendable {
             let isEbook = rawPath.hasPrefix("/basic/280000") || snippet.contains(">電子書<")
             if isEbook { continue }
 
+            // 白名單過濾：若含有分類區塊（classbox），僅保留書籍類（中文書／外文書／簡體書），徹底排除文具／百貨／3C／玩具／影音
+            let classbox = HTMLParsingHelper.firstMatch(pattern: #"<div class="classbox">([\s\S]*?)</div>"#, in: snippet) ?? ""
+            if !classbox.isEmpty {
+                let isBookDepartment = classbox.contains("中文書")
+                    || classbox.contains("外文書")
+                    || classbox.contains("英文書")
+                    || classbox.contains("日文書")
+                    || classbox.contains("簡體書")
+                    || classbox.contains("港台書")
+                if !isBookDepartment || classbox.contains("/stationery/") || classbox.contains("文具") {
+                    continue
+                }
+            }
+            if snippet.contains("/cvlife/images/") { continue }
+
             let rawTitle = HTMLParsingHelper.firstMatch(pattern: #"<h3[^>]*class="pdnamebox"[^>]*>[\s\S]*?<a[^>]*>(.*?)</a>"#, in: snippet)
                 ?? HTMLParsingHelper.firstMatch(pattern: #"alt="([^"]+)""#, in: snippet)
                 ?? ""
@@ -291,7 +306,6 @@ public struct KingstoneScraper: Sendable {
                 priceNote = "售價"
             }
 
-            let classbox = HTMLParsingHelper.firstMatch(pattern: #"<div class="classbox">([\s\S]*?)</div>"#, in: snippet) ?? ""
             let kindHint: String?
             if classbox.contains("/book/qqqq") || classbox.contains("/book/rc") || classbox.contains("輕小說") || classbox.contains("小說") {
                 kindHint = "小說"

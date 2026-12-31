@@ -96,8 +96,11 @@ public struct TcsbScraper: Sendable {
                 return nil
             }
             let rawISBN = ISBNUtility.digitsOnly(item.sku ?? item.url_key ?? "")
-            let validISBN = ISBNUtility.isValidISBN13(rawISBN) ? rawISBN : ""
-            return mapItem(item, fallbackISBN: validISBN)
+            // 白名單：墊腳石非書籍（文具／雜貨）為 471 等一般條碼，非 978/979 ISBN-13，直接排除
+            guard ISBNUtility.isValidISBN13(rawISBN) else {
+                return nil
+            }
+            return mapItem(item, fallbackISBN: rawISBN)
         }
     }
 
