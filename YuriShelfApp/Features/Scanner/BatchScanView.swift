@@ -9,6 +9,8 @@ import YuriShelfCore
 /// - 自動比對現有書庫與當前批次（ISBN 或 series+volume+kind），重複項預設不入庫
 /// - 一鍵「全部入庫（N 本）」
 struct BatchScanView: View {
+    var destination: BookSaveDestination = .bookshelf
+
     struct PendingItem: Identifiable {
         let id = UUID()
         var isbn: String
@@ -170,7 +172,10 @@ struct BatchScanView: View {
                     Button {
                         Task { await importAll() }
                     } label: {
-                        Text(isImporting ? "入庫中…" : "全部入庫（\(importableCount) 本）")
+                        let ctaText = destination == .toBuy
+                            ? (isImporting ? "加入中…" : "全部加入待買（\(importableCount) 本）")
+                            : (isImporting ? "入庫中…" : "全部入庫（\(importableCount) 本）")
+                        Text(ctaText)
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(importableCount > 0 ? YuriTheme.background : YuriTheme.textTertiary)
                             .frame(maxWidth: .infinity)
@@ -187,7 +192,7 @@ struct BatchScanView: View {
                 .background(YuriTheme.background)
             }
             .background(YuriTheme.background)
-            .navigationTitle("批次掃描")
+            .navigationTitle(destination == .toBuy ? "批次掃描加入待買" : "批次掃描")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -367,9 +372,9 @@ struct BatchScanView: View {
         }
     }
 
-    /// 同時比對現有書庫與當前批次（依 ISBN 或 series + volume + kind，小說漫畫分離）。
+    /// 同時比對現有書庫（若為待買模式亦比對待買清單）與當前批次（依 ISBN 或 series + volume + kind，小說漫畫分離）。
     private func recomputeBatchDuplicates() {
-        var accumulated = env.books
+        var accumulated = destination == .toBuy ? (env.books + env.toBuyItems) : env.books
         // 從較早掃入的項目（陣列尾端）開始累積，較後重複掃到的會被標記重複
         for idx in pendingItems.indices.reversed() {
             let item = pendingItems[idx]
@@ -395,7 +400,11 @@ struct BatchScanView: View {
         let booksToImport = pendingItems.filter(\.isEligibleForImport).map { $0.toBook() }
         guard !booksToImport.isEmpty else { return }
         isImporting = true
-        await env.addBooksBatch(booksToImport)
+        if destination == .toBuy {
+            await env.addToBuyItemsBatch(booksToImport)
+        } else {
+            await env.addBooksBatch(booksToImport)
+        }
         isImporting = false
         dismiss()
     }

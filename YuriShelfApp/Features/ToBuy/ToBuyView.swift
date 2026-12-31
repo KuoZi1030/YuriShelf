@@ -27,8 +27,6 @@ struct ToBuyView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var buyTarget: BuySheetTarget?
-    @State private var showManualAddToBuy = false
-    @State private var showScanAddToBuy = false
     @State private var editingToBuyItem: Book?
     @State private var deletingToBuyItem: Book?
     @State private var completingIDs: Set<UUID> = []
@@ -41,10 +39,7 @@ struct ToBuyView: View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // 頂部快速操作：手動加入 ＋ 掃描加入
-                    quickAddActionBar
-
-                    // 核心區塊：我的待買清單（左側空心圓點一鍵勾選移入書架）
+                    // 核心區塊：我的待買清單（點右下角「＋」加入；左側空心圓點一鍵勾選移入書架）
                     personalToBuySection
                 }
                 .padding(.horizontal, 16)
@@ -65,16 +60,8 @@ struct ToBuyView: View {
             }
         }
         .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.lastMovedToBookshelf?.id)
-        .sheet(isPresented: $showManualAddToBuy) {
-            BookFormView(mode: .create(prefill: nil), destination: .toBuy)
-                .environmentObject(env)
-        }
         .sheet(item: $editingToBuyItem) { item in
             BookFormView(mode: .edit(item), destination: .toBuy)
-                .environmentObject(env)
-        }
-        .fullScreenCover(isPresented: $showScanAddToBuy) {
-            SingleScanView(destination: .toBuy)
                 .environmentObject(env)
         }
         .sheet(item: $buyTarget) { target in
@@ -97,45 +84,6 @@ struct ToBuyView: View {
             }
         } message: { item in
             Text("將從待買清單移除《\(item.displayTitleWithVolume)》。")
-        }
-    }
-
-    // MARK: - Top Quick Add Capsules (Manual + Scan)
-
-    private var quickAddActionBar: some View {
-        HStack(spacing: 10) {
-            Button {
-                showManualAddToBuy = true
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text("手動加入")
-                        .font(.system(size: 14, weight: .semibold))
-                }
-                .foregroundStyle(YuriTheme.textPrimary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(YuriTheme.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
-            }
-            .buttonStyle(YuriPressButtonStyle())
-
-            Button {
-                showScanAddToBuy = true
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "barcode.viewfinder")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text("掃描加入")
-                        .font(.system(size: 14, weight: .semibold))
-                }
-                .foregroundStyle(YuriTheme.background)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(YuriTheme.accent, in: Capsule())
-            }
-            .buttonStyle(YuriPressButtonStyle())
         }
     }
 
@@ -168,7 +116,7 @@ struct ToBuyView: View {
                     Text("待買清單還是空的")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(YuriTheme.textPrimary)
-                    Text("點上方「手動加入」或「掃描加入」紀錄想買的書，買到後點左側圓點即可一鍵勾選移入書架")
+                    Text("點右下角「＋」用批次掃描、單獨掃描或手動加入紀錄想買的書，買到後點左側圓點即可一鍵勾選移入書架")
                         .font(.caption)
                         .foregroundStyle(YuriTheme.textSecondary)
                         .multilineTextAlignment(.center)

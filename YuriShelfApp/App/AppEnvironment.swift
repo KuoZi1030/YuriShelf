@@ -257,6 +257,25 @@ final class AppEnvironment: ObservableObject {
         return saved
     }
 
+    func addToBuyItemsBatch(_ newBooks: [Book]) async {
+        guard !newBooks.isEmpty else { return }
+        let saved = (try? repository.addToBuyItemsBatch(newBooks)) ?? []
+        reloadFromDisk()
+
+        for var book in saved where book.coverPath == nil && book.coverURL != nil {
+            if let urlStr = book.coverURL,
+               let url = URL(string: urlStr),
+               let resp = try? await lookupService.http.get(url: url),
+               resp.statusCode == 200,
+               !resp.data.isEmpty,
+               let filename = try? repository.saveCoverData(resp.data, for: book.id) {
+                book.coverPath = filename
+                _ = try? repository.updateToBuyItem(book)
+            }
+        }
+        reloadFromDisk()
+    }
+
     func updateToBuyItem(_ book: Book, newCoverData: Data? = nil, removeCover: Bool = false) async {
         var toUpdate = book
         if removeCover {

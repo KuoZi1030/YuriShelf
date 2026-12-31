@@ -13,6 +13,7 @@ struct RootView: View {
 
     @State private var showPriceSummary = false
     @State private var showAddOptionsSheet = false
+    @State private var addDestination: BookSaveDestination = .bookshelf
     @State private var showManualAdd = false
     @State private var showSingleScanner = false
     @State private var showBatchScanner = false
@@ -63,6 +64,7 @@ struct RootView: View {
         }
         .sheet(isPresented: $showAddOptionsSheet) {
             AddBookOptionsSheet(
+                destination: addDestination,
                 onSelectBatchScan: {
                     showAddOptionsSheet = false
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
@@ -87,15 +89,15 @@ struct RootView: View {
             .presentationCornerRadius(28)
         }
         .sheet(isPresented: $showManualAdd) {
-            BookFormView(mode: .create(prefill: nil))
+            BookFormView(mode: .create(prefill: nil), destination: addDestination)
                 .environmentObject(env)
         }
         .fullScreenCover(isPresented: $showSingleScanner) {
-            SingleScanView()
+            SingleScanView(destination: addDestination)
                 .environmentObject(env)
         }
         .fullScreenCover(isPresented: $showBatchScanner) {
-            BatchScanView()
+            BatchScanView(destination: addDestination)
                 .environmentObject(env)
         }
     }
@@ -184,9 +186,10 @@ struct RootView: View {
             )
             .shadow(color: Color.black.opacity(0.48), radius: 18, x: 0, y: 8)
 
-            // 右側獨立圓形「＋」按鈕：彈出批次掃描／單獨掃描／手動添加三大選項
+            // 右側獨立圓形「＋」按鈕：依目前所在分頁決定歸屬（書架 → 加入書架；待買清單 → 加入待買）
             Button {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                addDestination = (env.selectedTab == .toBuy) ? .toBuy : .bookshelf
                 showAddOptionsSheet = true
             } label: {
                 Image(systemName: "plus")
@@ -202,7 +205,7 @@ struct RootView: View {
                     .shadow(color: Color.black.opacity(0.45), radius: 10, x: 0, y: 6)
             }
             .buttonStyle(YuriPressButtonStyle(scale: 0.92))
-            .accessibilityLabel("新增書籍")
+            .accessibilityLabel(env.selectedTab == .toBuy ? "加入待買清單" : "新增書籍到書架")
         }
     }
 
@@ -327,15 +330,18 @@ struct RootView: View {
 // MARK: - Standalone "+" Add Options Sheet (3 Big Cards: Batch Scan / Single Scan / Manual Add)
 
 private struct AddBookOptionsSheet: View {
+    let destination: BookSaveDestination
     let onSelectBatchScan: () -> Void
     let onSelectSingleScan: () -> Void
     let onSelectManualAdd: () -> Void
     @Environment(\.dismiss) private var dismiss
 
+    private var isToBuy: Bool { destination == .toBuy }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("新增書籍到書架")
+                Text(isToBuy ? "加入待買清單" : "新增書籍到書架")
                     .font(.headline.weight(.bold))
                     .foregroundStyle(YuriTheme.textPrimary)
                 Spacer()
@@ -348,7 +354,7 @@ private struct AddBookOptionsSheet: View {
             VStack(spacing: 11) {
                 bigActionCard(
                     title: "批次掃描",
-                    subtitle: "連續掃描多本 ISBN 條碼，一次確認全部入庫",
+                    subtitle: isToBuy ? "連續掃描多本 ISBN 條碼，一次加入待買清單" : "連續掃描多本 ISBN 條碼，一次確認全部入庫",
                     icon: "square.2.layers.3d",
                     style: .primaryAccent,
                     action: onSelectBatchScan
@@ -356,7 +362,7 @@ private struct AddBookOptionsSheet: View {
 
                 bigActionCard(
                     title: "單獨掃描",
-                    subtitle: "掃描單本書籍條碼，自動查詢封面、定價與簡介",
+                    subtitle: isToBuy ? "掃描單本書籍條碼，自動查詢封面與定價並加入待買" : "掃描單本書籍條碼，自動查詢封面、定價與簡介",
                     icon: "barcode.viewfinder",
                     style: .accentOutline,
                     action: onSelectSingleScan
@@ -364,7 +370,7 @@ private struct AddBookOptionsSheet: View {
 
                 bigActionCard(
                     title: "手動添加",
-                    subtitle: "自由輸入書名、集數、版本、出版社與自訂封面",
+                    subtitle: isToBuy ? "手動輸入想買的書名、集數、定價與備註" : "自由輸入書名、集數、版本、出版社與自訂封面",
                     icon: "square.and.pencil",
                     style: .subtleSurface,
                     action: onSelectManualAdd
