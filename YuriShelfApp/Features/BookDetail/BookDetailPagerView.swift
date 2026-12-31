@@ -108,6 +108,15 @@ struct BookDetailPagerView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .focusable()
+        .onKeyPress(.leftArrow) {
+            stepBackward(width: 320)
+            return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            stepForward(width: 320)
+            return .handled
+        }
     }
 
     private func topBar(book: Book) -> some View {

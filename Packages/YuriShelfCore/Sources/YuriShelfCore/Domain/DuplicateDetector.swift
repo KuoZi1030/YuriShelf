@@ -24,7 +24,7 @@ public enum DuplicateDetector {
     ) -> Match? {
         let normISBN = ISBNUtility.digitsOnly(isbn)
         let normSeries = normalizeForMatch(EbookCleaner.clean(series))
-        let normVol = VolumeSortKey(volume: volume).text
+        let normVolKey = VolumeSortKey(volume: volume)
 
         for book in existingBooks {
             if let excludingID, book.id == excludingID { continue }
@@ -34,11 +34,17 @@ public enum DuplicateDetector {
                 return Match(matchedBook: book, reason: .sameISBN)
             }
 
-            // 2. 同系列 + 同集數 + 同類型（小說與漫畫嚴格分離！）
-            guard !normSeries.isEmpty && !normVol.isEmpty else { continue }
+            // 2. 同系列 + 同集數 + 同類型（小說與漫畫嚴格分離；前導零如 "04" 與 "4" 視為同集）
+            guard !normSeries.isEmpty && !normVolKey.text.isEmpty else { continue }
             let bookSeries = normalizeForMatch(book.series)
-            let bookVol = book.volumeSortKey.text
-            if bookSeries == normSeries && bookVol == normVol {
+            let bookVolKey = book.volumeSortKey
+            let sameVolume: Bool
+            if normVolKey.category == 0 && bookVolKey.category == 0 {
+                sameVolume = (normVolKey.numericValue == bookVolKey.numericValue)
+            } else {
+                sameVolume = (bookVolKey.text == normVolKey.text)
+            }
+            if bookSeries == normSeries && sameVolume {
                 // 若兩邊皆有明確類型且不同（小說 vs 漫畫），絕對不算重複
                 if kind.isKnown && book.kind.isKnown && kind != book.kind {
                     continue

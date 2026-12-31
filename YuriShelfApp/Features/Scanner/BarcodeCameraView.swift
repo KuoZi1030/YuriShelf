@@ -62,6 +62,9 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
         sessionQueue.async { [weak self] in
             guard let self, self.isConfigured, !self.session.isRunning else { return }
             self.session.startRunning()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                self?.updateRegionOfInterest()
+            }
         }
     }
 
@@ -83,7 +86,8 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
         case .authorized:
             configureSession()
         case .notDetermined:
-            AVCaptureDevice.requestAccess(for: .video) { granted in
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                guard let self else { return }
                 if granted {
                     self.configureSession()
                 } else {
@@ -147,6 +151,9 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
             }
 
             self.session.startRunning()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                self?.updateRegionOfInterest()
+            }
         }
     }
 

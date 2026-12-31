@@ -289,6 +289,9 @@ struct BatchScanView: View {
                     item.wrappedValue.series = item.wrappedValue.title
                     recomputeBatchDuplicates()
                 }
+                .onChange(of: item.wrappedValue.volume) { _, _ in
+                    recomputeBatchDuplicates()
+                }
             }
         }
         .padding(10)

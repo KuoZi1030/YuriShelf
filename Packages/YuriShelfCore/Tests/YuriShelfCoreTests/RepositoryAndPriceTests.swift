@@ -74,4 +74,35 @@ struct RepositoryAndPriceTests {
         let filtered = LibraryFilterEngine.apply(criteria, to: books, authorCanonicalMap: options.authorCanonicalMap)
         #expect(filtered.count == 2)
     }
+
+    @Test("重複判定支援前導零集數比對，且金額千分位格式化精準")
+    func duplicateLeadingZeroAndNTDFormatting() {
+        let existing = [
+            Book(title: "上伊那牡丹，醉姿如百合", series: "上伊那牡丹，醉姿如百合", volume: "04", kind: .manga)
+        ]
+        let dup = DuplicateDetector.findDuplicate(
+            isbn: "",
+            series: "上伊那牡丹，醉姿如百合",
+            volume: "4",
+            kind: .manga,
+            in: existing
+        )
+        #expect(dup != nil)
+        #expect(dup?.reason == .sameSeriesVolumeAndKind)
+
+        // 同名不同類型（小說 4 vs 漫畫 04）仍不可誤判重複
+        let diffKind = DuplicateDetector.findDuplicate(
+            isbn: "",
+            series: "上伊那牡丹，醉姿如百合",
+            volume: "4",
+            kind: .novel,
+            in: existing
+        )
+        #expect(diffKind == nil)
+
+        #expect(PriceSummaryCalculator.formatNTD(0) == "NT$0")
+        #expect(PriceSummaryCalculator.formatNTD(140) == "NT$140")
+        #expect(PriceSummaryCalculator.formatNTD(1280) == "NT$1,280")
+        #expect(PriceSummaryCalculator.formatNTD(1234567) == "NT$1,234,567")
+    }
 }
