@@ -16,9 +16,10 @@ struct RootView: View {
         VStack(spacing: 0) {
             compactHeader
 
-            tabSwitcher
+            tabOrBatchBar
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
+                .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.isBatchManaging)
 
             ZStack {
                 if env.selectedTab == .bookshelf {
@@ -63,39 +64,55 @@ struct RootView: View {
 
             Spacer(minLength: 4)
 
-            // 規格 4.1 / 6：「購買檢查」僅置於書架分頁頂部（待買分頁不放）
+            // 規格 4.1 / 6：「購買檢查」僅置於書架分頁頂部（待買分頁不放）；批量模式淡出以鎖定頂部高度不跳動
             if env.selectedTab == .bookshelf {
-                Button {
-                    showPurchaseCheck = true
-                } label: {
-                    Text("購買檢查")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(YuriTheme.background)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 9)
-                        .background(YuriTheme.accent, in: Capsule())
-                }
-                .buttonStyle(YuriPressButtonStyle())
-                .fixedSize()
+                HStack(spacing: 8) {
+                    Button {
+                        showPurchaseCheck = true
+                    } label: {
+                        Text("購買檢查")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(YuriTheme.background)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 9)
+                            .background(YuriTheme.accent, in: Capsule())
+                    }
+                    .buttonStyle(YuriPressButtonStyle())
+                    .fixedSize()
 
-                Button {
-                    showPriceSummary = true
-                } label: {
-                    Text("價格整理")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(YuriTheme.textPrimary)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 9)
-                        .background(YuriTheme.surface, in: Capsule())
-                        .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
+                    Button {
+                        showPriceSummary = true
+                    } label: {
+                        Text("價格整理")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(YuriTheme.textPrimary)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 9)
+                            .background(YuriTheme.surface, in: Capsule())
+                            .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
+                    }
+                    .buttonStyle(YuriPressButtonStyle())
+                    .fixedSize()
                 }
-                .buttonStyle(YuriPressButtonStyle())
-                .fixedSize()
+                .opacity(env.isBatchManaging ? 0 : 1)
+                .allowsHitTesting(!env.isBatchManaging)
+                .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: env.isBatchManaging)
             }
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 12)
+    }
+
+    @ViewBuilder
+    private var tabOrBatchBar: some View {
+        if env.isBatchManaging && env.selectedTab == .bookshelf {
+            batchTopBar
+                .transition(.opacity)
+        } else {
+            tabSwitcher
+                .transition(.opacity)
+        }
     }
 
     private var tabSwitcher: some View {
@@ -136,7 +153,96 @@ struct RootView: View {
                 }
                 .buttonStyle(YuriPressButtonStyle(scale: 0.97))
             }
-            Spacer()
+
+            Spacer(minLength: 4)
+
+            // 批量管理入口：置於書架／待買分頁切換右側，樣式與現有工具列一致
+            if env.selectedTab == .bookshelf {
+                Button {
+                    withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                        env.enterBatchMode()
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "checklist")
+                            .font(.system(size: 13, weight: .medium))
+                        Text("批量管理")
+                            .font(.system(size: 13, weight: .medium))
+                    }
+                    .foregroundStyle(env.books.isEmpty ? YuriTheme.textTertiary : YuriTheme.textPrimary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(YuriTheme.surface, in: Capsule())
+                    .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
+                }
+                .buttonStyle(YuriPressButtonStyle(scale: 0.97))
+                .disabled(env.books.isEmpty)
+                .opacity(env.books.isEmpty ? 0.48 : 1)
+                .fixedSize()
+                .accessibilityLabel("批量管理書籍")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 批量管理頂部控制列：取消、已選本數、全選／取消全選、完成（與分頁列同高不跳動）
+    private var batchTopBar: some View {
+        HStack(spacing: 8) {
+            Button {
+                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    env.exitBatchMode()
+                }
+            } label: {
+                Text("取消")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(YuriTheme.textSecondary)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 4)
+            }
+            .buttonStyle(YuriPressButtonStyle(scale: 0.96))
+            .fixedSize()
+
+            Text("已選 \(env.selectedBookIDs.count) 本")
+                .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                .foregroundStyle(env.selectedBookIDs.isEmpty ? YuriTheme.textSecondary : YuriTheme.accent)
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+
+            Spacer(minLength: 4)
+
+            Button {
+                withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                    env.toggleSelectAllVisible()
+                }
+            } label: {
+                Text(env.areAllVisibleSelected ? "取消全選" : "全選")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(env.filteredBooks.isEmpty ? YuriTheme.textTertiary : YuriTheme.textPrimary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(YuriTheme.surface, in: Capsule())
+                    .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
+            }
+            .buttonStyle(YuriPressButtonStyle(scale: 0.97))
+            .disabled(env.filteredBooks.isEmpty)
+            .opacity(env.filteredBooks.isEmpty ? 0.45 : 1)
+            .fixedSize()
+
+            Button {
+                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    env.exitBatchMode()
+                }
+            } label: {
+                Text("完成")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(YuriTheme.background)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(YuriTheme.textPrimary, in: Capsule())
+            }
+            .buttonStyle(YuriPressButtonStyle(scale: 0.97))
+            .fixedSize()
         }
         .fixedSize(horizontal: false, vertical: true)
     }

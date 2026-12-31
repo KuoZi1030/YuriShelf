@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import YuriShelfCore
 
 /// 規格 5.1 書架分頁：
@@ -20,6 +21,8 @@ struct BookshelfView: View {
     @State private var showManualAdd = false
     @State private var showSingleScanner = false
     @State private var showBatchScanner = false
+    @State private var showBatchEditSheet = false
+    @State private var showBatchDeleteSheet = false
     @FocusState private var isSearchFieldFocused: Bool
 
     private let gridColumns = [
@@ -44,13 +47,36 @@ struct BookshelfView: View {
 
             contentArea
 
-            if !env.books.isEmpty {
+            if let feedback = env.batchFeedback {
+                batchFeedbackBanner(feedback)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+
+            if env.isBatchManaging {
+                batchBottomActionBar
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else if !env.books.isEmpty {
                 bottomActionBar
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
         .background(YuriTheme.background)
+        .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.isBatchManaging)
+        .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: env.batchFeedback)
         .sheet(isPresented: $showFilterSheet) {
             FilterSheetView()
+                .environmentObject(env)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showBatchEditSheet) {
+            BatchEditSheetView()
+                .environmentObject(env)
+        }
+        .sheet(isPresented: $showBatchDeleteSheet) {
+            BatchDeleteSheetView()
                 .environmentObject(env)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
@@ -352,16 +378,21 @@ struct BookshelfView: View {
                     } else {
                         ForEach(env.groupedFilteredBooks) { group in
                             VStack(alignment: .leading, spacing: 8) {
-                                // 規格 5.1：系列標題＋本數，書架頁絕不顯示缺集標籤
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                // 規格 5.1：系列標題＋本數，書架頁絕不顯示缺集標籤；批量模式加「整組勾選」（嚴格依系列＋類型）
+                                HStack(alignment: .center, spacing: 8) {
                                     Text(group.displayTitle)
                                         .font(.subheadline.weight(.bold))
                                         .foregroundStyle(YuriTheme.textPrimary)
                                         .lineLimit(1)
-                                    Spacer()
                                     Text("\(group.count) 本")
                                         .font(.caption.monospacedDigit())
                                         .foregroundStyle(YuriTheme.textSecondary)
+                                        .fixedSize()
+                                    Spacer(minLength: 4)
+                                    if env.isBatchManaging {
+                                        groupBatchToggleButton(for: group)
+                                            .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                                    }
                                 }
                                 .padding(.top, 6)
 
@@ -389,25 +420,205 @@ struct BookshelfView: View {
                     BookListRowView(
                         book: book,
                         container: env.container,
-                        onTap: { selectedBookForDetail = book },
+                        isBatchMode: env.isBatchManaging,
+                        isSelected: env.selectedBookIDs.contains(book.id),
+                        reduceMotion: reduceMotion,
+                        onTap: { handleBookTap(book) },
                         onEdit: { editingBook = book },
                         onDelete: { deletingBook = book }
                     )
                 }
             }
         } else {
-            LazyVGrid(columns: gridColumns, spacing: 14) {
+            LazyVGrid(columns: gridColumns, spacing: 10) {
                 ForEach(books) { book in
                     BookCoverWallCardView(
                         book: book,
                         container: env.container,
-                        onTap: { selectedBookForDetail = book },
+                        isBatchMode: env.isBatchManaging,
+                        isSelected: env.selectedBookIDs.contains(book.id),
+                        reduceMotion: reduceMotion,
+                        onTap: { handleBookTap(book) },
                         onEdit: { editingBook = book },
                         onDelete: { deletingBook = book }
                     )
                 }
             }
         }
+    }
+
+    private func handleBookTap(_ book: Book) {
+        if env.isBatchManaging {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                env.toggleSelection(for: book.id)
+            }
+        } else {
+            selectedBookForDetail = book
+        }
+    }
+
+    private func groupBatchToggleButton(for group: SeriesGroup) -> some View {
+        let state = env.groupSelectionState(for: group)
+        let title: String
+        let icon: String
+        let foreground: Color
+        let background: Color
+        let border: Color
+
+        switch state {
+        case .none:
+            title = "整組勾選"
+            icon = "circle"
+            foreground = YuriTheme.textSecondary
+            background = YuriTheme.surface
+            border = YuriTheme.border
+        case .partial(let selected, let total):
+            title = "已選 \(selected)/\(total)"
+            icon = "minus.circle.fill"
+            foreground = YuriTheme.accent
+            background = YuriTheme.accentSoft
+            border = YuriTheme.accentBorder
+        case .all:
+            title = "已全選"
+            icon = "checkmark.circle.fill"
+            foreground = YuriTheme.background
+            background = YuriTheme.accent
+            border = YuriTheme.accent
+        }
+
+        return Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                env.toggleGroupSelection(group)
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(title)
+                    .font(.caption2.weight(.semibold).monospacedDigit())
+                    .lineLimit(1)
+            }
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(background, in: Capsule())
+            .overlay(Capsule().strokeBorder(border, lineWidth: 0.75))
+        }
+        .buttonStyle(YuriPressButtonStyle(scale: 0.96))
+        .fixedSize()
+        .accessibilityLabel("\(group.displayTitle) \(title)")
+    }
+
+    private func batchFeedbackBanner(_ feedback: AppEnvironment.BatchFeedback) -> some View {
+        let tint: Color = switch feedback.kind {
+        case .success: YuriTheme.success
+        case .partial: YuriTheme.warning
+        case .error: YuriTheme.danger
+        }
+        let icon: String = switch feedback.kind {
+        case .success: "checkmark.circle.fill"
+        case .partial: "exclamationmark.triangle.fill"
+        case .error: "xmark.octagon.fill"
+        }
+
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .font(.subheadline)
+                .foregroundStyle(tint)
+                .padding(.top, 1)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(feedback.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(YuriTheme.textPrimary)
+                if let detail = feedback.detail, !detail.isEmpty {
+                    Text(detail)
+                        .font(.caption2)
+                        .foregroundStyle(YuriTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                    env.dismissBatchFeedback()
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(YuriTheme.textTertiary)
+                    .padding(4)
+            }
+            .accessibilityLabel("關閉提示")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(YuriTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(tint.opacity(0.45), lineWidth: 1)
+        )
+    }
+
+    private var batchBottomActionBar: some View {
+        let hasSelection = !env.selectedBookIDs.isEmpty
+        return HStack(spacing: 10) {
+            Button {
+                showBatchEditSheet = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("批量編輯")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(hasSelection ? YuriTheme.textPrimary : YuriTheme.textTertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .padding(.horizontal, 10)
+                .background(YuriTheme.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(hasSelection ? YuriTheme.accent : YuriTheme.border, lineWidth: hasSelection ? 1.5 : 1))
+            }
+            .buttonStyle(YuriPressButtonStyle())
+            .disabled(!hasSelection)
+            .opacity(hasSelection ? 1 : 0.45)
+
+            Button {
+                showBatchDeleteSheet = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "trash")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("批量刪除")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(hasSelection ? YuriTheme.textPrimary : YuriTheme.textTertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .padding(.horizontal, 10)
+                .background(hasSelection ? YuriTheme.danger : YuriTheme.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(hasSelection ? Color.clear : YuriTheme.border, lineWidth: 1))
+            }
+            .buttonStyle(YuriPressButtonStyle())
+            .disabled(!hasSelection)
+            .opacity(hasSelection ? 1 : 0.45)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(
+            YuriTheme.background
+                .overlay(alignment: .top) {
+                    Rectangle().fill(YuriTheme.border.opacity(0.6)).frame(height: 0.5)
+                }
+        )
     }
 
     // MARK: - Muse-Style 3 Action Capsules (Manual / Scan / Batch Scan)
@@ -484,11 +695,37 @@ struct BookshelfView: View {
     }
 }
 
+// MARK: - Batch Selection Checkmark Badge (Top-Left Corner of Cover)
+
+private struct BatchCheckBadge: View {
+    let isSelected: Bool
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(isSelected ? YuriTheme.accent : Color.black.opacity(0.55))
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Color.white)
+            } else {
+                Circle()
+                    .strokeBorder(YuriTheme.textPrimary.opacity(0.9), lineWidth: 1.5)
+            }
+        }
+        .frame(width: 22, height: 22)
+        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+    }
+}
+
 // MARK: - Compact List Row (5–6 items per mobile screen, single-line ISBN)
 
 private struct BookListRowView: View {
     let book: Book
     let container: AppGroupContainer
+    let isBatchMode: Bool
+    let isSelected: Bool
+    let reduceMotion: Bool
     let onTap: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
@@ -504,6 +741,13 @@ private struct BookListRowView: View {
                 cornerRadius: 6
             )
             .frame(width: 52, height: 78)
+            .overlay(alignment: .topLeading) {
+                if isBatchMode {
+                    BatchCheckBadge(isSelected: isSelected)
+                        .padding(4)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {
@@ -513,26 +757,28 @@ private struct BookListRowView: View {
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    // 使用系統原生隔離 Menu，確保上下邊界自動避讓且絕不透出下一列按鈕
-                    Menu {
-                        Button {
-                            onEdit()
+                    if !isBatchMode {
+                        // 使用系統原生隔離 Menu，確保上下邊界自動避讓且絕不透出下一列按鈕
+                        Menu {
+                            Button {
+                                onEdit()
+                            } label: {
+                                Label("編輯", systemImage: "pencil")
+                            }
+                            Button(role: .destructive) {
+                                onDelete()
+                            } label: {
+                                Label("刪除", systemImage: "trash")
+                            }
                         } label: {
-                            Label("編輯", systemImage: "pencil")
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(YuriTheme.textSecondary)
+                                .frame(width: 28, height: 24)
+                                .contentShape(Rectangle())
                         }
-                        Button(role: .destructive) {
-                            onDelete()
-                        } label: {
-                            Label("刪除", systemImage: "trash")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(YuriTheme.textSecondary)
-                            .frame(width: 28, height: 24)
-                            .contentShape(Rectangle())
+                        .accessibilityLabel("更多操作")
                     }
-                    .accessibilityLabel("更多操作")
                 }
 
                 if !book.subtitleLine.isEmpty {
@@ -564,8 +810,19 @@ private struct BookListRowView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.6), lineWidth: 0.75))
+        .background(
+            (isBatchMode && isSelected) ? YuriTheme.accent.opacity(0.09) : YuriTheme.surface,
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(
+                    (isBatchMode && isSelected) ? YuriTheme.accent : YuriTheme.border.opacity(0.6),
+                    lineWidth: (isBatchMode && isSelected) ? 1.5 : 0.75
+                )
+        )
+        .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: isSelected)
+        .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: isBatchMode)
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
     }
@@ -576,6 +833,9 @@ private struct BookListRowView: View {
 private struct BookCoverWallCardView: View {
     let book: Book
     let container: AppGroupContainer
+    let isBatchMode: Bool
+    let isSelected: Bool
+    let reduceMotion: Bool
     let onTap: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
@@ -590,14 +850,19 @@ private struct BookCoverWallCardView: View {
                 container: container,
                 cornerRadius: 8
             )
-            .onTapGesture(perform: onTap)
+            .overlay(alignment: .topLeading) {
+                if isBatchMode {
+                    BatchCheckBadge(isSelected: isSelected)
+                        .padding(6)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
 
             Text(book.displayTitleWithVolume)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(YuriTheme.textPrimary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, minHeight: 30, alignment: .topLeading)
-                .onTapGesture(perform: onTap)
 
             HStack(alignment: .center, spacing: 4) {
                 Text(book.author.isEmpty ? " " : book.author)
@@ -606,7 +871,7 @@ private struct BookCoverWallCardView: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                // 規格 5.1：三個點置於文字下方右側空白處，絕不遮擋封面
+                // 規格 5.1：三個點置於文字下方右側空白處，絕不遮擋封面；批量模式淡出鎖定高度不跳動
                 Menu {
                     Button {
                         onEdit()
@@ -625,8 +890,26 @@ private struct BookCoverWallCardView: View {
                         .frame(width: 24, height: 22)
                         .contentShape(Rectangle())
                 }
+                .opacity(isBatchMode ? 0 : 1)
+                .allowsHitTesting(!isBatchMode)
                 .accessibilityLabel("更多操作")
             }
         }
+        .padding(4)
+        .background(
+            (isBatchMode && isSelected) ? YuriTheme.accent.opacity(0.10) : Color.clear,
+            in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(
+                    (isBatchMode && isSelected) ? YuriTheme.accent : Color.clear,
+                    lineWidth: 1.5
+                )
+        )
+        .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: isSelected)
+        .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: isBatchMode)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onTap)
     }
 }

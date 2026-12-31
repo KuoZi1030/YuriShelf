@@ -139,6 +139,112 @@ public final class BookRepository: @unchecked Sendable {
         try syncWidgetSnapshot()
     }
 
+    // MARK: - Batch Operations (Edit / Delete with partial-failure reporting)
+
+    /// 批量更新多本書籍：只套用有修改／清除的欄位；每本獨立回報成功或失敗，絕不假裝成功。
+    @discardableResult
+    public func batchUpdateBooks(ids: Set<UUID>, patch: BatchEditPatch) -> BatchOperationResult {
+        guard !ids.isEmpty, patch.hasAnyChange else {
+            return BatchOperationResult(succeededIDs: [], failures: [])
+        }
+
+        let currentBooks: [Book]
+        do {
+            currentBooks = try listBooks()
+        } catch {
+            let failures = ids.map {
+                BatchOperationFailure(id: $0, bookTitle: "未知書籍", reason: "讀取書庫失敗：\(error.localizedDescription)")
+            }
+            return BatchOperationResult(succeededIDs: [], failures: failures)
+        }
+
+        let booksByID = Dictionary(uniqueKeysWithValues: currentBooks.map { ($0.id, $0) })
+        let orderedTargets = VolumeSorter.sort(ids.compactMap { booksByID[$0] })
+        let missingIDs = ids.filter { booksByID[$0] == nil }
+
+        var succeeded: [UUID] = []
+        var failures: [BatchOperationFailure] = missingIDs.map {
+            BatchOperationFailure(id: $0, bookTitle: "找不到書籍", reason: "書庫中已不存在此筆資料")
+        }
+
+        let now = Date()
+        for book in orderedTargets {
+            let updated = patch.apply(to: book, now: now)
+            do {
+                try db.withTransaction { conn in
+                    try insertOrReplace(updated, on: conn)
+                }
+                succeeded.append(book.id)
+            } catch {
+                failures.append(
+                    BatchOperationFailure(
+                        id: book.id,
+                        bookTitle: book.displayTitleWithVolume,
+                        reason: error.localizedDescription
+                    )
+                )
+            }
+        }
+
+        if !succeeded.isEmpty {
+            try? syncWidgetSnapshot()
+        }
+        return BatchOperationResult(succeededIDs: succeeded, failures: failures)
+    }
+
+    /// 批量刪除多本書籍（含移除本地封面快取並同步小工具）；明確回報成功與失敗明細。
+    @discardableResult
+    public func batchDeleteBooks(ids: Set<UUID>) -> BatchOperationResult {
+        guard !ids.isEmpty else {
+            return BatchOperationResult(succeededIDs: [], failures: [])
+        }
+
+        let currentBooks: [Book]
+        do {
+            currentBooks = try listBooks()
+        } catch {
+            let failures = ids.map {
+                BatchOperationFailure(id: $0, bookTitle: "未知書籍", reason: "讀取書庫失敗：\(error.localizedDescription)")
+            }
+            return BatchOperationResult(succeededIDs: [], failures: failures)
+        }
+
+        let booksByID = Dictionary(uniqueKeysWithValues: currentBooks.map { ($0.id, $0) })
+        let orderedTargets = VolumeSorter.sort(ids.compactMap { booksByID[$0] })
+        let missingIDs = ids.filter { booksByID[$0] == nil }
+
+        var succeeded: [UUID] = []
+        var failures: [BatchOperationFailure] = missingIDs.map {
+            BatchOperationFailure(id: $0, bookTitle: "找不到書籍", reason: "書庫中已不存在此筆資料")
+        }
+
+        for book in orderedTargets {
+            do {
+                try db.withTransaction { conn in
+                    try conn.run("DELETE FROM books WHERE id = ?;", bindings: [.text(book.id.uuidString)])
+                }
+                if let coverPath = book.coverPath, !coverPath.isEmpty {
+                    let url = container.coverFileURL(named: coverPath)
+                    try? FileManager.default.removeItem(at: url)
+                }
+                succeeded.append(book.id)
+            } catch {
+                failures.append(
+                    BatchOperationFailure(
+                        id: book.id,
+                        bookTitle: book.displayTitleWithVolume,
+                        reason: error.localizedDescription
+                    )
+                )
+            }
+        }
+
+        if !succeeded.isEmpty {
+            try? syncWidgetSnapshot()
+        }
+        return BatchOperationResult(succeededIDs: succeeded, failures: failures)
+    }
+
     private func insertOrReplace(_ book: Book, on conn: SQLiteConnection) throws {
         try conn.run("""
         INSERT OR REPLACE INTO books (
