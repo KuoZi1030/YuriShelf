@@ -105,4 +105,40 @@ struct RepositoryAndPriceTests {
         #expect(PriceSummaryCalculator.formatNTD(1280) == "NT$1,280")
         #expect(PriceSummaryCalculator.formatNTD(1234567) == "NT$1,234,567")
     }
+
+    @Test("搜尋結果智慧合併墊腳石（原價＋ISBN）與金石堂（作者＋出版社＋售價），且區分限定版")
+    func catalogSearchMergesTcsbAndKingstoneProperly() {
+        let tcsbVol1 = BookLookupResult(
+            isbn: "9786260251444", found: true, title: "上伊那牡丹，醉姿如百合", series: "上伊那牡丹，醉姿如百合",
+            volume: "1", author: "", publisher: "", edition: nil, kind: .unknown,
+            coverURL: "https://www.tcsb.com.tw/cover1.webp", price: 140, priceNote: nil, source: "墊腳石"
+        )
+        let ksVol1 = BookLookupResult(
+            isbn: "", found: true, title: "上伊那牡丹，醉姿如百合", series: "上伊那牡丹，醉姿如百合",
+            volume: "01", author: "塀", publisher: "東立", edition: nil, kind: .manga,
+            coverURL: "https://assets.kingstone.com.tw/cover1.jpg", price: 133, priceNote: "售價", source: "金石堂"
+        )
+        let tcsbVol4Limited = BookLookupResult(
+            isbn: "9786260290498", found: true, title: "上伊那牡丹，醉姿如百合", series: "上伊那牡丹，醉姿如百合",
+            volume: "4", author: "", publisher: "", edition: "首刷限定版", kind: .manga,
+            coverURL: nil, price: 170, priceNote: nil, source: "墊腳石"
+        )
+        let ksVol4Normal = BookLookupResult(
+            isbn: "", found: true, title: "上伊那牡丹，醉姿如百合", series: "上伊那牡丹，醉姿如百合",
+            volume: "4", author: "塀", publisher: "東立", edition: nil, kind: .manga,
+            coverURL: nil, price: 142, priceNote: "售價", source: "金石堂"
+        )
+
+        let merged = TaiwanBookLookupService.mergeSearchResults([tcsbVol1, ksVol1, tcsbVol4Limited, ksVol4Normal])
+        #expect(merged.count == 3)
+
+        let vol1 = merged.first { $0.volume == "1" }
+        #expect(vol1?.isbn == "9786260251444")
+        #expect(vol1?.author == "塀")
+        #expect(vol1?.publisher == "東立")
+        #expect(vol1?.kind == .manga)
+        #expect(vol1?.price == 140)
+        #expect(vol1?.priceNote == nil)
+        #expect(vol1?.source == "墊腳石 / 金石堂")
+    }
 }

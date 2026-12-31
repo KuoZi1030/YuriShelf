@@ -366,7 +366,10 @@ struct PurchaseCheckView: View {
                             .foregroundStyle(YuriTheme.textTertiary)
                     }
                     if let price = item.price {
-                        Text(PriceSummaryCalculator.formatNTD(price))
+                        let label = item.priceNote != nil
+                            ? "\(PriceSummaryCalculator.formatNTD(price))（\(item.priceNote!)）"
+                            : PriceSummaryCalculator.formatNTD(price)
+                        Text(label)
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(YuriTheme.textSecondary)
                     }
