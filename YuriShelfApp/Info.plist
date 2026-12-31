@@ -28,6 +28,8 @@
 	<string>需要使用相機掃描書籍背面的 ISBN 條碼，快速查詢台灣書目與加入書架。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>需要使用相簿權限，讓您上傳自訂封面或從照片辨識 ISBN 條碼。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>需要使用相簿儲存權限，將您製作的「曬書架」質感收藏圖存進相簿。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -23,13 +23,23 @@ struct BookshelfView: View {
     @State private var showBatchScanner = false
     @State private var showBatchEditSheet = false
     @State private var showBatchDeleteSheet = false
+    @State private var showBackupRestoreSheet = false
+    @State private var showShowcaseSheet = false
+    @State private var activeSwipeRowID: UUID?
     @FocusState private var isSearchFieldFocused: Bool
 
-    private let gridColumns = [
-        GridItem(.flexible(), spacing: 10),
-        GridItem(.flexible(), spacing: 10),
-        GridItem(.flexible(), spacing: 10)
-    ]
+    private var gridColumnSpacing: CGFloat {
+        switch env.bookshelfDisplayOptions.coverWallColumns {
+        case 2: return 12
+        case 4: return 7
+        default: return 10
+        }
+    }
+
+    private var gridColumns: [GridItem] {
+        let count = min(max(env.bookshelfDisplayOptions.coverWallColumns, 2), 4)
+        return Array(repeating: GridItem(.flexible(), spacing: gridColumnSpacing), count: count)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -88,6 +98,14 @@ struct BookshelfView: View {
             BookFormView(mode: .create(prefill: nil))
                 .environmentObject(env)
         }
+        .sheet(isPresented: $showBackupRestoreSheet) {
+            BackupRestoreSheetView()
+                .environmentObject(env)
+        }
+        .sheet(isPresented: $showShowcaseSheet) {
+            ShelfShowcaseSheetView()
+                .environmentObject(env)
+        }
         .fullScreenCover(isPresented: $showSingleScanner) {
             SingleScanView()
                 .environmentObject(env)
@@ -136,7 +154,7 @@ struct BookshelfView: View {
     // MARK: - Compact Icon-Only Toolbar (No Sort Button)
 
     private var toolbarRow: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 7) {
             // 全部／系列分組（純圖示分段控制，奶油白高亮，附繁中無障礙標籤）
             HStack(spacing: 0) {
                 toolbarSegmentIcon(
@@ -195,7 +213,7 @@ struct BookshelfView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(YuriTheme.border, lineWidth: 1))
 
-            Spacer()
+            Spacer(minLength: 2)
 
             // 批量管理按鈕（圓形圖示，與篩選／搜尋一致；進入批量模式時高亮）
             Button {
@@ -223,6 +241,106 @@ struct BookshelfView: View {
             .disabled(env.books.isEmpty)
             .opacity(env.books.isEmpty ? 0.45 : 1)
             .accessibilityLabel("批量管理書籍")
+
+            // 顯示設定、工具選單（封面欄數、欄位開關、特裝角標、系列折疊、曬書架分享圖、備份與還原）
+            Menu {
+                Section("封面牆欄數") {
+                    ForEach([2, 3, 4], id: \.self) { cols in
+                        let label: String = switch cols {
+                        case 2: "2 欄（大封面）"
+                        case 4: "4 欄（精簡）"
+                        default: "3 欄（標準）"
+                        }
+                        displayOptionToggle(label, isOn: env.bookshelfDisplayOptions.coverWallColumns == cols) {
+                            env.bookshelfDisplayOptions.coverWallColumns = cols
+                        }
+                    }
+                }
+
+                Section("書架卡片顯示欄位") {
+                    displayOptionToggle("類型標籤（小說／漫畫）", isOn: env.bookshelfDisplayOptions.showKindTag) {
+                        env.bookshelfDisplayOptions.showKindTag.toggle()
+                    }
+                    displayOptionToggle("作者", isOn: env.bookshelfDisplayOptions.showAuthor) {
+                        env.bookshelfDisplayOptions.showAuthor.toggle()
+                    }
+                    displayOptionToggle("出版社", isOn: env.bookshelfDisplayOptions.showPublisher) {
+                        env.bookshelfDisplayOptions.showPublisher.toggle()
+                    }
+                    displayOptionToggle("版本文字", isOn: env.bookshelfDisplayOptions.showEdition) {
+                        env.bookshelfDisplayOptions.showEdition.toggle()
+                    }
+                    displayOptionToggle("特裝／首刷封面角標", isOn: env.bookshelfDisplayOptions.showEditionBadge) {
+                        env.bookshelfDisplayOptions.showEditionBadge.toggle()
+                    }
+                    displayOptionToggle("ISBN", isOn: env.bookshelfDisplayOptions.showISBN) {
+                        env.bookshelfDisplayOptions.showISBN.toggle()
+                    }
+                    displayOptionToggle("定價（NT$）", isOn: env.bookshelfDisplayOptions.showPrice) {
+                        env.bookshelfDisplayOptions.showPrice.toggle()
+                    }
+                }
+
+                if env.groupingMode == .series && !env.groupedFilteredBooks.isEmpty {
+                    let allIDs = env.groupedFilteredBooks.map(\.id)
+                    let allCollapsed = allIDs.allSatisfy { env.collapsedSeriesKeys.contains($0) }
+                    Section("系列折疊") {
+                        Button {
+                            withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                                if allCollapsed {
+                                    env.expandAllSeries()
+                                } else {
+                                    env.collapseAllSeries(allIDs)
+                                }
+                            }
+                        } label: {
+                            Label(
+                                allCollapsed ? "全部展開系列" : "全部收合系列",
+                                systemImage: allCollapsed ? "rectangle.expand.vertical" : "rectangle.compress.vertical"
+                            )
+                        }
+                    }
+                }
+
+                Section("收藏與資料") {
+                    Button {
+                        showShowcaseSheet = true
+                    } label: {
+                        Label("曬書架分享圖", systemImage: "photo.on.rectangle.angled")
+                    }
+                    .disabled(env.books.isEmpty)
+
+                    Button {
+                        showBackupRestoreSheet = true
+                    } label: {
+                        Label("備份與還原", systemImage: "externaldrive.badge.icloud")
+                    }
+                }
+
+                if env.bookshelfDisplayOptions.isCustomized {
+                    Section {
+                        Button("恢復預設顯示") {
+                            withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                                env.bookshelfDisplayOptions = AppEnvironment.BookshelfDisplayOptions()
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(env.bookshelfDisplayOptions.isCustomized ? YuriTheme.accent : YuriTheme.textSecondary)
+                    .frame(width: 34, height: 34)
+                    .background(
+                        env.bookshelfDisplayOptions.isCustomized ? YuriTheme.accentSoft : YuriTheme.surface,
+                        in: Circle()
+                    )
+                    .overlay(Circle().strokeBorder(
+                        env.bookshelfDisplayOptions.isCustomized ? YuriTheme.accentBorder : YuriTheme.border,
+                        lineWidth: 1
+                    ))
+            }
+            .accessibilityLabel("書架顯示設定")
 
             // 篩選圖示（漏斗樣式，啟用時顯示數字徽章）
             Button {
@@ -296,9 +414,9 @@ struct BookshelfView: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: 14.5, weight: .medium))
                 .foregroundStyle(isSelected ? YuriTheme.background : YuriTheme.textSecondary)
-                .frame(width: 42, height: 34)
+                .frame(width: 38, height: 34)
                 .background {
                     if isSelected {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -311,6 +429,20 @@ struct BookshelfView: View {
         }
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func displayOptionToggle(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                action()
+            }
+        } label: {
+            if isOn {
+                Label(title, systemImage: "checkmark")
+            } else {
+                Text(title)
+            }
+        }
     }
 
     // MARK: - Search Bar
@@ -376,7 +508,7 @@ struct BookshelfView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if env.filteredBooks.isEmpty {
             VStack(spacing: 14) {
-                Spacer()
+                Spacer(minLength: 2)
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 28))
                     .foregroundStyle(YuriTheme.textTertiary)
@@ -393,7 +525,7 @@ struct BookshelfView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(YuriTheme.accentSoft, in: Capsule())
-                Spacer()
+                Spacer(minLength: 2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -403,32 +535,54 @@ struct BookshelfView: View {
                         booksSectionContent(env.filteredBooks)
                     } else {
                         ForEach(env.groupedFilteredBooks) { group in
+                            let isCollapsed = env.collapsedSeriesKeys.contains(group.id)
                             VStack(alignment: .leading, spacing: 8) {
-                                // 規格 5.1：系列標題＋本數，書架頁絕不顯示缺集標籤；批量模式加「整組勾選」（嚴格依系列＋類型）
+                                // 規格 5.1：系列標題＋本數（點擊可折疊／展開），批量模式加「整組勾選」（嚴格依系列＋類型）
                                 HStack(alignment: .center, spacing: 8) {
-                                    Capsule()
-                                        .fill(YuriTheme.accent.opacity(0.85))
-                                        .frame(width: 3, height: 14)
-                                    Text(group.displayTitle)
-                                        .font(.subheadline.weight(.bold))
-                                        .foregroundStyle(YuriTheme.textPrimary)
-                                        .lineLimit(1)
-                                    Text("\(group.count) 本")
-                                        .font(.caption2.weight(.medium).monospacedDigit())
-                                        .foregroundStyle(YuriTheme.textSecondary)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2)
-                                        .background(YuriTheme.surface, in: Capsule())
-                                        .fixedSize()
-                                    Spacer(minLength: 4)
+                                    Button {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
+                                            env.toggleSeriesCollapsed(group.id)
+                                        }
+                                    } label: {
+                                        HStack(alignment: .center, spacing: 7) {
+                                            Capsule()
+                                                .fill(YuriTheme.accent.opacity(isCollapsed ? 0.45 : 0.85))
+                                                .frame(width: 3, height: 14)
+                                            Image(systemName: "chevron.down")
+                                                .font(.system(size: 10.5, weight: .bold))
+                                                .foregroundStyle(isCollapsed ? YuriTheme.textTertiary : YuriTheme.textSecondary)
+                                                .rotationEffect(.degrees(isCollapsed ? -90 : 0))
+                                            Text(group.displayTitle)
+                                                .font(.subheadline.weight(.bold))
+                                                .foregroundStyle(YuriTheme.textPrimary)
+                                                .lineLimit(1)
+                                            Text("\(group.count) 本")
+                                                .font(.caption2.weight(.medium).monospacedDigit())
+                                                .foregroundStyle(YuriTheme.textSecondary)
+                                                .padding(.horizontal, 7)
+                                                .padding(.vertical, 2)
+                                                .background(YuriTheme.surface, in: Capsule())
+                                                .fixedSize()
+                                            Spacer(minLength: 4)
+                                        }
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("\(group.displayTitle)，共 \(group.count) 本，\(isCollapsed ? "已收合，點一下展開" : "已展開，點一下收合")")
+
                                     if env.isBatchManaging {
                                         groupBatchToggleButton(for: group)
                                             .transition(.opacity.combined(with: .scale(scale: 0.92)))
                                     }
                                 }
                                 .padding(.top, 8)
+                                .padding(.bottom, isCollapsed ? 2 : 0)
 
-                                booksSectionContent(group.books)
+                                if !isCollapsed {
+                                    booksSectionContent(group.books)
+                                        .transition(.opacity.combined(with: .move(edge: .top)))
+                                }
                             }
                         }
                     }
@@ -449,24 +603,61 @@ struct BookshelfView: View {
         if env.layoutMode == .list {
             LazyVStack(spacing: 8) {
                 ForEach(books) { book in
-                    BookListRowView(
-                        book: book,
-                        container: env.container,
-                        isBatchMode: env.isBatchManaging,
-                        isSelected: env.selectedBookIDs.contains(book.id),
+                    YuriSwipeRow(
+                        rowID: book.id,
+                        activeRowID: $activeSwipeRowID,
+                        isDisabled: env.isBatchManaging,
                         reduceMotion: reduceMotion,
-                        onTap: { handleBookTap(book) },
-                        onEdit: { editingBook = book },
-                        onDelete: { deletingBook = book }
-                    )
+                        leadingAction: nil,
+                        trailingActions: [
+                            YuriSwipeAction(
+                                title: "編輯",
+                                systemImage: "pencil",
+                                tint: YuriTheme.surfaceElevated,
+                                foreground: YuriTheme.textPrimary
+                            ) {
+                                editingBook = book
+                            },
+                            YuriSwipeAction(
+                                title: "刪除",
+                                systemImage: "trash",
+                                tint: YuriTheme.danger,
+                                foreground: Color.white
+                            ) {
+                                deletingBook = book
+                            }
+                        ]
+                    ) {
+                        BookListRowView(
+                            book: book,
+                            container: env.container,
+                            displayOptions: env.bookshelfDisplayOptions,
+                            isBatchMode: env.isBatchManaging,
+                            isSelected: env.selectedBookIDs.contains(book.id),
+                            reduceMotion: reduceMotion,
+                            onTap: {
+                                if activeSwipeRowID != nil {
+                                    withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                                        activeSwipeRowID = nil
+                                    }
+                                } else {
+                                    handleBookTap(book)
+                                }
+                            },
+                            onEdit: { editingBook = book },
+                            onDelete: { deletingBook = book }
+                        )
+                    }
                 }
             }
         } else {
-            LazyVGrid(columns: gridColumns, spacing: 10) {
+            LazyVGrid(columns: gridColumns, spacing: gridColumnSpacing) {
                 ForEach(books) { book in
                     BookCoverWallCardView(
                         book: book,
                         container: env.container,
+                        displayOptions: env.bookshelfDisplayOptions,
+                        columnCount: env.bookshelfDisplayOptions.coverWallColumns,
                         isBatchMode: env.isBatchManaging,
                         isSelected: env.selectedBookIDs.contains(book.id),
                         reduceMotion: reduceMotion,
@@ -476,6 +667,7 @@ struct BookshelfView: View {
                     )
                 }
             }
+            .animation(YuriTheme.springAnimation(reduceMotion: reduceMotion), value: env.bookshelfDisplayOptions.coverWallColumns)
         }
     }
 
@@ -743,12 +935,27 @@ private struct BatchCheckBadge: View {
 private struct BookListRowView: View {
     let book: Book
     let container: AppGroupContainer
+    let displayOptions: AppEnvironment.BookshelfDisplayOptions
     let isBatchMode: Bool
     let isSelected: Bool
     let reduceMotion: Bool
     let onTap: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
+
+    private var customSubtitleLine: String {
+        var parts: [String] = []
+        if displayOptions.showAuthor && !book.author.isEmpty { parts.append(book.author) }
+        if displayOptions.showPublisher && !book.publisher.isEmpty { parts.append(book.publisher) }
+        if displayOptions.showEdition, let edition = book.edition, !edition.isEmpty { parts.append(edition) }
+        return parts.joined(separator: "・")
+    }
+
+    private var shouldShowFooterRow: Bool {
+        (displayOptions.showISBN && !book.isbn.isEmpty)
+            || (displayOptions.showKindTag && book.kind.isKnown)
+            || (displayOptions.showPrice && book.price != nil)
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -767,6 +974,14 @@ private struct BookListRowView: View {
                     BatchCheckBadge(isSelected: isSelected)
                         .padding(4)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if !isBatchMode, displayOptions.showEditionBadge,
+                   let badge = EditionBadgeFormatter.shortLabel(for: book.edition, compact: true) {
+                    EditionCornerBadge(text: badge, compact: true)
+                        .padding(3)
+                        .transition(.scale(scale: 0.7).combined(with: .opacity))
                 }
             }
 
@@ -802,17 +1017,31 @@ private struct BookListRowView: View {
                     }
                 }
 
-                if !book.subtitleLine.isEmpty {
-                    Text(book.subtitleLine)
+                if !customSubtitleLine.isEmpty {
+                    Text(customSubtitleLine)
                         .font(.caption)
                         .foregroundStyle(YuriTheme.textSecondary)
                         .lineLimit(1)
                 }
 
-                if book.kind.isKnown {
+                if shouldShowFooterRow {
                     HStack(spacing: 8) {
-                        YuriPillTag(text: book.kind.displayName)
+                        if displayOptions.showISBN && !book.isbn.isEmpty {
+                            Text(book.isbn)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(YuriTheme.textTertiary)
+                                .lineLimit(1)
+                        }
+                        if displayOptions.showKindTag && book.kind.isKnown {
+                            YuriPillTag(text: book.kind.displayName)
+                        }
                         Spacer(minLength: 0)
+                        if displayOptions.showPrice, let price = book.price {
+                            Text(PriceSummaryCalculator.formatNTD(price))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(YuriTheme.textSecondary)
+                                .lineLimit(1)
+                        }
                     }
                     .padding(.top, 2)
                 }
@@ -843,6 +1072,8 @@ private struct BookListRowView: View {
 private struct BookCoverWallCardView: View {
     let book: Book
     let container: AppGroupContainer
+    let displayOptions: AppEnvironment.BookshelfDisplayOptions
+    let columnCount: Int
     let isBatchMode: Bool
     let isSelected: Bool
     let reduceMotion: Bool
@@ -850,34 +1081,57 @@ private struct BookCoverWallCardView: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
 
+    private var isCompactGrid: Bool { columnCount >= 4 }
+
+    private var wallPrimaryMeta: String {
+        var parts: [String] = []
+        if displayOptions.showAuthor && !book.author.isEmpty { parts.append(book.author) }
+        if displayOptions.showPublisher && !book.publisher.isEmpty { parts.append(book.publisher) }
+        if displayOptions.showEdition, let edition = book.edition, !edition.isEmpty { parts.append(edition) }
+        return parts.joined(separator: "・")
+    }
+
+    private var shouldShowWallBadgeRow: Bool {
+        (displayOptions.showKindTag && book.kind.isKnown)
+            || (displayOptions.showPrice && book.price != nil)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: isCompactGrid ? 4 : 5) {
             BookCoverView(
                 title: book.title,
                 volume: book.volume,
                 coverPath: book.coverPath,
                 coverURL: book.coverURL,
                 container: container,
-                cornerRadius: 8
+                cornerRadius: isCompactGrid ? 6 : 8
             )
-            .shadow(color: .black.opacity(0.36), radius: 6, y: 3)
+            .shadow(color: .black.opacity(0.36), radius: isCompactGrid ? 4 : 6, y: 3)
             .overlay(alignment: .topLeading) {
                 if isBatchMode {
                     BatchCheckBadge(isSelected: isSelected)
-                        .padding(6)
+                        .padding(isCompactGrid ? 4 : 6)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if displayOptions.showEditionBadge,
+                   let badge = EditionBadgeFormatter.shortLabel(for: book.edition, compact: isCompactGrid) {
+                    EditionCornerBadge(text: badge, compact: isCompactGrid)
+                        .padding(isCompactGrid ? 3 : 5)
+                        .transition(.scale(scale: 0.7).combined(with: .opacity))
                 }
             }
 
             Text(book.displayTitleWithVolume)
-                .font(.caption.weight(.semibold))
+                .font(isCompactGrid ? .system(size: 11, weight: .semibold) : .caption.weight(.semibold))
                 .foregroundStyle(YuriTheme.textPrimary)
                 .lineLimit(2)
-                .frame(maxWidth: .infinity, minHeight: 30, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: isCompactGrid ? 27 : 30, alignment: .topLeading)
 
-            HStack(alignment: .center, spacing: 4) {
-                Text(book.author.isEmpty ? " " : book.author)
-                    .font(.caption2)
+            HStack(alignment: .center, spacing: 2) {
+                Text(wallPrimaryMeta.isEmpty ? " " : wallPrimaryMeta)
+                    .font(isCompactGrid ? .system(size: 9.5) : .caption2)
                     .foregroundStyle(YuriTheme.textTertiary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -896,14 +1150,42 @@ private struct BookCoverWallCardView: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: isCompactGrid ? 11 : 13, weight: .semibold))
                         .foregroundStyle(YuriTheme.textSecondary)
-                        .frame(width: 24, height: 22)
+                        .frame(width: isCompactGrid ? 20 : 24, height: 20)
                         .contentShape(Rectangle())
                 }
                 .opacity(isBatchMode ? 0 : 1)
                 .allowsHitTesting(!isBatchMode)
                 .accessibilityLabel("更多操作")
+            }
+
+            if shouldShowWallBadgeRow {
+                HStack(spacing: 4) {
+                    if displayOptions.showKindTag && book.kind.isKnown {
+                        Text(book.kind.displayName)
+                            .font(.system(size: isCompactGrid ? 8.5 : 9.5, weight: .medium))
+                            .foregroundStyle(YuriTheme.accent)
+                            .padding(.horizontal, isCompactGrid ? 4 : 5)
+                            .padding(.vertical, 1.5)
+                            .background(YuriTheme.accentSoft, in: Capsule())
+                    }
+                    Spacer(minLength: 0)
+                    if displayOptions.showPrice, let price = book.price {
+                        Text(PriceSummaryCalculator.formatNTD(price))
+                            .font(.system(size: isCompactGrid ? 9 : 10, weight: .medium).monospacedDigit())
+                            .foregroundStyle(YuriTheme.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+
+            if displayOptions.showISBN && !book.isbn.isEmpty {
+                Text(book.isbn)
+                    .font(.system(size: isCompactGrid ? 8.5 : 9.5, design: .monospaced))
+                    .foregroundStyle(YuriTheme.textTertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
         }
         .padding(4)
