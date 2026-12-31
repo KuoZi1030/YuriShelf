@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   test-and-build-ipa:
     name: 測試核心並編譯未簽名 IPA
@@ -42,3 +45,21 @@ jobs:
           name: YuriShelf-iOS-IPA
           path: build/YuriShelf-unsigned.ipa
           retention-days: 30
+
+      - name: 自動發佈 GitHub Release（直接附加 .ipa）
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          COMMIT_MSG="$(git log -1 --pretty=%s)"
+          NOTES="$(printf '自動編譯產出（供 AltStore / SideStore 直接側載，免解壓縮）\n\n- Commit: `%s`\n- 變更摘要：%s\n- 直接點擊下方 `YuriShelf-unsigned.ipa` 下載即可' "$SHORT_SHA" "$COMMIT_MSG")"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "build/YuriShelf-unsigned.ipa" --clobber
+          else
+            gh release create "$TAG" "build/YuriShelf-unsigned.ipa" \
+              --title "YuriShelf ${TAG}" \
+              --notes "$NOTES" \
+              --latest
+          fi
