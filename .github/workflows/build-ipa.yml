@@ -1,0 +1,44 @@
+name: Build iOS IPA (YuriShelf)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test-and-build-ipa:
+    name: 測試核心並編譯未簽名 IPA
+    runs-on: macos-15
+
+    steps:
+      - name: 檢出程式碼
+        uses: actions/checkout@v4
+
+      - name: 檢查 Xcode 與 Swift 版本
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: 執行核心單元測試（含第 4.6 節 6 組 ISBN 離線回歸測試）
+        working-directory: Packages/YuriShelfCore
+        run: swift test --disable-xctest --enable-swift-testing
+
+      - name: 安裝 XcodeGen 並同步 .xcodeproj
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate
+
+      - name: 編譯並打包未簽名 .ipa（供 AltStore / SideStore 側載）
+        run: |
+          chmod +x scripts/build_ipa.sh
+          OUTPUT_IPA="$PWD/build/YuriShelf-unsigned.ipa" ./scripts/build_ipa.sh
+
+      - name: 上傳 .ipa 檔案為 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: YuriShelf-iOS-IPA
+          path: build/YuriShelf-unsigned.ipa
+          retention-days: 30

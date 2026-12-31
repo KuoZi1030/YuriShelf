@@ -1,0 +1,63 @@
+import Testing
+@testable import YuriShelfCore
+
+@Suite("全域排序、小說漫畫分離與缺集計算測試")
+struct VolumeSortingAndMissingTests {
+    @Test("全域集數由小到大（非字典序）")
+    func globalVolumeAscendingOrder() {
+        let books = [
+            Book(title: "安達與島村", series: "安達與島村", volume: "10", kind: .novel),
+            Book(title: "安達與島村", series: "安達與島村", volume: "2", kind: .novel),
+            Book(title: "安達與島村", series: "安達與島村", volume: "1", kind: .novel),
+            Book(title: "安達與島村", series: "安達與島村", volume: "3", kind: .novel)
+        ]
+        let sorted = VolumeSorter.sort(books)
+        #expect(sorted.map(\.volume) == ["1", "2", "3", "10"])
+    }
+
+    @Test("同名小說與漫畫嚴格分離且不互判重複")
+    func novelAndMangaStrictSeparation() {
+        let novel1 = Book(title: "安達與島村", series: "安達與島村", volume: "1", isbn: "9780000000001", kind: .novel)
+        let manga1 = Book(title: "安達與島村", series: "安達與島村", volume: "1", isbn: "9780000000002", kind: .manga)
+
+        let groups = VolumeSorter.groupBySeries([novel1, manga1])
+        #expect(groups.count == 2)
+        #expect(groups.map(\.displayTitle) == ["安達與島村(小說)", "安達與島村(漫畫)"])
+
+        #expect(DuplicateDetector.findDuplicate(for: manga1, in: [novel1]) == nil)
+
+        let sameKindCandidate = Book(title: "安達與島村", series: "安達與島村", volume: "1", isbn: "9780000000099", kind: .novel)
+        #expect(DuplicateDetector.findDuplicate(for: sameKindCandidate, in: [novel1]) != nil)
+    }
+
+    @Test("缺集優先規則完整覆蓋（區間合併、最新集數、非數字不誤判）")
+    func missingVolumesAllSpecCases() {
+        let books = [
+            Book(title: "系列A", series: "系列A", volume: "4", kind: .manga),
+            Book(title: "系列B", series: "系列B", volume: "1", kind: .manga),
+            Book(title: "系列B", series: "系列B", volume: "3", kind: .manga),
+            Book(title: "系列C", series: "系列C", volume: "1", kind: .novel),
+            Book(title: "系列C", series: "系列C", volume: "2", kind: .novel),
+            Book(title: "系列C", series: "系列C", volume: "3", kind: .novel),
+            Book(title: "系列C", series: "系列C", volume: "4", kind: .novel),
+            Book(title: "系列C", series: "系列C", volume: "5", kind: .novel),
+            Book(title: "系列C", series: "系列C", volume: "6", kind: .novel),
+            Book(title: "系列C", series: "系列C", volume: "7", kind: .novel),
+            Book(title: "系列D", series: "系列D", volume: "1", kind: .manga),
+            Book(title: "系列E", series: "系列E", volume: "上", kind: .novel),
+            Book(title: "系列E", series: "系列E", volume: "下", kind: .novel)
+        ]
+
+        let latest = [
+            SeriesLatest(series: "系列C", kind: .novel, latestVolume: 8, source: "金石堂"),
+            SeriesLatest(series: "系列D", kind: .manga, latestVolume: 1, source: "金石堂")
+        ]
+
+        let missing = MissingVolumeCalculator.calculate(books: books, seriesLatest: latest)
+        #expect(missing.count == 3)
+        #expect(missing.map(\.seriesKey.series) == ["系列A", "系列B", "系列C"])
+        #expect(missing[0].missingSummaryLabel == "缺第 1-3 集")
+        #expect(missing[1].missingSummaryLabel == "缺第 2 集")
+        #expect(missing[2].missingSummaryLabel == "缺第 8 集")
+    }
+}

@@ -1,0 +1,77 @@
+import Foundation
+import Testing
+@testable import YuriShelfCore
+
+@Suite("SQLite 儲存、價格統計與篩選測試")
+struct RepositoryAndPriceTests {
+    private func makeTempRepository() throws -> (BookRepository, URL) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("YuriShelfTest-\(UUID().uuidString)", isDirectory: true)
+        let container = AppGroupContainer(customRootURL: dir)
+        let repo = try BookRepository(container: container)
+        return (repo, dir)
+    }
+
+    @Test("空白啟動、CRUD、電子書清理與 Widget 快照同步")
+    func startsEmptyAndPersistsCRUD() throws {
+        let (repo, dir) = try makeTempRepository()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        #expect(try repo.listBooks().isEmpty)
+
+        let b1 = Book(title: "【電子書】上伊那牡丹，醉姿如百合", series: "【電子書】上伊那牡丹，醉姿如百合", volume: "4", author: "塀", publisher: "東立", edition: "首刷限定版", isbn: "9786260290498", kind: .manga, price: 170)
+        let b2 = Book(title: "上伊那牡丹，醉姿如百合", series: "上伊那牡丹，醉姿如百合", volume: "1", author: "塀", publisher: "東立", isbn: "9786260251444", kind: .manga, price: 140)
+
+        try repo.addBooksBatch([b1, b2])
+        let listed = try repo.listBooks()
+        #expect(listed.count == 2)
+        #expect(listed[0].title == "上伊那牡丹，醉姿如百合")
+        #expect(listed.map(\.volume) == ["1", "4"])
+
+        let snapshot = BookRepository.loadWidgetSnapshot(container: repo.container)
+        #expect(snapshot.totalCount == 2)
+        #expect(snapshot.recentBooks.count == 2)
+
+        try repo.deleteBook(id: b1.id)
+        #expect(try repo.listBooks().count == 1)
+    }
+
+    @Test("價格整理與蝦皮全站搜尋網址")
+    func priceSummaryAndShopeeURL() {
+        let books = [
+            Book(title: "安達與島村", series: "安達與島村", volume: "1", publisher: "台灣角川", kind: .novel, price: 240),
+            Book(title: "安達與島村", series: "安達與島村", volume: "1", publisher: "台灣角川", kind: .manga, price: 140),
+            Book(title: "未定價書", series: "未定價書", volume: "1", publisher: "東立", kind: .manga, price: nil)
+        ]
+
+        let summary = PriceSummaryCalculator.calculate(from: books)
+        #expect(summary.totalPrice == 380)
+        #expect(summary.pricedBooksCount == 2)
+        #expect(summary.averagePrice == 190)
+        #expect(summary.novelTotalPrice == 240)
+        #expect(summary.mangaTotalPrice == 140)
+        #expect(summary.unpricedBooks.count == 1)
+        #expect(PriceSummaryCalculator.formatNTD(1280) == "NT$1,280")
+
+        let titleURL = ShopeeSearchURLBuilder.searchURL(title: "上伊那牡丹，醉姿如百合", volume: "4", isbn: "9786260290498", mode: .titleAndVolume)
+        let isbnURL = ShopeeSearchURLBuilder.searchURL(title: "上伊那牡丹，醉姿如百合", volume: "4", isbn: "9786260290498", mode: .isbn)
+        #expect(titleURL?.absoluteString.hasPrefix("https://shopee.tw/search?keyword=") == true)
+        #expect(isbnURL?.absoluteString == "https://shopee.tw/search?keyword=9786260290498")
+    }
+
+    @Test("篩選合併截斷作者名")
+    func filterMergesTruncatedAuthor() {
+        let books = [
+            Book(title: "作品A", series: "作品A", volume: "1", author: "備前やすのり", publisher: "東立", kind: .manga),
+            Book(title: "作品A", series: "作品A", volume: "2", author: "備前やすの", publisher: "東立", kind: .manga)
+        ]
+        let options = LibraryFilterEngine.buildOptions(from: books)
+        #expect(options.authors.count == 1)
+        #expect(options.authors.first?.label == "備前やすのり")
+        #expect(options.authors.first?.count == 2)
+
+        var criteria = LibraryFilterCriteria()
+        criteria.selectedAuthors = ["備前やすのり"]
+        let filtered = LibraryFilterEngine.apply(criteria, to: books, authorCanonicalMap: options.authorCanonicalMap)
+        #expect(filtered.count == 2)
+    }
+}

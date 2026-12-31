@@ -1,0 +1,284 @@
+import Foundation
+
+/// 規格 4.1 來源二：金石堂網路書店（`www.kingstone.com.tw`）
+/// 主力抓取完整書目資料（書名、作者、出版社、類型、定價、內容簡介），並支援書名搜尋與 GL/百合市面作品抓取。
+public struct KingstoneScraper: Sendable {
+    private let http: HTTPClientProtocol
+
+    public init(http: HTTPClientProtocol) {
+        self.http = http
+    }
+
+    public struct SearchCandidate: Sendable {
+        public let path: String
+        public let title: String
+        public let coverURL: String?
+        public let isEbook: Bool
+    }
+
+    public func lookup(isbn: String) async -> BookLookupResult? {
+        let digits = ISBNUtility.digitsOnly(isbn)
+        guard !digits.isEmpty,
+              let searchURL = URL(string: "https://www.kingstone.com.tw/search/key/\(digits)") else {
+            return nil
+        }
+
+        guard let searchResp = try? await http.get(url: searchURL), searchResp.statusCode == 200 else {
+            return nil
+        }
+        let candidates = Self.extractSearchCandidates(from: searchResp.utf8String)
+        guard !candidates.isEmpty else { return nil }
+
+        // 規格 4.2：實體書優先（排在電子書前面）
+        let ordered = candidates.sorted { lhs, rhs in
+            if lhs.isEbook != rhs.isEbook { return !lhs.isEbook }
+            return false
+        }
+
+        var fallbackEbookResult: BookLookupResult?
+        for candidate in ordered.prefix(4) {
+            guard let prodURL = URL(string: "https://www.kingstone.com.tw\(candidate.path)") else { continue }
+            guard let prodResp = try? await http.get(url: prodURL), prodResp.statusCode == 200 else { continue }
+            if let parsed = Self.parseProductPage(html: prodResp.utf8String, expectedISBN: digits) {
+                if !candidate.isEbook {
+                    return parsed
+                } else if fallbackEbookResult == nil {
+                    fallbackEbookResult = parsed
+                }
+            }
+        }
+        return fallbackEbookResult
+    }
+
+    /// 搜尋金石堂書目（供購買檢查、最新集數查詢與市面百合作品更新使用）。
+    public func search(keyword: String, maxResults: Int = 20) async -> [BookLookupResult] {
+        let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let url = URL(string: "https://www.kingstone.com.tw/search/key/\(encoded)") else {
+            return []
+        }
+        guard let resp = try? await http.get(url: url), resp.statusCode == 200 else {
+            return []
+        }
+        return Self.parseSearchResultCards(html: resp.utf8String, maxResults: maxResults)
+    }
+
+    /// 只擷取 `<li class="displayunit search-product">` 內的真實搜尋結果，排除頂部廣告連結。
+    public static func extractSearchCandidates(from html: String) -> [SearchCandidate] {
+        let chunks = html.components(separatedBy: "displayunit search-product")
+        guard chunks.count > 1 else { return [] }
+
+        var results: [SearchCandidate] = []
+        var seenPaths: Set<String> = []
+
+        for chunk in chunks.dropFirst() {
+            let snippet = String(chunk.prefix(3500))
+            guard let rawPath = HTMLParsingHelper.firstMatch(pattern: #"href="(/basic/\d+)[^"]*""#, in: snippet) else {
+                continue
+            }
+            if seenPaths.contains(rawPath) { continue }
+            seenPaths.insert(rawPath)
+
+            let title = HTMLParsingHelper.firstMatch(pattern: #"alt="([^"]+)""#, in: snippet)
+                ?? HTMLParsingHelper.firstMatch(pattern: #"title="([^"]+)""#, in: snippet)
+                ?? ""
+            let decodedTitle = TitleNormalizer.decodeBasicHTMLEntities(title)
+            let cover = HTMLParsingHelper.firstMatch(pattern: #"<img[^>]+src="(https://[^"]+)"#, in: snippet)
+            let isEbook = rawPath.hasPrefix("/basic/280000")
+                || snippet.contains("電子書")
+                || EbookCleaner.containsEbookMarker(decodedTitle)
+
+            results.append(SearchCandidate(
+                path: rawPath.hasSuffix("/") ? rawPath : rawPath + "/",
+                title: decodedTitle,
+                coverURL: HTMLParsingHelper.isPlaceholderCoverURL(cover) ? nil : cover,
+                isEbook: isEbook
+            ))
+        }
+        return results
+    }
+
+    /// 解析金石堂搜尋列表卡片（不需逐頁點擊，用於快速目錄搜尋與最新集數掃描）。
+    public static func parseSearchResultCards(html: String, maxResults: Int = 20) -> [BookLookupResult] {
+        let chunks = html.components(separatedBy: "displayunit search-product")
+        guard chunks.count > 1 else { return [] }
+
+        var results: [BookLookupResult] = []
+        for chunk in chunks.dropFirst().prefix(maxResults) {
+            let snippet = String(chunk.prefix(4000))
+            guard let rawPath = HTMLParsingHelper.firstMatch(pattern: #"href="(/basic/\d+)[^"]*""#, in: snippet) else {
+                continue
+            }
+            // 實體書優先：跳過純電子書條目避免干擾
+            let isEbook = rawPath.hasPrefix("/basic/280000") || snippet.contains(">電子書<")
+            if isEbook { continue }
+
+            let rawTitle = HTMLParsingHelper.firstMatch(pattern: #"<h3[^>]*class="pdnamebox"[^>]*>[\s\S]*?<a[^>]*>(.*?)</a>"#, in: snippet)
+                ?? HTMLParsingHelper.firstMatch(pattern: #"alt="([^"]+)""#, in: snippet)
+                ?? ""
+            let cleanRawTitle = HTMLParsingHelper.stripHTMLTags(rawTitle)
+            guard !cleanRawTitle.isEmpty else { continue }
+
+            let authorRaw = HTMLParsingHelper.firstMatch(pattern: #"class="author"[^>]*>([\s\S]*?)</span>"#, in: snippet)
+                .map { HTMLParsingHelper.stripHTMLTags($0) } ?? ""
+            let pubRaw = HTMLParsingHelper.firstMatch(pattern: #"class="publish"[^>]*>([\s\S]*?)</span>"#, in: snippet)
+                .map { HTMLParsingHelper.stripHTMLTags($0) } ?? ""
+
+            let coverRaw = HTMLParsingHelper.firstMatch(pattern: #"<img[^>]+data-src="(https://[^"]+)"#, in: snippet)
+                ?? HTMLParsingHelper.firstMatch(pattern: #"<img[^>]+src="(https://assets\.kingstone\.com\.tw/prodassets/[^"]+)"#, in: snippet)
+            let cover = HTMLParsingHelper.isPlaceholderCoverURL(coverRaw) ? nil : coverRaw
+
+            // 搜尋卡片通常顯示售價，標註 priceNote = "售價"（若頁內有定價則優先取定價）
+            var price: Int?
+            var priceNote: String?
+            if let origStr = HTMLParsingHelper.firstMatch(pattern: #"定價[^\d]{0,12}(\d{2,5})"#, in: snippet), let v = Int(origStr) {
+                price = v
+            } else if let saleStr = HTMLParsingHelper.firstMatch(pattern: #"<b>(\d{2,5})</b>\s*元"#, in: snippet), let v = Int(saleStr) {
+                price = v
+                priceNote = "售價"
+            }
+
+            let kindHint = snippet.contains("漫畫") ? "漫畫" : (snippet.contains("輕小說") || snippet.contains("小說") ? "小說" : nil)
+            let parsed = TitleNormalizer.parse(rawTitle: cleanRawTitle, categoryHint: kindHint, authorHint: authorRaw, publisherHint: pubRaw)
+
+            results.append(BookLookupResult(
+                isbn: "",
+                found: true,
+                title: parsed.title,
+                series: parsed.series,
+                volume: parsed.volume,
+                author: AuthorNormalizer.clean(authorRaw),
+                publisher: pubRaw.trimmingCharacters(in: .whitespacesAndNewlines),
+                edition: parsed.edition,
+                kind: parsed.kind,
+                coverURL: cover,
+                description: nil,
+                descriptionSource: nil,
+                price: price,
+                priceNote: priceNote,
+                source: "金石堂",
+                sourceLanguage: .taiwan
+            ))
+        }
+        return results
+    }
+
+    /// 解析金石堂商品頁 HTML（JSON-LD Product/Book + BreadcrumbList + 定價 `<s><b class="sty00">`）。
+    public static func parseProductPage(html: String, expectedISBN: String) -> BookLookupResult? {
+        let jsonLDBlocks = HTMLParsingHelper.allMatches(
+            pattern: #"<script[^>]*type=["']application/ld\+json["'][^>]*>([\s\S]*?)</script>"#,
+            in: html
+        )
+
+        var bookDict: [String: Any]?
+        var breadcrumbNames: [String] = []
+
+        for block in jsonLDBlocks {
+            guard let data = block.trimmingCharacters(in: .whitespacesAndNewlines).data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                continue
+            }
+            let typeDesc = "\(json["@type"] ?? "")"
+            if typeDesc.contains("BreadcrumbList"), let list = json["itemListElement"] as? [[String: Any]] {
+                breadcrumbNames = list.compactMap { $0["name"] as? String }
+            }
+            if typeDesc.contains("Book") || typeDesc.contains("Product") {
+                bookDict = json
+            }
+        }
+
+        guard let bookDict else { return nil }
+
+        let pageISBN = ISBNUtility.digitsOnly((bookDict["isbn"] as? String) ?? (bookDict["gtin13"] as? String) ?? "")
+        let target = ISBNUtility.digitsOnly(expectedISBN)
+
+        // 嚴格比對 ISBN，避免誤抓不相關書籍
+        if !target.isEmpty {
+            let matchesJSON = (!pageISBN.isEmpty && pageISBN == target)
+            let matchesHTML = html.contains(target)
+            guard matchesJSON || matchesHTML else { return nil }
+        }
+
+        guard let rawName = (bookDict["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawName.isEmpty else {
+            return nil
+        }
+
+        // 作者
+        var authorName = ""
+        if let authorObj = bookDict["author"] as? [String: Any], let name = authorObj["name"] as? String {
+            authorName = name
+        } else if let authorArr = bookDict["author"] as? [[String: Any]] {
+            authorName = authorArr.compactMap { $0["name"] as? String }.joined(separator: " / ")
+        } else if let authorStr = bookDict["author"] as? String {
+            authorName = authorStr
+        }
+
+        // 出版社
+        var publisherName = ""
+        if let pubObj = bookDict["publisher"] as? [String: Any], let name = pubObj["name"] as? String {
+            publisherName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else if let pubStr = bookDict["publisher"] as? String {
+            publisherName = pubStr.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        // 分類線索（麵包屑）
+        let breadcrumbJoined = breadcrumbNames.joined(separator: " / ")
+        let parsed = TitleNormalizer.parse(
+            rawTitle: rawName,
+            categoryHint: breadcrumbJoined,
+            authorHint: authorName,
+            publisherHint: publisherName
+        )
+
+        // 封面（自動過濾 restricted.jpg / noimg）
+        var coverURL: String?
+        if let imgArr = bookDict["image"] as? [String] {
+            coverURL = imgArr.first { !HTMLParsingHelper.isPlaceholderCoverURL($0) }
+        } else if let imgStr = bookDict["image"] as? String, !HTMLParsingHelper.isPlaceholderCoverURL(imgStr) {
+            coverURL = imgStr
+        }
+
+        // 內容簡介（優先取商品頁內簡介，次取 JSON-LD / og:description）
+        var descriptionText: String?
+        if let ldDesc = bookDict["description"] as? String {
+            let cleaned = HTMLParsingHelper.stripHTMLTags(ldDesc)
+            if !cleaned.isEmpty { descriptionText = cleaned }
+        }
+        if descriptionText == nil,
+           let ogDesc = HTMLParsingHelper.firstMatch(pattern: #"property=["']og:description["'][^>]*content=["']([^"']+)["']"#, in: html) {
+            let cleaned = HTMLParsingHelper.stripHTMLTags(ogDesc)
+            if !cleaned.isEmpty { descriptionText = cleaned }
+        }
+
+        // 定價（原價）：優先抓取金石堂原價標記 `<s><b class="sty00">170</b></s>元` 或 `定價：170元`
+        var regularPrice: Int?
+        if let strike = HTMLParsingHelper.firstMatch(pattern: #"<s>\s*<b[^>]*class=["']sty00["'][^>]*>(\d{2,5})</b>\s*</s>"#, in: html),
+           let val = Int(strike), val > 0 {
+            regularPrice = val
+        } else if let explicit = HTMLParsingHelper.firstMatch(pattern: #"定價[^0-9]{0,20}(\d{2,5})"#, in: html),
+                  let val = Int(explicit), val > 0 {
+            regularPrice = val
+        }
+
+        return BookLookupResult(
+            isbn: pageISBN.isEmpty ? target : pageISBN,
+            found: true,
+            title: parsed.title,
+            series: parsed.series,
+            volume: parsed.volume,
+            author: AuthorNormalizer.clean(authorName),
+            publisher: publisherName,
+            edition: parsed.edition,
+            kind: parsed.kind,
+            coverURL: coverURL,
+            description: descriptionText,
+            descriptionSource: descriptionText != nil ? "金石堂" : nil,
+            price: regularPrice,
+            priceNote: nil,
+            source: "金石堂",
+            sourceLanguage: .taiwan
+        )
+    }
+}
