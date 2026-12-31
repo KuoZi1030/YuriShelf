@@ -7,9 +7,17 @@ public enum AuthorNormalizer {
         "文：", "文:", "圖：", "圖:", "繪：", "繪:", "著：", "著:", "編著：", "編著:"
     ]
 
-    /// 清理單一作者字串。
+    /// 清理單一作者字串（含清除書店網頁編碼損毀產生的 `` / PUA 方塊 / `??` 亂碼段落）。
     public static func clean(_ raw: String) -> String {
-        var text = raw
+        let strippedRaw = String(raw.unicodeScalars.filter { scalar in
+            let v = scalar.value
+            if v == 0xFFFD { return false }
+            if (0xE000...0xF8FF).contains(v) { return false } // 清除 Big5/網站私用區豆腐方塊
+            if v < 0x20 && v != 0x09 && v != 0x0A && v != 0x0D { return false }
+            if (0x7F...0x9F).contains(v) { return false }
+            return true
+        })
+        var text = strippedRaw
             .replacingOccurrences(of: "\u{3000}", with: " ")
             .replacingOccurrences(of: "／", with: " / ")
             .replacingOccurrences(of: "、", with: "、")
@@ -27,8 +35,30 @@ public enum AuthorNormalizer {
             text = regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: "")
         }
 
+        // 拆開多作者清單，移除因編碼損毀只剩問號／空白／方塊的無效段落（例：「入間人間、□□」→「入間人間」）
+        let brokenOnlySet = CharacterSet(charactersIn: "?？□■▪▫・‧·,，、/／ \t\n\r")
+        if text.contains("、") {
+            let parts = text
+                .components(separatedBy: "、")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { part in
+                    !part.isEmpty && !part.unicodeScalars.allSatisfy { brokenOnlySet.contains($0) }
+                }
+            text = parts.joined(separator: "、")
+        } else if text.contains(" / ") {
+            let parts = text
+                .components(separatedBy: " / ")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { part in
+                    !part.isEmpty && !part.unicodeScalars.allSatisfy { brokenOnlySet.contains($0) }
+                }
+            text = parts.joined(separator: " / ")
+        } else if !text.isEmpty && text.unicodeScalars.allSatisfy({ brokenOnlySet.contains($0) }) {
+            text = ""
+        }
+
         text = text.replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression)
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.trimmingCharacters(in: CharacterSet(charactersIn: " 、,，/／\t\n\r"))
     }
 
     /// 針對書庫內所有作者建立「正規化合併映射表」：

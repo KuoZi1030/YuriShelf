@@ -536,12 +536,12 @@ struct BookshelfView: View {
                     } else {
                         ForEach(env.groupedFilteredBooks) { group in
                             let isCollapsed = env.collapsedSeriesKeys.contains(group.id)
-                            VStack(alignment: .leading, spacing: 8) {
-                                // 規格 5.1：系列標題＋本數（點擊可折疊／展開），批量模式加「整組勾選」（嚴格依系列＋類型）
+                            VStack(alignment: .leading, spacing: 0) {
+                                // 規格 5.1：系列標題＋本數（點擊可折疊／展開），實色底＋高 zIndex 防止卡片溢出重疊
                                 HStack(alignment: .center, spacing: 8) {
                                     Button {
                                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                        withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
+                                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
                                             env.toggleSeriesCollapsed(group.id)
                                         }
                                     } label: {
@@ -577,13 +577,19 @@ struct BookshelfView: View {
                                     }
                                 }
                                 .padding(.top, 8)
-                                .padding(.bottom, isCollapsed ? 2 : 0)
+                                .padding(.bottom, isCollapsed ? 4 : 8)
+                                .background(YuriTheme.background)
+                                .zIndex(2)
 
                                 if !isCollapsed {
                                     booksSectionContent(group.books)
-                                        .transition(.opacity.combined(with: .move(edge: .top)))
+                                        .compositingGroup()
+                                        .transition(.opacity)
+                                        .zIndex(1)
                                 }
                             }
+                            .clipped()
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isCollapsed)
                         }
                     }
                 }
@@ -981,7 +987,6 @@ private struct BookListRowView: View {
                    let badge = EditionBadgeFormatter.shortLabel(for: book.edition, compact: true) {
                     EditionCornerBadge(text: badge, compact: true)
                         .padding(3)
-                        .transition(.scale(scale: 0.7).combined(with: .opacity))
                 }
             }
 
@@ -1119,7 +1124,6 @@ private struct BookCoverWallCardView: View {
                    let badge = EditionBadgeFormatter.shortLabel(for: book.edition, compact: isCompactGrid) {
                     EditionCornerBadge(text: badge, compact: isCompactGrid)
                         .padding(isCompactGrid ? 3 : 5)
-                        .transition(.scale(scale: 0.7).combined(with: .opacity))
                 }
             }
 

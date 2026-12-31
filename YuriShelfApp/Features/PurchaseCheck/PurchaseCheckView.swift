@@ -442,6 +442,7 @@ struct PurchaseCheckView: View {
         )?.matchedBook
         let isOwned = ownedMatch != nil || item.isAlreadyOwned
 
+        let isCurrentInspected = (inspectedItem?.id == item.id)
         return HStack(spacing: 10) {
             BookCoverView(
                 title: item.title,
@@ -492,10 +493,16 @@ struct PurchaseCheckView: View {
         }
         .padding(10)
         .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(isCurrentInspected ? YuriTheme.accentBorder : Color.clear, lineWidth: 1.2)
+        )
         .contentShape(Rectangle())
         .onTapGesture {
-            inspectedItem = item
-            matchedOwnedBook = ownedMatch
+            withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                inspectedItem = item
+                matchedOwnedBook = ownedMatch
+            }
         }
     }
 
@@ -557,39 +564,18 @@ struct PurchaseCheckView: View {
                 noticeMessage = "線上查無此 ISBN 書目，書庫中也沒有這本。"
             }
         } else {
-            // 書名搜尋：先檢查本機書庫，再擴大串接墊腳石／金石堂台灣書目
+            // 書名搜尋：串接台灣書目並以 PurchaseCheckMatcher 精準比對使用者輸入的集數與類型
             let results = await env.lookupService.searchCatalog(query: trimmed, ownedBooks: env.books)
-            catalogResults = results
-            if let first = results.first {
-                inspectedItem = first
-                matchedOwnedBook = DuplicateDetector.findDuplicate(
-                    isbn: first.isbn, series: first.series, volume: first.volume, kind: first.kind, in: env.books
-                )?.matchedBook
-            } else {
-                // 若線上無結果，至少檢查本機書庫關鍵字命中
-                let localHits = env.books.filter {
-                    $0.title.localizedCaseInsensitiveContains(trimmed) || $0.series.localizedCaseInsensitiveContains(trimmed)
-                }
-                if let local = localHits.first {
-                    matchedOwnedBook = local
-                    inspectedItem = BookLookupResult(
-                        isbn: local.isbn,
-                        found: true,
-                        title: local.title,
-                        series: local.series,
-                        volume: local.volume,
-                        author: local.author,
-                        publisher: local.publisher,
-                        edition: local.edition,
-                        kind: local.kind,
-                        coverURL: local.coverURL,
-                        price: local.price,
-                        source: "本機書庫",
-                        isAlreadyOwned: true
-                    )
-                } else {
-                    noticeMessage = "查無相關台灣書目，書庫中亦無相符書籍。"
-                }
+            let selection = PurchaseCheckMatcher.selectBestMatch(
+                for: trimmed,
+                from: results,
+                ownedBooks: env.books
+            )
+            catalogResults = selection.orderedCatalogResults
+            inspectedItem = selection.inspectedItem
+            matchedOwnedBook = selection.matchedOwnedBook
+            if selection.inspectedItem == nil && selection.orderedCatalogResults.isEmpty {
+                noticeMessage = "查無相關台灣書目，書庫中亦無相符書籍。"
             }
         }
     }
