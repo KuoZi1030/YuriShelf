@@ -70,13 +70,10 @@ public enum DuplicateDetector {
     }
 
     public static func normalizeForMatch(_ text: String) -> String {
-        text
-            .replacingOccurrences(of: "　", with: "")
-            .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: "，", with: ",")
-            .replacingOccurrences(of: "！", with: "!")
-            .replacingOccurrences(of: "？", with: "?")
-            .replacingOccurrences(of: "～", with: "~")
-            .lowercased()
+        let strippedPunctuation = CharacterSet(charactersIn: " 　，,。.！!？?～~※（）()【】[]「」『』、：:・‧·-－—/／")
+        return text.lowercased().unicodeScalars
+            .filter { !strippedPunctuation.contains($0) }
+            .map(String.init)
+            .joined()
     }
 }

@@ -117,6 +117,9 @@ final class AppEnvironment: ObservableObject {
         let ownedKeys = Set(books.map { "\(DuplicateDetector.normalizeForMatch($0.series))|\($0.kind.rawValue)" })
         let ownedSeries = Set(books.map { DuplicateDetector.normalizeForMatch($0.series) })
         return discoverItems.filter { item in
+            if NonBookFilter.isNonBook(title: item.title) || NonBookFilter.isNonBook(title: item.series) {
+                return false
+            }
             let norm = DuplicateDetector.normalizeForMatch(item.series)
             let key = "\(norm)|\(item.kind.rawValue)"
             return !ownedKeys.contains(key) && (item.kind.isKnown || !ownedSeries.contains(norm))

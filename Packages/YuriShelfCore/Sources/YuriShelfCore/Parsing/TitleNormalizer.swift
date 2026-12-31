@@ -34,6 +34,7 @@ public enum TitleNormalizer {
         (#"[【\[（(]\s*首刷附錄版\s*[】\]）)]"#, "首刷附錄版"),
         (#"[【\[（(]\s*首刷特別版\s*[】\]）)]"#, "首刷特別版"),
         (#"[【\[（(]\s*首刷書盒版\s*[】\]）)]"#, "首刷書盒版"),
+        (#"[【\[（(]\s*首刷\s*[】\]）)]"#, "首刷"),
         (#"[【\[（(]\s*特裝版\s*[】\]）)]"#, "特裝版"),
         (#"[【\[（(]\s*限定版\s*[】\]）)]"#, "限定版"),
         (#"[【\[（(]\s*豪華特裝版\s*[】\]）)]"#, "豪華特裝版"),
@@ -143,6 +144,17 @@ public enum TitleNormalizer {
         // 4. 提取集數（同時保留副標題）
         let (titleWithoutVolume, volume) = extractVolume(from: working)
         working = titleWithoutVolume
+
+        // 再次清理拆掉集數後露出的尾隨「首刷」標記（如「安達與島村(13)首刷」拆完集數後剩下「安達與島村首刷」）
+        if let trailingFirstPrintRegex = try? NSRegularExpression(pattern: #"\s*首刷\s*$"#) {
+            let range = NSRange(working.startIndex..<working.endIndex, in: working)
+            if trailingFirstPrintRegex.firstMatch(in: working, options: [], range: range) != nil {
+                if !editionParts.contains("首刷") && !editionParts.contains(where: { $0.contains("首刷") }) {
+                    editionParts.append("首刷")
+                }
+                working = trailingFirstPrintRegex.stringByReplacingMatches(in: working, options: [], range: range, withTemplate: "")
+            }
+        }
 
         // 再次清理拆掉集數後露出的尾隨「漫畫」字樣（如「安達與島村(3) 漫畫」拆完 (3) 後剩下「安達與島村 漫畫」）
         if let trailingKindRegex = try? NSRegularExpression(pattern: #"\s*(漫畫版|漫畫|輕小說)\s*$"#) {

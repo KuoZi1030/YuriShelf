@@ -101,7 +101,9 @@ public struct KingstoneScraper: Sendable {
                 ?? HTMLParsingHelper.firstMatch(pattern: #"alt="([^"]+)""#, in: snippet)
                 ?? ""
             let cleanRawTitle = HTMLParsingHelper.stripHTMLTags(rawTitle)
-            guard !cleanRawTitle.isEmpty, !EbookCleaner.containsEbookMarker(cleanRawTitle) else { continue }
+            guard !cleanRawTitle.isEmpty,
+                  !EbookCleaner.containsEbookMarker(cleanRawTitle),
+                  !NonBookFilter.isNonBook(title: cleanRawTitle) else { continue }
 
             let authorRaw = HTMLParsingHelper.firstMatch(pattern: #"class="author"[^>]*>([\s\S]*?)</div>"#, in: snippet)
                 .map { HTMLParsingHelper.stripHTMLTags($0).replacingOccurrences(of: #"\s*著\s*$"#, with: "", options: .regularExpression) } ?? ""
@@ -208,7 +210,7 @@ public struct KingstoneScraper: Sendable {
                 ?? HTMLParsingHelper.firstMatch(pattern: #"alt="([^"]+)""#, in: snippet)
                 ?? ""
             let cleanRawTitle = HTMLParsingHelper.stripHTMLTags(rawTitle)
-            guard !cleanRawTitle.isEmpty else { continue }
+            guard !cleanRawTitle.isEmpty, !NonBookFilter.isNonBook(title: cleanRawTitle) else { continue }
 
             let authorRaw = HTMLParsingHelper.firstMatch(pattern: #"class="author"[^>]*>([\s\S]*?)</span>"#, in: snippet)
                 .map { HTMLParsingHelper.stripHTMLTags($0).replacingOccurrences(of: #"\s*著\s*$"#, with: "", options: .regularExpression) } ?? ""
