@@ -10,9 +10,11 @@ import Testing
 struct ISBNOfflineRegressionTests {
     final class MockHTTPClient: HTTPClientProtocol, @unchecked Sendable {
         let routes: [String: (Int, String)]
+        let deadImageURLs: Set<String>
 
-        init(routes: [String: (Int, String)]) {
+        init(routes: [String: (Int, String)], deadImageURLs: Set<String> = []) {
             self.routes = routes
+            self.deadImageURLs = deadImageURLs
         }
 
         func get(url: URL, headers: [String: String]) async throws -> HTTPResponse {
@@ -21,6 +23,10 @@ struct ISBNOfflineRegressionTests {
                 return HTTPResponse(statusCode: hit.0, finalURL: url, data: Data(hit.1.utf8))
             }
             return HTTPResponse(statusCode: 404, finalURL: url, data: Data())
+        }
+
+        func isReachableImage(url: URL) async -> Bool {
+            !deadImageURLs.contains(url.absoluteString)
         }
     }
 
@@ -155,6 +161,34 @@ struct ISBNOfflineRegressionTests {
         #expect(!res.found)
         #expect(res.isbn == "9786269999999")
         #expect(res.title.isEmpty)
+    }
+
+    @Test("金石堂 403 死圖封面自動攔截並由墊腳石補齊，同時保留金石堂真實故事簡介")
+    func deadKingstoneCoverRescuedByTcsbWithSynopsis() async {
+        let deadCover = "https://assets.kingstone.com.tw/book/images/product/20194/2019462407164/2019462407164m.jpg"
+        let liveTcsbCover = "https://www.tcsb.com.tw/media/product/245497/candy-large.webp"
+        let encodedTitle = "糖衣黑巧克力".addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)!
+        let routes: [String: (Int, String)] = [
+            "https://www.kingstone.com.tw/search/key/\(encodedTitle)": (200, """
+            <li class="displayunit search-product"><a href="/basic/2019462407164/"><img alt="糖衣黑巧克力 (全)" src="\(deadCover)"></a></li>
+            """),
+            "https://www.kingstone.com.tw/basic/2019462407164/": (200, """
+            <script type="application/ld+json">{"@type":"BreadcrumbList","itemListElement":[{"name":"中文書"},{"name":"漫畫"},{"name":"GL /百合"}]}</script>
+            <script type="application/ld+json">{"@type":["Product","Book"],"name":"糖衣黑巧克力 (全)","gtin13":"9786260287085","author":{"name":"幌山あき"},"publisher":{"name":"東立"},"image":["\(deadCover)"]}</script>
+            <div class="pdintro_txt1field panelCon"><span>兩位少女在巧克力香氣中逐漸靠近的純愛物語。</span></div>
+            <s><b class="sty00">150</b></s>元
+            """),
+            "https://www.tcsb.com.tw/api/products?query=9786260287085": (200, """
+            {"data":[{"id":245497,"sku":"9786260287085","name":"糖衣黑巧克力(全)","url_key":"9786260287085","base_image":{"large_image_url":"\(liveTcsbCover)"},"prices":{"regular":{"price":150}}}]}
+            """)
+        ]
+        let service = TaiwanBookLookupService(http: MockHTTPClient(routes: routes, deadImageURLs: [deadCover]))
+        let detail = await service.fetchBookDetail(title: "糖衣黑巧克力", volume: nil, isbn: nil, kind: .manga)
+        #expect(detail != nil)
+        #expect(detail?.coverURL == liveTcsbCover)
+        #expect(detail?.description?.contains("巧克力香氣") == true)
+        #expect(detail?.descriptionSource == "金石堂")
+        #expect(detail?.isbn == "9786260287085")
     }
 }
 

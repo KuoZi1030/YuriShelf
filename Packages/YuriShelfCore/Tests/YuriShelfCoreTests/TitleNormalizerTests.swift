@@ -185,5 +185,24 @@ struct TitleNormalizerTests {
         let tcsbFiltered = TcsbScraper.parseSearchResponse(data: tcsbJSON)
         #expect(tcsbFiltered.count == 1)
         #expect(tcsbFiltered[0].isbn == "9786260251444")
+
+        let bareComplete = TitleNormalizer.parse(rawTitle: "敗給性格惡劣的天才兒時玩伴，初體驗全部被她奪走了（４）完")
+        #expect(bareComplete.series == "敗給性格惡劣的天才兒時玩伴，初體驗全部被她奪走了")
+        #expect(bareComplete.volume == "4")
+        #expect(bareComplete.edition == "完")
+
+        let hyphenFull = TitleNormalizer.parse(rawTitle: "摯友好像有了心上人-全")
+        #expect(hyphenFull.series == "摯友好像有了心上人")
+        #expect(hyphenFull.volume == "全")
+
+        let merchCardHTML = """
+        <div class="mod_prod_card shadow-med" data-prodno="2007031191231">
+          <h3 class="pdnamebox"><a href="/basic/2007031191231/">孤獨搖滾-眼鏡布-本體</a></h3>
+        </div>
+        <div class="mod_prod_card shadow-med" data-prodno="3030000098372">
+          <h3 class="pdnamebox"><a href="/basic/3030000098372/">孤獨搖滾造型悠遊卡-喜多郁代</a></h3>
+        </div>
+        """
+        #expect(KingstoneScraper.parseCategoryCards(html: merchCardHTML, forcedKind: .manga).isEmpty)
     }
 }
