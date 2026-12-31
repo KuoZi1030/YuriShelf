@@ -287,6 +287,50 @@ public final class TaiwanBookLookupService: Sendable {
         return matched
     }
 
+    /// 依 ISBN 或「書名＋集數」即時補抓書籍完整故事簡介、ISBN、出版社與原價（供待買／購買管道頁使用）。
+    public func fetchBookDetail(
+        title: String,
+        volume: String?,
+        isbn: String?,
+        kind: BookKind = .unknown
+    ) async -> BookLookupResult? {
+        let digits = ISBNUtility.digitsOnly(isbn ?? "")
+        if ISBNUtility.isValidISBN13(digits) {
+            let byISBN = await lookupIsbn(digits)
+            if byISBN.found { return byISBN }
+        }
+
+        if let ksDetail = await kingstone.lookupByTitle(title: title, volume: volume, kind: kind) {
+            // 若金石堂拿到了 ISBN 但沒有定價或封面，順便向墊腳石補齊
+            if !ksDetail.isbn.isEmpty && (ksDetail.price == nil || ksDetail.coverURL == nil) {
+                if let tcsbRes = await tcsb.lookup(isbn: ksDetail.isbn) {
+                    var merged = ksDetail
+                    if merged.price == nil, let p = tcsbRes.price {
+                        merged.price = p
+                        merged.priceNote = tcsbRes.priceNote
+                    }
+                    if merged.coverURL == nil { merged.coverURL = tcsbRes.coverURL }
+                    if merged.description == nil, let d = tcsbRes.description {
+                        merged.description = d
+                        merged.descriptionSource = tcsbRes.descriptionSource
+                    }
+                    return merged
+                }
+            }
+            return ksDetail
+        }
+
+        let cleanTitle = EbookCleaner.clean(title).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanTitle.isEmpty else { return nil }
+        let query = (volume?.isEmpty == false) ? "\(cleanTitle) \(volume!)" : cleanTitle
+        let normTarget = DuplicateDetector.normalizeForMatch(cleanTitle)
+        let tcsbHits = await tcsb.search(keyword: query)
+        return tcsbHits.first { hit in
+            let normHit = DuplicateDetector.normalizeForMatch(hit.series)
+            return normHit == normTarget || normHit.contains(normTarget) || normTarget.contains(normHit)
+        }
+    }
+
     // MARK: - 4. latestVolumes (小說與漫畫分開查證台版最新集數，查不到不寫入)
 
     public func latestVolumes(for seriesKeys: [SeriesKey]) async -> [SeriesLatest] {
@@ -472,34 +516,46 @@ public final class TaiwanBookLookupService: Sendable {
             return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
         }
 
-        // 對金石堂 (限) 遮蔽封面（restricted.jpg）的作品，嘗試以墊腳石精準比對補抓封面
-        let missingCoverIndices = items.indices.filter { items[$0].coverURL == nil }.prefix(12)
+        // 對金石堂 (限) 遮蔽封面（restricted.jpg）或缺少封面的作品，分批以墊腳石精準比對補抓封面（同時回填 ISBN 與原價）
+        let missingCoverIndices = items.indices.filter { items[$0].coverURL == nil }
         if !missingCoverIndices.isEmpty {
             let tcsbRef = self.tcsb
-            let enrichedCovers: [(Int, String)] = await withTaskGroup(of: (Int, String?).self) { group in
-                for idx in missingCoverIndices {
-                    let targetTitle = items[idx].series
-                    let normTarget = DuplicateDetector.normalizeForMatch(targetTitle)
-                    group.addTask {
-                        guard normTarget.count >= 2 else { return (idx, nil) }
-                        let hits = await tcsbRef.search(keyword: targetTitle)
-                        let matched = hits.first { hit in
-                            guard let cover = hit.coverURL, !cover.isEmpty else { return false }
-                            let normHit = DuplicateDetector.normalizeForMatch(hit.series)
-                            return normHit == normTarget
-                                || (normTarget.count >= 4 && (normHit.hasPrefix(normTarget) || normTarget.hasPrefix(normHit)))
+            let batchSize = 8
+            for batchStart in stride(from: 0, to: missingCoverIndices.count, by: batchSize) {
+                let batch = missingCoverIndices[batchStart..<min(batchStart + batchSize, missingCoverIndices.count)]
+                let enriched: [(Int, BookLookupResult)] = await withTaskGroup(of: (Int, BookLookupResult?).self) { group in
+                    for idx in batch {
+                        let targetTitle = items[idx].series
+                        let normTarget = DuplicateDetector.normalizeForMatch(targetTitle)
+                        group.addTask {
+                            guard normTarget.count >= 2 else { return (idx, nil) }
+                            let hits = await tcsbRef.search(keyword: targetTitle)
+                            let matched = hits.first { hit in
+                                guard let cover = hit.coverURL, !cover.isEmpty else { return false }
+                                let normHit = DuplicateDetector.normalizeForMatch(hit.series)
+                                return normHit == normTarget
+                                    || (normTarget.count >= 4 && (normHit.hasPrefix(normTarget) || normTarget.hasPrefix(normHit)))
+                            }
+                            return (idx, matched)
                         }
-                        return (idx, matched?.coverURL)
+                    }
+                    var found: [(Int, BookLookupResult)] = []
+                    for await (idx, hit) in group {
+                        if let hit { found.append((idx, hit)) }
+                    }
+                    return found
+                }
+                for (idx, hit) in enriched {
+                    if let coverURL = hit.coverURL {
+                        items[idx].coverURL = coverURL
+                    }
+                    if items[idx].isbn == nil && !hit.isbn.isEmpty {
+                        items[idx].isbn = hit.isbn
+                    }
+                    if let regPrice = hit.price, hit.priceNote == nil {
+                        items[idx].price = regPrice
                     }
                 }
-                var found: [(Int, String)] = []
-                for await (idx, url) in group {
-                    if let url { found.append((idx, url)) }
-                }
-                return found
-            }
-            for (idx, coverURL) in enrichedCovers {
-                items[idx].coverURL = coverURL
             }
         }
 

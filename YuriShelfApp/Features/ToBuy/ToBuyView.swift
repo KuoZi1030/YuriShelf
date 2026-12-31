@@ -14,7 +14,9 @@ struct ToBuyView: View {
         let isbn: String?
         let author: String
         let publisher: String
+        let kind: BookKind
         let price: Int?
+        let priceNote: String?
         let coverPath: String?
         let coverURL: String?
         let description: String?
@@ -48,11 +50,11 @@ struct ToBuyView: View {
                 // 區塊一：缺集優先
                 missingSection
 
-                // 區塊二：市面百合作品
-                discoverSection
-
-                // 搜尋更多台灣書目（墊腳石／金石堂）
+                // 區塊二：搜尋更多台灣書目（置於市面百合作品上方，方便直接搜尋）
                 moreTaiwanCatalogSection
+
+                // 區塊三：市面百合作品
+                discoverSection
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)
@@ -65,19 +67,19 @@ struct ToBuyView: View {
         }
         .task {
             let missingCoverCount = env.discoverItems.filter { $0.coverURL == nil }.count
-            let mostlyMissingCovers = !env.discoverItems.isEmpty && (missingCoverCount * 2 >= env.discoverItems.count)
+            let hasMissingCovers = !env.discoverItems.isEmpty && missingCoverCount >= 3
             let missingNovels = !env.discoverItems.isEmpty && !env.discoverItems.contains { $0.kind == .novel }
             let hasDirtyItems = env.discoverItems.contains {
                 NonBookFilter.isNonBook(title: $0.title) || $0.title.hasSuffix("首刷")
             }
-            let needsAutoRepair = !didAttemptCoverRefresh && (mostlyMissingCovers || missingNovels || hasDirtyItems)
+            let needsAutoRepair = !didAttemptCoverRefresh && (hasMissingCovers || missingNovels || hasDirtyItems)
             if env.discoverItems.isEmpty || needsAutoRepair {
                 if needsAutoRepair { didAttemptCoverRefresh = true }
                 await env.refreshDiscoverItems(force: needsAutoRepair)
             }
         }
         .sheet(item: $buyTarget) { target in
-            ShopeeBuySheetView(target: target, container: env.container)
+            ShopeeBuySheetView(target: target, container: env.container, lookupService: env.lookupService)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
@@ -194,7 +196,9 @@ struct ToBuyView: View {
                 isbn: detail?.isbn,
                 author: detail?.author ?? item.referenceAuthor,
                 publisher: detail?.publisher ?? item.referencePublisher,
+                kind: item.seriesKey.kind,
                 price: detail?.price,
+                priceNote: detail?.priceNote,
                 coverPath: detail?.coverURL == nil ? item.referenceCoverPath : nil,
                 coverURL: detail?.coverURL ?? item.referenceCoverURL,
                 description: detail?.description,
@@ -349,7 +353,9 @@ struct ToBuyView: View {
                 isbn: item.isbn,
                 author: item.author,
                 publisher: item.publisher,
+                kind: item.kind,
                 price: item.price,
+                priceNote: nil,
                 coverPath: nil,
                 coverURL: item.coverURL,
                 description: item.description,
@@ -367,13 +373,28 @@ struct ToBuyView: View {
                 .foregroundStyle(YuriTheme.textPrimary)
 
             HStack(spacing: 8) {
-                TextField("輸入百合書名或作者搜尋墊腳石／金石堂", text: $catalogQuery)
-                    .font(.caption)
-                    .foregroundStyle(YuriTheme.textPrimary)
-                    .submitLabel(.search)
-                    .onSubmit { Task { await searchMoreCatalog() } }
-                    .padding(10)
-                    .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                HStack(spacing: 6) {
+                    TextField("輸入百合書名或作者搜尋墊腳石／金石堂", text: $catalogQuery)
+                        .font(.caption)
+                        .foregroundStyle(YuriTheme.textPrimary)
+                        .submitLabel(.search)
+                        .onSubmit { Task { await searchMoreCatalog() } }
+
+                    if !catalogQuery.isEmpty {
+                        Button {
+                            catalogQuery = ""
+                            moreCatalogResults = []
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(YuriTheme.textTertiary)
+                        }
+                        .accessibilityLabel("清除搜尋")
+                    }
+                }
+                .padding(10)
+                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.65), lineWidth: 0.75))
 
                 Button("搜尋") {
                     Task { await searchMoreCatalog() }
@@ -445,7 +466,9 @@ struct ToBuyView: View {
                         isbn: item.isbn.isEmpty ? nil : item.isbn,
                         author: item.author,
                         publisher: item.publisher,
+                        kind: item.kind,
                         price: item.price,
+                        priceNote: item.priceNote,
                         coverPath: nil,
                         coverURL: item.coverURL,
                         description: item.description,
@@ -470,20 +493,64 @@ struct ToBuyView: View {
 private struct ShopeeBuySheetView: View {
     let target: ToBuyView.BuySheetTarget
     let container: AppGroupContainer
+    let lookupService: TaiwanBookLookupService
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
 
     @State private var searchMode: ShopeeSearchURLBuilder.SearchMode = .titleAndVolume
+    @State private var enriched: BookLookupResult?
+    @State private var isLoadingDetail = false
+
+    private var resolvedISBN: String? {
+        if let raw = target.isbn, !ISBNUtility.digitsOnly(raw).isEmpty { return raw }
+        if let extra = enriched?.isbn, !ISBNUtility.digitsOnly(extra).isEmpty { return extra }
+        return nil
+    }
+
+    private var resolvedAuthor: String {
+        !target.author.isEmpty ? target.author : (enriched?.author ?? "")
+    }
+
+    private var resolvedPublisher: String {
+        !target.publisher.isEmpty ? target.publisher : (enriched?.publisher ?? "")
+    }
+
+    private var resolvedPrice: Int? {
+        if target.price != nil && target.priceNote == nil { return target.price }
+        if let ep = enriched?.price, enriched?.priceNote == nil { return ep }
+        return target.price ?? enriched?.price
+    }
+
+    private var resolvedPriceNote: String? {
+        if target.price != nil && target.priceNote == nil { return nil }
+        if enriched?.price != nil && enriched?.priceNote == nil { return nil }
+        return target.price != nil ? target.priceNote : enriched?.priceNote
+    }
+
+    private var resolvedDescription: String? {
+        if let d = target.description, !d.isEmpty { return d }
+        if let d = enriched?.description, !d.isEmpty { return d }
+        return nil
+    }
+
+    private var resolvedDescriptionSource: String? {
+        if let d = target.description, !d.isEmpty { return target.descriptionSource }
+        return enriched?.descriptionSource
+    }
+
+    private var resolvedCoverURL: String? {
+        target.coverURL ?? enriched?.coverURL
+    }
 
     private var hasValidISBN: Bool {
-        !ISBNUtility.digitsOnly(target.isbn ?? "").isEmpty
+        !ISBNUtility.digitsOnly(resolvedISBN ?? "").isEmpty
     }
 
     private var currentKeyword: String {
         ShopeeSearchURLBuilder.keyword(
             title: target.title,
             volume: target.volume,
-            isbn: target.isbn,
+            isbn: resolvedISBN,
             mode: searchMode
         )
     }
@@ -497,7 +564,7 @@ private struct ShopeeBuySheetView: View {
                             title: target.title,
                             volume: target.volume ?? "",
                             coverPath: target.coverPath,
-                            coverURL: target.coverURL,
+                            coverURL: resolvedCoverURL,
                             container: container,
                             cornerRadius: 8
                         )
@@ -508,19 +575,22 @@ private struct ShopeeBuySheetView: View {
                                 .font(.headline.weight(.bold))
                                 .foregroundStyle(YuriTheme.textPrimary)
 
-                            let meta = [target.author, target.publisher].filter { !$0.isEmpty }.joined(separator: "・")
+                            let meta = [resolvedAuthor, resolvedPublisher].filter { !$0.isEmpty }.joined(separator: "・")
                             if !meta.isEmpty {
                                 Text(meta)
                                     .font(.caption)
                                     .foregroundStyle(YuriTheme.textSecondary)
                             }
-                            if let isbn = target.isbn, !isbn.isEmpty {
+                            if let isbn = resolvedISBN, !isbn.isEmpty {
                                 Text(isbn)
                                     .font(.caption2.monospaced())
                                     .foregroundStyle(YuriTheme.textTertiary)
                             }
-                            if let price = target.price {
-                                Text("定價 \(PriceSummaryCalculator.formatNTD(price))")
+                            if let price = resolvedPrice {
+                                let label = resolvedPriceNote != nil
+                                    ? "\(PriceSummaryCalculator.formatNTD(price))（\(resolvedPriceNote!)）"
+                                    : "定價 \(PriceSummaryCalculator.formatNTD(price))"
+                                Text(label)
                                     .font(.caption.weight(.semibold).monospacedDigit())
                                     .foregroundStyle(YuriTheme.accent)
                             }
@@ -528,14 +598,14 @@ private struct ShopeeBuySheetView: View {
                         Spacer(minLength: 0)
                     }
 
-                    if let desc = target.description, !desc.isEmpty {
+                    if let desc = resolvedDescription, !desc.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text("內容簡介")
                                     .font(.caption.weight(.bold))
                                     .foregroundStyle(YuriTheme.textPrimary)
                                 Spacer()
-                                if let src = target.descriptionSource {
+                                if let src = resolvedDescriptionSource, !src.isEmpty {
                                     Text("簡介來源：\(src)")
                                         .font(.caption2)
                                         .foregroundStyle(YuriTheme.textTertiary)
@@ -547,6 +617,17 @@ private struct ShopeeBuySheetView: View {
                                 .lineSpacing(4)
                         }
                         .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    } else if isLoadingDetail {
+                        HStack(spacing: 8) {
+                            ProgressView().scaleEffect(0.8).tint(YuriTheme.accent)
+                            Text("載入內容簡介中…")
+                                .font(.caption)
+                                .foregroundStyle(YuriTheme.textSecondary)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
 
@@ -572,7 +653,7 @@ private struct ShopeeBuySheetView: View {
                             if let url = ShopeeSearchURLBuilder.searchURL(
                                 title: target.title,
                                 volume: target.volume,
-                                isbn: target.isbn,
+                                isbn: resolvedISBN,
                                 mode: searchMode
                             ) {
                                 openURL(url)
@@ -603,6 +684,19 @@ private struct ShopeeBuySheetView: View {
                     Button("關閉") { dismiss() }
                         .foregroundStyle(YuriTheme.textSecondary)
                 }
+            }
+            .task {
+                let needsDesc = (target.description?.isEmpty != false)
+                let needsISBN = ISBNUtility.digitsOnly(target.isbn ?? "").isEmpty
+                guard needsDesc || needsISBN else { return }
+                isLoadingDetail = true
+                defer { isLoadingDetail = false }
+                enriched = await lookupService.fetchBookDetail(
+                    title: target.title,
+                    volume: target.volume,
+                    isbn: target.isbn,
+                    kind: target.kind
+                )
             }
         }
         .preferredColorScheme(.dark)

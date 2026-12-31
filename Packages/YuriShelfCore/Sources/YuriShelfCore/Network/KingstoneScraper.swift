@@ -50,6 +50,62 @@ public struct KingstoneScraper: Sendable {
         return fallbackEbookResult
     }
 
+    /// 依書名＋集數查詢金石堂商品頁，取得完整故事簡介、ISBN、出版社與原價定價。
+    public func lookupByTitle(title: String, volume: String?, kind: BookKind = .unknown) async -> BookLookupResult? {
+        let cleanTitle = EbookCleaner.clean(title).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanTitle.isEmpty else { return nil }
+        let cleanVol = volume?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let query = cleanVol.isEmpty ? cleanTitle : "\(cleanTitle) \(cleanVol)"
+
+        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let searchURL = URL(string: "https://www.kingstone.com.tw/search/key/\(encoded)") else {
+            return nil
+        }
+        guard let searchResp = try? await http.get(url: searchURL), searchResp.statusCode == 200 else {
+            return nil
+        }
+        let candidates = Self.extractSearchCandidates(from: searchResp.utf8String)
+            .filter { !$0.isEbook && !NonBookFilter.isNonBook(title: $0.title) }
+        guard !candidates.isEmpty else { return nil }
+
+        let normTarget = DuplicateDetector.normalizeForMatch(cleanTitle)
+        let targetVolKey = VolumeSortKey(volume: cleanVol)
+
+        // 依書名與集數吻合度排序候選商品頁
+        let ranked = candidates.sorted { lhs, rhs in
+            func score(_ c: SearchCandidate) -> Int {
+                let parsed = TitleNormalizer.parse(rawTitle: c.title)
+                let normCand = DuplicateDetector.normalizeForMatch(parsed.series)
+                var s = 0
+                if normCand == normTarget { s += 10 }
+                else if normCand.contains(normTarget) || normTarget.contains(normCand) { s += 5 }
+                if !cleanVol.isEmpty {
+                    let candVol = VolumeSortKey(volume: parsed.volume)
+                    if candVol.category == 0 && targetVolKey.category == 0 && candVol.numericValue == targetVolKey.numericValue {
+                        s += 6
+                    } else if candVol.text == targetVolKey.text {
+                        s += 6
+                    }
+                }
+                if kind.isKnown && parsed.kind == kind { s += 3 }
+                return s
+            }
+            return score(lhs) > score(rhs)
+        }
+
+        for candidate in ranked.prefix(3) {
+            guard let prodURL = URL(string: "https://www.kingstone.com.tw\(candidate.path)") else { continue }
+            guard let prodResp = try? await http.get(url: prodURL), prodResp.statusCode == 200 else { continue }
+            if let parsed = Self.parseProductPage(html: prodResp.utf8String, expectedISBN: "") {
+                let normParsed = DuplicateDetector.normalizeForMatch(parsed.series)
+                if normParsed == normTarget || normParsed.contains(normTarget) || normTarget.contains(normParsed) {
+                    return parsed
+                }
+            }
+        }
+        return nil
+    }
+
     /// 搜尋金石堂書目（供購買檢查、最新集數查詢與市面百合作品更新使用）。
     public func search(keyword: String, maxResults: Int = 20) async -> [BookLookupResult] {
         let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -206,6 +262,21 @@ public struct KingstoneScraper: Sendable {
             let isEbook = rawPath.hasPrefix("/basic/280000") || snippet.contains(">電子書<")
             if isEbook { continue }
 
+            // 白名單過濾：若含有分類區塊（classbox），僅保留書籍類（中文書／外文書／簡體書），徹底排除文具／百貨／3C／玩具／影音
+            let classbox = HTMLParsingHelper.firstMatch(pattern: #"<div class="classbox">([\s\S]*?)</div>"#, in: snippet) ?? ""
+            if !classbox.isEmpty {
+                let isBookDepartment = classbox.contains("中文書")
+                    || classbox.contains("外文書")
+                    || classbox.contains("英文書")
+                    || classbox.contains("日文書")
+                    || classbox.contains("簡體書")
+                    || classbox.contains("港台書")
+                if !isBookDepartment || classbox.contains("/stationery/") || classbox.contains("文具") {
+                    continue
+                }
+            }
+            if snippet.contains("/cvlife/images/") { continue }
+
             let rawTitle = HTMLParsingHelper.firstMatch(pattern: #"<h3[^>]*class="pdnamebox"[^>]*>[\s\S]*?<a[^>]*>(.*?)</a>"#, in: snippet)
                 ?? HTMLParsingHelper.firstMatch(pattern: #"alt="([^"]+)""#, in: snippet)
                 ?? ""
@@ -235,7 +306,6 @@ public struct KingstoneScraper: Sendable {
                 priceNote = "售價"
             }
 
-            let classbox = HTMLParsingHelper.firstMatch(pattern: #"<div class="classbox">([\s\S]*?)</div>"#, in: snippet) ?? ""
             let kindHint: String?
             if classbox.contains("/book/qqqq") || classbox.contains("/book/rc") || classbox.contains("輕小說") || classbox.contains("小說") {
                 kindHint = "小說"
@@ -348,16 +418,29 @@ public struct KingstoneScraper: Sendable {
             coverURL = imgStr
         }
 
-        // 內容簡介（優先取商品頁內簡介，次取 JSON-LD / og:description）
+        // 內容簡介：最優先擷取商品頁真實故事簡介（pdintro_txt1field），其次才用 JSON-LD / og:description
         var descriptionText: String?
-        if let ldDesc = bookDict["description"] as? String {
+        if let introHTML = HTMLParsingHelper.firstMatch(
+            pattern: #"<div[^>]*class=["'][^"']*pdintro_txt1field[^"']*["'][^>]*>([\s\S]*?)</div>"#,
+            in: html
+        ) {
+            let cleaned = HTMLParsingHelper.stripHTMLTags(introHTML)
+            if cleaned.count >= 8 {
+                descriptionText = cleaned
+            }
+        }
+        if descriptionText == nil, let ldDesc = bookDict["description"] as? String {
             let cleaned = HTMLParsingHelper.stripHTMLTags(ldDesc)
-            if !cleaned.isEmpty { descriptionText = cleaned }
+            if !cleaned.isEmpty && !cleaned.contains("| ISBN:") {
+                descriptionText = cleaned
+            }
         }
         if descriptionText == nil,
            let ogDesc = HTMLParsingHelper.firstMatch(pattern: #"property=["']og:description["'][^>]*content=["']([^"']+)["']"#, in: html) {
             let cleaned = HTMLParsingHelper.stripHTMLTags(ogDesc)
-            if !cleaned.isEmpty { descriptionText = cleaned }
+            if !cleaned.isEmpty && !cleaned.contains("| ISBN:") {
+                descriptionText = cleaned
+            }
         }
 
         // 定價（原價）：優先抓取金石堂原價標記 `<s><b class="sty00">170</b></s>元` 或 `定價：170元`

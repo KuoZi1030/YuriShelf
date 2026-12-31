@@ -147,4 +147,43 @@ struct TitleNormalizerTests {
         #expect(n1 == n2)
         #expect(n2 == n3)
     }
+
+    @Test("金石堂商品頁優先擷取 pdintro_txt1field 真實故事簡介而非 JSON-LD 單行書目")
+    func kingstoneProductPageExtractsRealStorySynopsis() {
+        let html = """
+        <script type="application/ld+json">
+        {"@type":["Product","Book"],"gtin13":"9786264455183","name":"安達與島村SS（２）","author":{"name":"入間人間"},"publisher":{"name":"台灣角川"},"description":"安達與島村SS（２） | 作者: 入間人間 | ISBN: 9786264455183"}
+        </script>
+        <div class="pdintro_txt1field panelCon">
+          <span>★描述兩人之間比日常還要日常的短篇小故事第二彈！<br />我已經跟安達同居了一段時間。</span>
+        </div>
+        """
+        let parsed = KingstoneScraper.parseProductPage(html: html, expectedISBN: "9786264455183")
+        #expect(parsed != nil)
+        #expect(parsed?.description?.contains("短篇小故事第二彈") == true)
+        #expect(parsed?.description?.contains("| ISBN:") == false)
+        #expect(parsed?.descriptionSource == "金石堂")
+    }
+
+    @Test("金石堂文具部門與墊腳石非 ISBN 商品由白名單徹底過濾")
+    func stationeryAndNonISBNFilteredByWhitelist() {
+        let stationeryHTML = """
+        <li class="displayunit search-product">
+          <div class="classbox"><span class="book">文具</span><a href="/stationery/"></a></div>
+          <h3 class="pdnamebox"><a href="/basic/2081230000259/">18k上2孔內紙</a></h3>
+        </li>
+        """
+        let ksFiltered = KingstoneScraper.parseSearchResultCards(html: stationeryHTML, maxResults: 10)
+        #expect(ksFiltered.isEmpty)
+
+        let tcsbJSON = """
+        {"data":[
+          {"sku":"4710000123456","name":"某牌活頁夾"},
+          {"sku":"9786260251444","name":"上伊那牡丹，醉姿如百合(1)","prices":{"regular":{"price":140}}}
+        ]}
+        """.data(using: .utf8)!
+        let tcsbFiltered = TcsbScraper.parseSearchResponse(data: tcsbJSON)
+        #expect(tcsbFiltered.count == 1)
+        #expect(tcsbFiltered[0].isbn == "9786260251444")
+    }
 }
