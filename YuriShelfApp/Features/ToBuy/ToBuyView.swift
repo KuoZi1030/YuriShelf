@@ -65,10 +65,12 @@ struct ToBuyView: View {
         }
         .task {
             let missingCoverCount = env.discoverItems.filter { $0.coverURL == nil }.count
-            let mostlyMissingCovers = !didAttemptCoverRefresh && !env.discoverItems.isEmpty && (missingCoverCount * 2 >= env.discoverItems.count)
-            if env.discoverItems.isEmpty || mostlyMissingCovers {
-                if mostlyMissingCovers { didAttemptCoverRefresh = true }
-                await env.refreshDiscoverItems(force: mostlyMissingCovers)
+            let mostlyMissingCovers = !env.discoverItems.isEmpty && (missingCoverCount * 2 >= env.discoverItems.count)
+            let missingNovels = !env.discoverItems.isEmpty && !env.discoverItems.contains { $0.kind == .novel }
+            let needsAutoRepair = !didAttemptCoverRefresh && (mostlyMissingCovers || missingNovels)
+            if env.discoverItems.isEmpty || needsAutoRepair {
+                if needsAutoRepair { didAttemptCoverRefresh = true }
+                await env.refreshDiscoverItems(force: needsAutoRepair)
             }
         }
         .sheet(item: $buyTarget) { target in

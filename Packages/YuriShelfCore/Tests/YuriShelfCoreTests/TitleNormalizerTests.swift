@@ -98,4 +98,33 @@ struct TitleNormalizerTests {
         #expect(cards[0].publisher == "東立")
         #expect(cards[0].coverURL == "https://assets.kingstone.com.tw/book/images/product/20194/2019479964179/2019479964179m.jpg")
     }
+
+    @Test("金石堂 GL/百合輕小說分類頁（/book/rca）正確擷取小說、作者、封面與特價標註")
+    func kingstoneCategoryNovelCardParsing() {
+        let html = """
+        <div class="mod_prod_card shadow-med" data-prodno="2018612773241">
+          <div class="coverbox">
+            <a href="/basic/2018612773241/?lid=categoryranking_book_rca">
+              <picture>
+                <source type="image/webp" srcset="https://assets.kingstone.com.tw/prodassets/a3415dfb75193a41m.webp" />
+                <img alt="轉生公主與天才千金的魔法革命(12)" src="https://assets.kingstone.com.tw/prodassets/a3415dfb75193a41m.jpg" />
+              </picture>
+              <img src="https://assets.kingstone.com.tw/images/frame_anniver_20261008.png" class="imgFrame" />
+            </a>
+          </div>
+          <h3 class="pdnamebox height2"><a href="/basic/2018612773241/">轉生公主與天才千金的魔法革命(12)</a></h3>
+          <div class="author"><a>鴉ぴえろ</a> &nbsp;著</div>
+          <div class="priceset"><span><b class="b1">79</b>折</span><span>特價<b><span data-price="2018612773241">189</span></b>元</span></div>
+        </div>
+        """
+        let novels = KingstoneScraper.parseCategoryCards(html: html, forcedKind: .novel, maxResults: 10)
+        #expect(novels.count == 1)
+        #expect(novels[0].series == "轉生公主與天才千金的魔法革命")
+        #expect(novels[0].volume == "12")
+        #expect(novels[0].kind == .novel)
+        #expect(novels[0].author == "鴉ぴえろ")
+        #expect(novels[0].price == 189)
+        #expect(novels[0].priceNote == "售價")
+        #expect(novels[0].coverURL == "https://assets.kingstone.com.tw/prodassets/a3415dfb75193a41m.jpg")
+    }
 }
