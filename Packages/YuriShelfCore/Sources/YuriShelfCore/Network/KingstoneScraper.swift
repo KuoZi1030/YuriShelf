@@ -52,26 +52,56 @@ public struct KingstoneScraper: Sendable {
 
     /// 依書名＋集數查詢金石堂商品頁，取得完整故事簡介、ISBN、出版社與原價定價。
     public func lookupByTitle(title: String, volume: String?, kind: BookKind = .unknown) async -> BookLookupResult? {
-        let cleanTitle = EbookCleaner.clean(title).trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawClean = EbookCleaner.clean(title).trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanTitle = rawClean.replacingOccurrences(of: #"(?i)\s*(?:完|END)\s*$"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanTitle.isEmpty else { return nil }
         let cleanVol = volume?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let query = cleanVol.isEmpty ? cleanTitle : "\(cleanTitle) \(cleanVol)"
 
-        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-              let searchURL = URL(string: "https://www.kingstone.com.tw/search/key/\(encoded)") else {
-            return nil
+        // 建立由精準到寬鬆的搜尋關鍵字清單（金石堂搜尋長書名含逗號＋集數常回 0 筆，改搜主標即可命中）
+        var queryCandidates: [String] = []
+        if !cleanVol.isEmpty && cleanTitle.count <= 14 {
+            queryCandidates.append("\(cleanTitle) \(cleanVol)")
         }
-        guard let searchResp = try? await http.get(url: searchURL), searchResp.statusCode == 200 else {
-            return nil
+        queryCandidates.append(cleanTitle)
+
+        // 若書名含逗號／冒號／波浪號／驚嘆號／句號／空白副標，取前段主標題作為備援查詢
+        let punctuationSeparators = CharacterSet(charactersIn: "，,：:～~！!。？?　")
+        if let firstClause = cleanTitle.components(separatedBy: punctuationSeparators).first?.trimmingCharacters(in: .whitespacesAndNewlines),
+           firstClause.count >= 4,
+           firstClause != cleanTitle,
+           !queryCandidates.contains(firstClause) {
+            queryCandidates.append(firstClause)
         }
-        let candidates = Self.extractSearchCandidates(from: searchResp.utf8String)
-            .filter { !$0.isEbook && !NonBookFilter.isNonBook(title: $0.title) }
+        if let firstSpaceToken = cleanTitle.components(separatedBy: " ").first?.trimmingCharacters(in: .whitespacesAndNewlines),
+           firstSpaceToken.count >= 4,
+           firstSpaceToken.range(of: #"[\p{Han}\p{Hiragana}\p{Katakana}]"#, options: .regularExpression) != nil,
+           firstSpaceToken != cleanTitle,
+           !queryCandidates.contains(firstSpaceToken) {
+            queryCandidates.append(firstSpaceToken)
+        }
+
+        var candidates: [SearchCandidate] = []
+        for query in queryCandidates {
+            guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+                  let searchURL = URL(string: "https://www.kingstone.com.tw/search/key/\(encoded)"),
+                  let searchResp = try? await http.get(url: searchURL),
+                  searchResp.statusCode == 200 else {
+                continue
+            }
+            let found = Self.extractSearchCandidates(from: searchResp.utf8String)
+                .filter { !$0.isEbook && Self.isPhysicalBookPath($0.path) && !NonBookFilter.isNonBook(title: $0.title) }
+            if !found.isEmpty {
+                candidates = found
+                break
+            }
+        }
         guard !candidates.isEmpty else { return nil }
 
         let normTarget = DuplicateDetector.normalizeForMatch(cleanTitle)
         let targetVolKey = VolumeSortKey(volume: cleanVol)
 
-        // 依書名與集數吻合度排序候選商品頁
+        // 依書名、集數與類型（含金石堂輕小說 20186 / 漫畫 20194 編號提示）排序候選商品頁
         let ranked = candidates.sorted { lhs, rhs in
             func score(_ c: SearchCandidate) -> Int {
                 let parsed = TitleNormalizer.parse(rawTitle: c.title)
@@ -87,7 +117,15 @@ public struct KingstoneScraper: Sendable {
                         s += 6
                     }
                 }
-                if kind.isKnown && parsed.kind == kind { s += 3 }
+                if kind.isKnown {
+                    if parsed.kind == kind {
+                        s += 4
+                    } else if kind == .novel && c.path.hasPrefix("/basic/20186") {
+                        s += 4
+                    } else if kind == .manga && c.path.hasPrefix("/basic/20194") {
+                        s += 4
+                    }
+                }
                 return s
             }
             return score(lhs) > score(rhs)
@@ -98,7 +136,8 @@ public struct KingstoneScraper: Sendable {
             guard let prodResp = try? await http.get(url: prodURL), prodResp.statusCode == 200 else { continue }
             if let parsed = Self.parseProductPage(html: prodResp.utf8String, expectedISBN: "") {
                 let normParsed = DuplicateDetector.normalizeForMatch(parsed.series)
-                if normParsed == normTarget || normParsed.contains(normTarget) || normTarget.contains(normParsed) {
+                let shortTarget = String(normTarget.prefix(min(6, normTarget.count)))
+                if normParsed == normTarget || normParsed.contains(normTarget) || normTarget.contains(normParsed) || (!shortTarget.isEmpty && normParsed.contains(shortTarget)) {
                     return parsed
                 }
             }
@@ -132,6 +171,15 @@ public struct KingstoneScraper: Sendable {
         return Self.parseCategoryCards(html: resp.utf8String, forcedKind: forcedKind, maxResults: maxResults)
     }
 
+    /// 金石堂實體書編號白名單：201=中文書、202=外文書、203=簡體書；200=動漫周邊/百貨、208=文具、303=悠遊卡等一律排除。
+    public static func isPhysicalBookProdNo(_ prodNo: String) -> Bool {
+        prodNo.hasPrefix("201") || prodNo.hasPrefix("202") || prodNo.hasPrefix("203")
+    }
+
+    public static func isPhysicalBookPath(_ path: String) -> Bool {
+        path.hasPrefix("/basic/201") || path.hasPrefix("/basic/202") || path.hasPrefix("/basic/203")
+    }
+
     /// 解析金石堂分類頁的 `mod_prod_card` 商品卡片（暢銷榜、新品與分類輪播）。
     public static func parseCategoryCards(html: String, forcedKind: BookKind, maxResults: Int = 60) -> [BookLookupResult] {
         let chunks = html.components(separatedBy: "class=\"mod_prod_card")
@@ -150,7 +198,8 @@ public struct KingstoneScraper: Sendable {
             if !prodNo.isEmpty {
                 if seenProdNos.contains(prodNo) { continue }
                 seenProdNos.insert(prodNo)
-                if prodNo.hasPrefix("280000") { continue }
+                // 結構白名單：僅保留真實實體書編號（201/202/203），徹底杜絕周邊（200）、文具（208）、悠遊卡（303）與電子書（280000）
+                if !Self.isPhysicalBookProdNo(prodNo) { continue }
             }
 
             let rawTitle = HTMLParsingHelper.firstMatch(pattern: #"<h3[^>]*class="pdnamebox[^"]*"[^>]*>[\s\S]*?<a[^>]*>(.*?)</a>"#, in: snippet)
@@ -258,9 +307,9 @@ public struct KingstoneScraper: Sendable {
             guard let rawPath = HTMLParsingHelper.firstMatch(pattern: #"href="(/basic/\d+)[^"]*""#, in: snippet) else {
                 continue
             }
-            // 實體書優先：跳過純電子書條目避免干擾
+            // 實體書白名單：僅保留 201/202/203 書籍編號，徹底排除周邊（200）、文具（208）、悠遊卡（303）與純電子書（280000）
             let isEbook = rawPath.hasPrefix("/basic/280000") || snippet.contains(">電子書<")
-            if isEbook { continue }
+            if isEbook || !Self.isPhysicalBookPath(rawPath) { continue }
 
             // 白名單過濾：若含有分類區塊（classbox），僅保留書籍類（中文書／外文書／簡體書），徹底排除文具／百貨／3C／玩具／影音
             let classbox = HTMLParsingHelper.firstMatch(pattern: #"<div class="classbox">([\s\S]*?)</div>"#, in: snippet) ?? ""

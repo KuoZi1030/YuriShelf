@@ -66,16 +66,25 @@ struct ToBuyView: View {
             await env.refreshDiscoverItems(force: true)
         }
         .task {
+            let cacheVersionKey = "yurishelf.discoverCacheVersion"
+            let targetCacheVersion = 2
+            let isStaleCacheVersion = UserDefaults.standard.integer(forKey: cacheVersionKey) < targetCacheVersion
             let missingCoverCount = env.discoverItems.filter { $0.coverURL == nil }.count
             let hasMissingCovers = !env.discoverItems.isEmpty && missingCoverCount >= 3
             let missingNovels = !env.discoverItems.isEmpty && !env.discoverItems.contains { $0.kind == .novel }
             let hasDirtyItems = env.discoverItems.contains {
-                NonBookFilter.isNonBook(title: $0.title) || $0.title.hasSuffix("首刷")
+                NonBookFilter.isNonBook(title: $0.title)
+                    || $0.title.hasSuffix("首刷")
+                    || $0.title.hasSuffix("完")
+                    || $0.title.hasSuffix("-全")
             }
-            let needsAutoRepair = !didAttemptCoverRefresh && (hasMissingCovers || missingNovels || hasDirtyItems)
+            let needsAutoRepair = !didAttemptCoverRefresh && (isStaleCacheVersion || hasMissingCovers || missingNovels || hasDirtyItems)
             if env.discoverItems.isEmpty || needsAutoRepair {
                 if needsAutoRepair { didAttemptCoverRefresh = true }
                 await env.refreshDiscoverItems(force: needsAutoRepair)
+                if !env.discoverItems.isEmpty {
+                    UserDefaults.standard.set(targetCacheVersion, forKey: cacheVersionKey)
+                }
             }
         }
         .sheet(item: $buyTarget) { target in
@@ -539,7 +548,16 @@ private struct ShopeeBuySheetView: View {
     }
 
     private var resolvedCoverURL: String? {
-        target.coverURL ?? enriched?.coverURL
+        if let targetCover = target.coverURL, !targetCover.isEmpty {
+            if CoverImageCache.shared.image(forKey: targetCover) != nil {
+                return targetCover
+            }
+            if let enrichedCover = enriched?.coverURL, !enrichedCover.isEmpty {
+                return enrichedCover
+            }
+            return targetCover
+        }
+        return enriched?.coverURL
     }
 
     private var hasValidISBN: Bool {
@@ -629,6 +647,13 @@ private struct ShopeeBuySheetView: View {
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    } else {
+                        Text("台灣書店暫無此書內容簡介")
+                            .font(.caption)
+                            .foregroundStyle(YuriTheme.textTertiary)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
 
                     // 關鍵字模式切換（書名＋集數 / ISBN）
@@ -688,7 +713,12 @@ private struct ShopeeBuySheetView: View {
             .task {
                 let needsDesc = (target.description?.isEmpty != false)
                 let needsISBN = ISBNUtility.digitsOnly(target.isbn ?? "").isEmpty
-                guard needsDesc || needsISBN else { return }
+                let needsCover: Bool = {
+                    guard target.coverPath == nil else { return false }
+                    guard let url = target.coverURL, !url.isEmpty else { return true }
+                    return CoverImageCache.shared.image(forKey: url) == nil
+                }()
+                guard needsDesc || needsISBN || needsCover else { return }
                 isLoadingDetail = true
                 defer { isLoadingDetail = false }
                 enriched = await lookupService.fetchBookDetail(

@@ -18,11 +18,16 @@ public struct HTTPResponse: Sendable {
 
 public protocol HTTPClientProtocol: Sendable {
     func get(url: URL, headers: [String: String]) async throws -> HTTPResponse
+    func isReachableImage(url: URL) async -> Bool
 }
 
 public extension HTTPClientProtocol {
     func get(url: URL) async throws -> HTTPResponse {
         try await get(url: url, headers: [:])
+    }
+
+    func isReachableImage(url: URL) async -> Bool {
+        true
     }
 }
 
@@ -57,6 +62,28 @@ public final class URLSessionHTTPClient: HTTPClientProtocol, @unchecked Sendable
             finalURL: response.url ?? url,
             data: data
         )
+    }
+
+    /// 輕量 HTTP HEAD 檢查封面圖片是否真的可下載（攔截金石堂 403 死圖，讓流程立即改由墊腳石補圖）。
+    public func isReachableImage(url: URL) async -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+            return false
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "HEAD"
+        request.timeoutInterval = 6
+        request.setValue(
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+            forHTTPHeaderField: "User-Agent"
+        )
+        if url.host?.contains("kingstone.com.tw") == true {
+            request.setValue("https://www.kingstone.com.tw/", forHTTPHeaderField: "Referer")
+        }
+        guard let (_, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse else {
+            return false
+        }
+        return (200...299).contains(http.statusCode)
     }
 }
 

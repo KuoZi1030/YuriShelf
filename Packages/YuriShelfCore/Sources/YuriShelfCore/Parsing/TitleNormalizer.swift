@@ -36,6 +36,7 @@ public enum TitleNormalizer {
         (#"[【\[（(]\s*首刷書盒版\s*[】\]）)]"#, "首刷書盒版"),
         (#"[【\[（(]\s*首刷\s*[】\]）)]"#, "首刷"),
         (#"[【\[（(]\s*特裝版\s*[】\]）)]"#, "特裝版"),
+        (#"[【\[（(]\s*特典版\s*[】\]）)]"#, "特典版"),
         (#"[【\[（(]\s*限定版\s*[】\]）)]"#, "限定版"),
         (#"[【\[（(]\s*豪華特裝版\s*[】\]）)]"#, "豪華特裝版"),
         (#"[【\[（(]\s*愛藏版\s*[】\]）)]"#, "愛藏版"),
@@ -50,6 +51,7 @@ public enum TitleNormalizer {
         (#"\s*首刷特別版\s*"#, "首刷特別版"),
         (#"\s*豪華特裝版\s*"#, "豪華特裝版"),
         (#"\s*特裝版\s*"#, "特裝版"),
+        (#"\s*特典版\s*"#, "特典版"),
         (#"\s*限定版\s*"#, "限定版"),
         (#"\s*愛藏版\s*"#, "愛藏版"),
         (#"\s*典藏版\s*"#, "典藏版"),
@@ -114,8 +116,8 @@ public enum TitleNormalizer {
             }
         }
 
-        // 移除書店附加贈品／促銷括號（如【首刷附贈...】、【拆封不可退】）
-        if let promoRegex = try? NSRegularExpression(pattern: #"【[^】]*(拆封|贈品|預購|博客來|金石堂|墊腳石)[^】]*】"#) {
+        // 移除書店附加贈品／促銷括號（如【首刷附贈...】、【首刷贈特典卡】、【拆封不可退】）
+        if let promoRegex = try? NSRegularExpression(pattern: #"【[^】]*(拆封|贈品|預購|博客來|金石堂|墊腳石|首刷贈|特典卡)[^】]*】"#) {
             let range = NSRange(working.startIndex..<working.endIndex, in: working)
             working = promoRegex.stringByReplacingMatches(in: working, options: [], range: range, withTemplate: " ")
         }
@@ -144,6 +146,16 @@ public enum TitleNormalizer {
         // 4. 提取集數（同時保留副標題）
         let (titleWithoutVolume, volume) = extractVolume(from: working)
         working = titleWithoutVolume
+
+        // 清理集數拆掉後殘留的無括號尾隨「完」或「END」（如「心上人的妹妹（３）完」「...奪走了（４）完」）
+        if !volume.isEmpty,
+           let bareCompleteRegex = try? NSRegularExpression(pattern: #"(?i)\s*(?:完|END)\s*$"#) {
+            let range = NSRange(working.startIndex..<working.endIndex, in: working)
+            if bareCompleteRegex.firstMatch(in: working, options: [], range: range) != nil {
+                hasCompleteTag = true
+                working = bareCompleteRegex.stringByReplacingMatches(in: working, options: [], range: range, withTemplate: "")
+            }
+        }
 
         // 再次清理拆掉集數後露出的尾隨「首刷」標記（如「安達與島村(13)首刷」拆完集數後剩下「安達與島村首刷」）
         if let trailingFirstPrintRegex = try? NSRegularExpression(pattern: #"\s*首刷\s*$"#) {
@@ -304,8 +316,8 @@ public enum TitleNormalizer {
             }
         }
 
-        // Pattern E: 尾隨空白 + 上／中／下
-        if let regex = try? NSRegularExpression(pattern: #"[\s　]+(上|中|下|全)\s*$"#) {
+        // Pattern E: 尾隨空白或連字號 + 上／中／下／全（如「摯友好像有了心上人-全」）
+        if let regex = try? NSRegularExpression(pattern: #"[\s　\-－]+(上|中|下|全)\s*$"#) {
             let range = NSRange(text.startIndex..<text.endIndex, in: text)
             if let match = regex.firstMatch(in: text, options: [], range: range),
                let fullRange = Range(match.range, in: text),

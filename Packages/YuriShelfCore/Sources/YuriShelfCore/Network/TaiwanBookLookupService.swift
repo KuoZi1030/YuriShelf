@@ -33,6 +33,17 @@ public final class TaiwanBookLookupService: Sendable {
 
         var merged = mergeTaiwanPrimary(isbn: isbn, tcsb: tcsbRes, kingstone: ksRes)
 
+        // 若封面來自金石堂，先做 HEAD 驗證攔截 HTTP 403 死圖，讓後續角川／三民備援可順利補圖
+        if var current = merged,
+           tcsbRes?.coverURL == nil,
+           let ksCover = current.coverURL,
+           ksCover.contains("assets.kingstone.com.tw"),
+           let url = URL(string: ksCover),
+           !(await http.isReachableImage(url: url)) {
+            current.coverURL = nil
+            merged = current
+        }
+
         // 第三、四順位：若尚未找到，或缺少封面／定價，或為台灣角川且墊腳石未提供封面 → 補查三民與台灣角川官網
         let isKadokawa = (merged?.publisher.contains("角川") == true) || isbn.hasPrefix("9786264") || isbn.hasPrefix("9786263") || isbn.hasPrefix("9789865")
         let needsKadokawa = (merged == nil)
@@ -301,10 +312,19 @@ public final class TaiwanBookLookupService: Sendable {
         }
 
         if let ksDetail = await kingstone.lookupByTitle(title: title, volume: volume, kind: kind) {
-            // 若金石堂拿到了 ISBN 但沒有定價或封面，順便向墊腳石補齊
-            if !ksDetail.isbn.isEmpty && (ksDetail.price == nil || ksDetail.coverURL == nil) {
-                if let tcsbRes = await tcsb.lookup(isbn: ksDetail.isbn) {
-                    var merged = ksDetail
+            var merged = ksDetail
+            // 驗證金石堂封面網址是否真的可下載（攔截 HTTP 403 死圖）
+            if let ksCover = merged.coverURL,
+               ksCover.contains("assets.kingstone.com.tw"),
+               let coverURLObj = URL(string: ksCover) {
+                let reachable = await http.isReachableImage(url: coverURLObj)
+                if !reachable {
+                    merged.coverURL = nil
+                }
+            }
+            // 若金石堂拿到了 ISBN 但缺定價／封面／簡介，向墊腳石補齊
+            if !merged.isbn.isEmpty && (merged.price == nil || merged.coverURL == nil || merged.description == nil) {
+                if let tcsbRes = await tcsb.lookup(isbn: merged.isbn) {
                     if merged.price == nil, let p = tcsbRes.price {
                         merged.price = p
                         merged.priceNote = tcsbRes.priceNote
@@ -314,21 +334,69 @@ public final class TaiwanBookLookupService: Sendable {
                         merged.description = d
                         merged.descriptionSource = tcsbRes.descriptionSource
                     }
-                    return merged
                 }
             }
-            return ksDetail
+            // 若仍缺封面（例如金石堂為 restricted.jpg / 403 死圖且墊腳石查不到該集 ISBN），用書名（含主標備援）從墊腳石補同系列封面
+            if merged.coverURL == nil {
+                if let coverHit = await findTcsbCoverMatch(for: title) {
+                    merged.coverURL = coverHit.coverURL
+                    if merged.isbn.isEmpty && !coverHit.isbn.isEmpty {
+                        merged.isbn = coverHit.isbn
+                    }
+                }
+            }
+            if merged.coverURL == nil && !merged.isbn.isEmpty {
+                merged.coverURL = await sanmin.fetchCoverBackup(isbn: merged.isbn)
+            }
+            return merged
         }
 
-        let cleanTitle = EbookCleaner.clean(title).trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanTitle = EbookCleaner.clean(title)
+            .replacingOccurrences(of: #"(?i)\s*(?:完|END)\s*$"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanTitle.isEmpty else { return nil }
         let query = (volume?.isEmpty == false) ? "\(cleanTitle) \(volume!)" : cleanTitle
         let normTarget = DuplicateDetector.normalizeForMatch(cleanTitle)
         let tcsbHits = await tcsb.search(keyword: query)
-        return tcsbHits.first { hit in
+        if let direct = tcsbHits.first(where: { hit in
             let normHit = DuplicateDetector.normalizeForMatch(hit.series)
             return normHit == normTarget || normHit.contains(normTarget) || normTarget.contains(normHit)
+        }) {
+            return direct
         }
+        return await findTcsbCoverMatch(for: cleanTitle)
+    }
+
+    /// 用完整書名與前段主標題備援搜尋墊腳石，精準比對同系列可用封面（解決全形 `～` 或長副標導致墊腳石查無結果的問題）。
+    private func findTcsbCoverMatch(for rawTitle: String) async -> BookLookupResult? {
+        let cleanTitle = EbookCleaner.clean(rawTitle)
+            .replacingOccurrences(of: #"(?i)\s*(?:完|END)\s*$"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let normTarget = DuplicateDetector.normalizeForMatch(cleanTitle)
+        guard normTarget.count >= 2 else { return nil }
+
+        var queries = [cleanTitle]
+        let separators = CharacterSet(charactersIn: "，,：:～~！!。？?　")
+        if let firstClause = cleanTitle.components(separatedBy: separators).first?.trimmingCharacters(in: .whitespacesAndNewlines),
+           firstClause.count >= 4,
+           firstClause != cleanTitle {
+            queries.append(firstClause)
+        }
+
+        for q in queries {
+            let hits = await tcsb.search(keyword: q)
+            if let matched = hits.first(where: { hit in
+                guard let cover = hit.coverURL, !cover.isEmpty else { return false }
+                let normHit = DuplicateDetector.normalizeForMatch(hit.series)
+                if normHit == normTarget { return true }
+                if normTarget.count >= 4 && (normHit.hasPrefix(normTarget) || normTarget.hasPrefix(normHit)) { return true }
+                let normQ = DuplicateDetector.normalizeForMatch(q)
+                return normQ.count >= 5 && normHit.hasPrefix(normQ) && normTarget.hasPrefix(normQ)
+            }) {
+                return matched
+            }
+        }
+        return nil
     }
 
     // MARK: - 4. latestVolumes (小說與漫畫分開查證台版最新集數，查不到不寫入)
@@ -516,26 +584,46 @@ public final class TaiwanBookLookupService: Sendable {
             return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
         }
 
-        // 對金石堂 (限) 遮蔽封面（restricted.jpg）或缺少封面的作品，分批以墊腳石精準比對補抓封面（同時回填 ISBN 與原價）
+        // 第一步：快速併發 HEAD 驗證金石堂封面網址，攔截回傳 HTTP 403/404 的死圖，讓後續墊腳石補圖接手
+        let ksCoverIndices = items.indices.filter {
+            items[$0].coverURL?.contains("assets.kingstone.com.tw/book/images/product/") == true
+        }
+        if !ksCoverIndices.isEmpty {
+            let httpRef = self.http
+            let checkBatchSize = 16
+            for batchStart in stride(from: 0, to: ksCoverIndices.count, by: checkBatchSize) {
+                let batch = ksCoverIndices[batchStart..<min(batchStart + checkBatchSize, ksCoverIndices.count)]
+                let deadIndices: [Int] = await withTaskGroup(of: (Int, Bool).self) { group in
+                    for idx in batch {
+                        guard let raw = items[idx].coverURL, let url = URL(string: raw) else { continue }
+                        group.addTask {
+                            let ok = await httpRef.isReachableImage(url: url)
+                            return (idx, ok)
+                        }
+                    }
+                    var dead: [Int] = []
+                    for await (idx, ok) in group {
+                        if !ok { dead.append(idx) }
+                    }
+                    return dead
+                }
+                for idx in deadIndices {
+                    items[idx].coverURL = nil
+                }
+            }
+        }
+
+        // 第二步：對金石堂 (限) 遮蔽封面（restricted.jpg）或死圖（403）的作品，分批以墊腳石精準比對補抓封面（同時回填 ISBN 與原價）
         let missingCoverIndices = items.indices.filter { items[$0].coverURL == nil }
         if !missingCoverIndices.isEmpty {
-            let tcsbRef = self.tcsb
             let batchSize = 8
             for batchStart in stride(from: 0, to: missingCoverIndices.count, by: batchSize) {
                 let batch = missingCoverIndices[batchStart..<min(batchStart + batchSize, missingCoverIndices.count)]
                 let enriched: [(Int, BookLookupResult)] = await withTaskGroup(of: (Int, BookLookupResult?).self) { group in
                     for idx in batch {
                         let targetTitle = items[idx].series
-                        let normTarget = DuplicateDetector.normalizeForMatch(targetTitle)
                         group.addTask {
-                            guard normTarget.count >= 2 else { return (idx, nil) }
-                            let hits = await tcsbRef.search(keyword: targetTitle)
-                            let matched = hits.first { hit in
-                                guard let cover = hit.coverURL, !cover.isEmpty else { return false }
-                                let normHit = DuplicateDetector.normalizeForMatch(hit.series)
-                                return normHit == normTarget
-                                    || (normTarget.count >= 4 && (normHit.hasPrefix(normTarget) || normTarget.hasPrefix(normHit)))
-                            }
+                            let matched = await self.findTcsbCoverMatch(for: targetTitle)
                             return (idx, matched)
                         }
                     }
