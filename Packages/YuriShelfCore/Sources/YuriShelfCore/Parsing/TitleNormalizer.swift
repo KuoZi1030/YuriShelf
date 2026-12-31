@@ -276,6 +276,22 @@ public enum TitleNormalizer {
             }
         }
 
+        // Pattern D2: 中日文緊接尾隨 1–2 位集數（如金石堂常見的「輕鬆百合09」「輕鬆百合12」）
+        if let regex = try? NSRegularExpression(pattern: #"(?<=[\p{Han}\p{Hiragana}\p{Katakana}])0*(\d{1,2})\s*$"#) {
+            let range = NSRange(text.startIndex..<text.endIndex, in: text)
+            if let match = regex.firstMatch(in: text, options: [], range: range),
+               let fullRange = Range(match.range, in: text),
+               let numRange = Range(match.range(at: 1), in: text) {
+                let rawNum = String(text[numRange])
+                if let numeric = Int(rawNum), numeric >= 1 && numeric <= 99 {
+                    let vol = normalizeNumericVolume(rawNum)
+                    var cleaned = text
+                    cleaned.replaceSubrange(fullRange, with: "")
+                    return (cleaned, vol)
+                }
+            }
+        }
+
         // Pattern E: 尾隨空白 + 上／中／下
         if let regex = try? NSRegularExpression(pattern: #"[\s　]+(上|中|下|全)\s*$"#) {
             let range = NSRange(text.startIndex..<text.endIndex, in: text)
