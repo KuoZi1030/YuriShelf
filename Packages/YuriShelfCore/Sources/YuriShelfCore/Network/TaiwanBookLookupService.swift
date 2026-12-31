@@ -177,30 +177,9 @@ public final class TaiwanBookLookupService: Sendable {
         async let ksTask = kingstone.search(keyword: trimmed, maxResults: 24)
         let (tcsbItems, ksItems) = await (tcsbTask, ksTask)
 
-        var deduped: [String: BookLookupResult] = [:]
-        for item in tcsbItems + ksItems {
-            let key = item.isbn.isEmpty
-                ? "\(DuplicateDetector.normalizeForMatch(item.series))|\(item.volume)|\(item.kind.rawValue)"
-                : item.isbn
-            if var existing = deduped[key] {
-                if existing.author.isEmpty { existing.author = item.author }
-                if existing.publisher.isEmpty { existing.publisher = item.publisher }
-                if existing.coverURL == nil { existing.coverURL = item.coverURL }
-                if existing.price == nil || existing.priceNote != nil, item.price != nil, item.priceNote == nil {
-                    existing.price = item.price
-                    existing.priceNote = nil
-                }
-                if !existing.kind.isKnown { existing.kind = item.kind }
-                if !existing.source.contains(item.source) {
-                    existing.source += " / \(item.source)"
-                }
-                deduped[key] = existing
-            } else {
-                deduped[key] = item
-            }
-        }
+        let merged = Self.mergeSearchResults(tcsbItems + ksItems)
 
-        let tagged = deduped.values.map { item -> BookLookupResult in
+        let tagged = merged.map { item -> BookLookupResult in
             var copy = item
             copy.isAlreadyOwned = DuplicateDetector.findDuplicate(
                 isbn: copy.isbn, series: copy.series, volume: copy.volume, kind: copy.kind, in: ownedBooks
@@ -209,6 +188,80 @@ public final class TaiwanBookLookupService: Sendable {
         }
 
         return VolumeSorter.sortLookupResults(tagged)
+    }
+
+    /// 智慧合併來自墊腳石（含 ISBN／原價／封面）與金石堂（含作者／出版社／類型）的同一本書搜尋結果：
+    /// - 嚴格隔離小說與漫畫、區分特裝版／首刷限定版與普通版
+    /// - 優先保留原價定價（`priceNote == nil`），絕不用折扣售價覆蓋原價
+    public static func mergeSearchResults(_ items: [BookLookupResult]) -> [BookLookupResult] {
+        var merged: [BookLookupResult] = []
+
+        func canonicalEdition(_ raw: String?) -> String {
+            let trimmed = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty || trimmed == "限" || trimmed == "完" || trimmed == "限・完" {
+                return ""
+            }
+            return trimmed
+        }
+
+        func isSameVolume(_ a: String, _ b: String) -> Bool {
+            let ka = VolumeSortKey(volume: a)
+            let kb = VolumeSortKey(volume: b)
+            if ka.category == 0 && kb.category == 0 {
+                return ka.numericValue == kb.numericValue
+            }
+            return ka.text == kb.text
+        }
+
+        func isSameBook(_ lhs: BookLookupResult, _ rhs: BookLookupResult) -> Bool {
+            if !lhs.isbn.isEmpty && !rhs.isbn.isEmpty && lhs.isbn == rhs.isbn {
+                return true
+            }
+            let s1 = DuplicateDetector.normalizeForMatch(lhs.series)
+            let s2 = DuplicateDetector.normalizeForMatch(rhs.series)
+            guard !s1.isEmpty && s1 == s2 else { return false }
+            guard isSameVolume(lhs.volume, rhs.volume) else { return false }
+            // 小說與漫畫若兩邊皆明確不同，絕不可合併
+            if lhs.kind.isKnown && rhs.kind.isKnown && lhs.kind != rhs.kind {
+                return false
+            }
+            // 特裝版／首刷限定版等與普通版維持分開，避免不同版本與價格混淆
+            if canonicalEdition(lhs.edition) != canonicalEdition(rhs.edition) {
+                return false
+            }
+            return true
+        }
+
+        for item in items {
+            if let idx = merged.firstIndex(where: { isSameBook($0, item) }) {
+                var existing = merged[idx]
+                if existing.isbn.isEmpty && !item.isbn.isEmpty { existing.isbn = item.isbn }
+                if existing.author.isEmpty && !item.author.isEmpty { existing.author = item.author }
+                if existing.publisher.isEmpty && !item.publisher.isEmpty { existing.publisher = item.publisher }
+                if existing.coverURL == nil, let cover = item.coverURL { existing.coverURL = cover }
+                if !existing.kind.isKnown && item.kind.isKnown { existing.kind = item.kind }
+                if existing.description == nil, let desc = item.description {
+                    existing.description = desc
+                    existing.descriptionSource = item.descriptionSource
+                }
+                // 優先保留原價定價（priceNote == nil），僅在沒有原價時補上售價
+                if let incomingPrice = item.price {
+                    let existingHasRegular = (existing.price != nil && existing.priceNote == nil)
+                    let incomingIsRegular = (item.priceNote == nil)
+                    if !existingHasRegular && (incomingIsRegular || existing.price == nil) {
+                        existing.price = incomingPrice
+                        existing.priceNote = item.priceNote
+                    }
+                }
+                if !item.source.isEmpty && !existing.source.contains(item.source) {
+                    existing.source = existing.source.isEmpty ? item.source : "\(existing.source) / \(item.source)"
+                }
+                merged[idx] = existing
+            } else {
+                merged.append(item)
+            }
+        }
+        return merged
     }
 
     // MARK: - 3. findVolume (補齊缺集的封面／定價／ISBN)
