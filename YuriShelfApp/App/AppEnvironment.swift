@@ -22,6 +22,58 @@ final class AppEnvironment: ObservableObject {
         case coverWall = "coverWall"
     }
 
+    struct BookshelfDisplayOptions: Equatable, Codable {
+        var showKindTag: Bool = true
+        var showAuthor: Bool = true
+        var showPublisher: Bool = true
+        var showEdition: Bool = true
+        var showEditionBadge: Bool = true
+        var showISBN: Bool = false
+        var showPrice: Bool = false
+        var coverWallColumns: Int = 3
+
+        init(
+            showKindTag: Bool = true,
+            showAuthor: Bool = true,
+            showPublisher: Bool = true,
+            showEdition: Bool = true,
+            showEditionBadge: Bool = true,
+            showISBN: Bool = false,
+            showPrice: Bool = false,
+            coverWallColumns: Int = 3
+        ) {
+            self.showKindTag = showKindTag
+            self.showAuthor = showAuthor
+            self.showPublisher = showPublisher
+            self.showEdition = showEdition
+            self.showEditionBadge = showEditionBadge
+            self.showISBN = showISBN
+            self.showPrice = showPrice
+            self.coverWallColumns = min(max(coverWallColumns, 2), 4)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case showKindTag, showAuthor, showPublisher, showEdition, showEditionBadge, showISBN, showPrice, coverWallColumns
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            showKindTag = try c.decodeIfPresent(Bool.self, forKey: .showKindTag) ?? true
+            showAuthor = try c.decodeIfPresent(Bool.self, forKey: .showAuthor) ?? true
+            showPublisher = try c.decodeIfPresent(Bool.self, forKey: .showPublisher) ?? true
+            showEdition = try c.decodeIfPresent(Bool.self, forKey: .showEdition) ?? true
+            showEditionBadge = try c.decodeIfPresent(Bool.self, forKey: .showEditionBadge) ?? true
+            showISBN = try c.decodeIfPresent(Bool.self, forKey: .showISBN) ?? false
+            showPrice = try c.decodeIfPresent(Bool.self, forKey: .showPrice) ?? false
+            let cols = try c.decodeIfPresent(Int.self, forKey: .coverWallColumns) ?? 3
+            coverWallColumns = min(max(cols, 2), 4)
+        }
+
+        var isCustomized: Bool {
+            self != BookshelfDisplayOptions()
+        }
+    }
+
     struct BatchFeedback: Identifiable, Equatable {
         enum Kind: Equatable {
             case success
@@ -65,6 +117,18 @@ final class AppEnvironment: ObservableObject {
     @Published var layoutMode: ShelfLayoutMode {
         didSet { UserDefaults.standard.set(layoutMode.rawValue, forKey: "yuri.layoutMode") }
     }
+    @Published var bookshelfDisplayOptions: BookshelfDisplayOptions {
+        didSet {
+            if let data = try? JSONEncoder().encode(bookshelfDisplayOptions) {
+                UserDefaults.standard.set(data, forKey: "yuri.bookshelfDisplayOptions")
+            }
+        }
+    }
+    @Published var collapsedSeriesKeys: Set<String> {
+        didSet {
+            UserDefaults.standard.set(Array(collapsedSeriesKeys).sorted(), forKey: "yuri.collapsedSeriesKeys")
+        }
+    }
 
     // 搜尋與篩選狀態（重新整理時保留）
     @Published var filterCriteria = LibraryFilterCriteria()
@@ -91,6 +155,17 @@ final class AppEnvironment: ObservableObject {
         let savedLayout = UserDefaults.standard.string(forKey: "yuri.layoutMode") ?? ShelfLayoutMode.list.rawValue
         self.groupingMode = ShelfGroupingMode(rawValue: savedGrouping) ?? .all
         self.layoutMode = ShelfLayoutMode(rawValue: savedLayout) ?? .list
+        if let rawData = UserDefaults.standard.data(forKey: "yuri.bookshelfDisplayOptions"),
+           let decoded = try? JSONDecoder().decode(BookshelfDisplayOptions.self, from: rawData) {
+            self.bookshelfDisplayOptions = decoded
+        } else {
+            self.bookshelfDisplayOptions = BookshelfDisplayOptions()
+        }
+        if let savedCollapsed = UserDefaults.standard.stringArray(forKey: "yuri.collapsedSeriesKeys") {
+            self.collapsedSeriesKeys = Set(savedCollapsed)
+        } else {
+            self.collapsedSeriesKeys = []
+        }
 
         reloadFromDisk()
     }
@@ -548,5 +623,51 @@ final class AppEnvironment: ObservableObject {
                 statusToast = nil
             }
         }
+    }
+
+    // MARK: - Series Collapse / Expand
+
+    func toggleSeriesCollapsed(_ seriesID: String) {
+        if collapsedSeriesKeys.contains(seriesID) {
+            collapsedSeriesKeys.remove(seriesID)
+        } else {
+            collapsedSeriesKeys.insert(seriesID)
+        }
+    }
+
+    func collapseAllSeries(_ seriesIDs: [String]) {
+        collapsedSeriesKeys.formUnion(seriesIDs)
+    }
+
+    func expandAllSeries() {
+        collapsedSeriesKeys.removeAll()
+    }
+
+    // MARK: - Full Backup & Restore
+
+    var localCoverCount: Int {
+        repository.countLocalCovers()
+    }
+
+    func exportBackupArchiveData() throws -> Data {
+        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.4.0"
+        return try repository.exportBackupArchive(appVersion: appVersion)
+    }
+
+    func previewBackupArchive(from data: Data) throws -> LibraryBackupArchive {
+        try repository.previewBackupArchive(from: data)
+    }
+
+    @discardableResult
+    func restoreBackupArchive(from data: Data, mode: BackupRestoreMode) throws -> BackupRestoreReport {
+        let report = try repository.restoreBackupArchive(from: data, mode: mode)
+        reloadFromDisk()
+        for book in books + toBuyItems {
+            if let coverPath = book.coverPath, !coverPath.isEmpty {
+                CoverImageCache.shared.removeImage(forKey: "local:\(coverPath)")
+            }
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        return report
     }
 }

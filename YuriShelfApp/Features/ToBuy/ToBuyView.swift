@@ -30,6 +30,7 @@ struct ToBuyView: View {
     @State private var editingToBuyItem: Book?
     @State private var deletingToBuyItem: Book?
     @State private var completingIDs: Set<UUID> = []
+    @State private var activeSwipeRowID: UUID?
 
     private var estimatedToBuyTotal: Int {
         env.toBuyItems.compactMap(\.price).reduce(0, +)
@@ -140,11 +141,44 @@ struct ToBuyView: View {
             } else {
                 LazyVStack(spacing: 10) {
                     ForEach(env.toBuyItems) { item in
-                        toBuyRow(item)
-                            .transition(.asymmetric(
-                                insertion: .opacity.combined(with: .move(edge: .top)),
-                                removal: .opacity.combined(with: .scale(scale: 0.94))
-                            ))
+                        YuriSwipeRow(
+                            rowID: item.id,
+                            activeRowID: $activeSwipeRowID,
+                            isDisabled: completingIDs.contains(item.id),
+                            reduceMotion: reduceMotion,
+                            leadingAction: YuriSwipeAction(
+                                title: "移入書架",
+                                systemImage: "checkmark.circle.fill",
+                                tint: YuriTheme.accent,
+                                foreground: YuriTheme.background
+                            ) {
+                                completeAndMoveToBookshelf(item)
+                            },
+                            trailingActions: [
+                                YuriSwipeAction(
+                                    title: "編輯",
+                                    systemImage: "pencil",
+                                    tint: YuriTheme.surfaceElevated,
+                                    foreground: YuriTheme.textPrimary
+                                ) {
+                                    editingToBuyItem = item
+                                },
+                                YuriSwipeAction(
+                                    title: "刪除",
+                                    systemImage: "trash",
+                                    tint: YuriTheme.danger,
+                                    foreground: Color.white
+                                ) {
+                                    deletingToBuyItem = item
+                                }
+                            ]
+                        ) {
+                            toBuyRow(item)
+                        }
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .move(edge: .top)),
+                            removal: .opacity.combined(with: .scale(scale: 0.94))
+                        ))
                     }
                 }
             }
@@ -195,6 +229,13 @@ struct ToBuyView: View {
             )
             .frame(width: 48, height: 72)
             .shadow(color: .black.opacity(0.32), radius: 4, y: 2)
+            .overlay(alignment: .topTrailing) {
+                if env.bookshelfDisplayOptions.showEditionBadge,
+                   let badge = EditionBadgeFormatter.shortLabel(for: item.edition, compact: true) {
+                    EditionCornerBadge(text: badge, compact: true)
+                        .padding(3)
+                }
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {
@@ -275,6 +316,12 @@ struct ToBuyView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard !isCompleting else { return }
+            if activeSwipeRowID != nil {
+                withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                    activeSwipeRowID = nil
+                }
+                return
+            }
             buyTarget = BuySheetTarget(
                 title: item.title,
                 volume: item.volume.isEmpty ? nil : item.volume,

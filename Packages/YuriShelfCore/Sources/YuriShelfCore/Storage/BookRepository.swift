@@ -478,6 +478,22 @@ public final class BookRepository: @unchecked Sendable {
         ])
     }
 
+    internal func applyRestoredRecords(books: [Book], toBuyItems: [Book], mode: BackupRestoreMode) throws {
+        try db.withTransaction { conn in
+            if mode == .replace {
+                try conn.run("DELETE FROM books;")
+                try conn.run("DELETE FROM to_buy_items;")
+            }
+            for book in books {
+                try insertOrReplace(book, on: conn)
+            }
+            for item in toBuyItems {
+                try insertOrReplaceToBuy(item, on: conn)
+            }
+        }
+        try syncWidgetSnapshot()
+    }
+
     // MARK: - Cover Local Cache (uploadCover / removeCover)
 
     public func saveCoverData(_ data: Data, for bookID: UUID) throws -> String {
