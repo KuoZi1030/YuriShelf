@@ -8,7 +8,8 @@ import YuriShelfCore
 final class AppEnvironment: ObservableObject {
     enum MainTab: String, CaseIterable {
         case bookshelf = "書架"
-        case toBuy = "待買"
+        case toBuy = "待買清單"
+        case purchaseCheck = "購買檢查"
     }
 
     enum ShelfGroupingMode: String {
@@ -19,6 +20,12 @@ final class AppEnvironment: ObservableObject {
     enum ShelfLayoutMode: String {
         case list = "list"
         case coverWall = "coverWall"
+        case rotating = "rotating"
+    }
+
+    enum RotatingShelfEngine: String, CaseIterable {
+        case sceneKit3D = "sceneKit3D"
+        case swiftUI25D = "swiftUI25D"
     }
 
     struct BatchFeedback: Identifiable, Equatable {
@@ -46,20 +53,32 @@ final class AppEnvironment: ObservableObject {
         }
     }
     @Published var books: [Book] = []
+    @Published var toBuyItems: [Book] = []
     @Published var seriesLatest: [SeriesLatest] = []
     @Published var discoverItems: [DiscoverItem] = []
+    @Published var lastMovedToBookshelf: Book?
+    private var lastMovedToastToken: UUID?
 
     // 批量管理模式狀態
     @Published var isBatchManaging = false
     @Published var selectedBookIDs: Set<UUID> = []
     @Published var batchFeedback: BatchFeedback?
 
-    // 持久化記憶使用者選擇的清單／封面牆與分組模式（下拉重新整理時保留）
+    // 持久化記憶使用者選擇的清單／封面牆／旋轉書架與分組模式（下拉重新整理時保留）
     @Published var groupingMode: ShelfGroupingMode {
         didSet { UserDefaults.standard.set(groupingMode.rawValue, forKey: "yuri.groupingMode") }
     }
     @Published var layoutMode: ShelfLayoutMode {
         didSet { UserDefaults.standard.set(layoutMode.rawValue, forKey: "yuri.layoutMode") }
+    }
+    @Published var rotatingEngine: RotatingShelfEngine {
+        didSet { UserDefaults.standard.set(rotatingEngine.rawValue, forKey: "yuri.rotatingEngine") }
+    }
+    @Published var rotatingDisplayLimit: RotatingShelfDisplayLimit {
+        didSet { UserDefaults.standard.set(rotatingDisplayLimit.rawValue, forKey: "yuri.rotatingDisplayLimit") }
+    }
+    @Published var rotatingRepeatFill: Bool {
+        didSet { UserDefaults.standard.set(rotatingRepeatFill, forKey: "yuri.rotatingRepeatFill") }
     }
 
     // 搜尋與篩選狀態（重新整理時保留）
@@ -85,8 +104,13 @@ final class AppEnvironment: ObservableObject {
 
         let savedGrouping = UserDefaults.standard.string(forKey: "yuri.groupingMode") ?? ShelfGroupingMode.all.rawValue
         let savedLayout = UserDefaults.standard.string(forKey: "yuri.layoutMode") ?? ShelfLayoutMode.list.rawValue
+        let savedEngine = UserDefaults.standard.string(forKey: "yuri.rotatingEngine") ?? RotatingShelfEngine.sceneKit3D.rawValue
+        let savedLimit = UserDefaults.standard.string(forKey: "yuri.rotatingDisplayLimit") ?? RotatingShelfDisplayLimit.ten.rawValue
         self.groupingMode = ShelfGroupingMode(rawValue: savedGrouping) ?? .all
         self.layoutMode = ShelfLayoutMode(rawValue: savedLayout) ?? .list
+        self.rotatingEngine = RotatingShelfEngine(rawValue: savedEngine) ?? .sceneKit3D
+        self.rotatingDisplayLimit = RotatingShelfDisplayLimit(rawValue: savedLimit) ?? .ten
+        self.rotatingRepeatFill = UserDefaults.standard.object(forKey: "yuri.rotatingRepeatFill") as? Bool ?? true
 
         reloadFromDisk()
     }
@@ -142,6 +166,7 @@ final class AppEnvironment: ObservableObject {
 
     func reloadFromDisk() {
         books = (try? repository.listBooks()) ?? []
+        toBuyItems = (try? repository.listToBuyItems()) ?? []
         seriesLatest = (try? repository.listSeriesLatest()) ?? []
         discoverItems = (try? repository.listDiscoverItems()) ?? []
         let validIDs = Set(books.map(\.id))
@@ -162,12 +187,6 @@ final class AppEnvironment: ObservableObject {
         if updated > 0 {
             reloadFromDisk()
             WidgetCenter.shared.reloadAllTimelines()
-        }
-
-        // 週一自動更新市面百合作品
-        let lastRefresh = try? repository.lastDiscoverRefreshDate()
-        if TaiwanBookLookupService.shouldAutoRefreshDiscover(lastRefreshed: lastRefresh) {
-            await refreshDiscoverItems(force: true)
         }
     }
 
@@ -230,6 +249,93 @@ final class AppEnvironment: ObservableObject {
         try? repository.deleteBook(id: book.id)
         reloadFromDisk()
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    // MARK: - To-Buy Wishlist Actions
+
+    @discardableResult
+    func addToBuyItem(_ book: Book, coverImageData: Data? = nil) async -> Book {
+        var toSave = book
+        if let coverImageData, let filename = try? repository.saveCoverData(coverImageData, for: toSave.id) {
+            toSave.coverPath = filename
+        }
+        var saved = (try? repository.addToBuyItem(toSave)) ?? toSave
+        reloadFromDisk()
+
+        // 若有遠端封面尚未快取至本地，背景下載快取讓離線與移入書架後也能零延遲顯示
+        if saved.coverPath == nil,
+           let urlStr = saved.coverURL,
+           let url = URL(string: urlStr),
+           let resp = try? await lookupService.http.get(url: url),
+           resp.statusCode == 200,
+           !resp.data.isEmpty,
+           let filename = try? repository.saveCoverData(resp.data, for: saved.id) {
+            saved.coverPath = filename
+            _ = try? repository.updateToBuyItem(saved)
+            reloadFromDisk()
+        }
+        return saved
+    }
+
+    func updateToBuyItem(_ book: Book, newCoverData: Data? = nil, removeCover: Bool = false) async {
+        var toUpdate = book
+        if removeCover {
+            if let oldPath = toUpdate.coverPath, !oldPath.isEmpty {
+                CoverImageCache.shared.removeImage(forKey: "local:\(oldPath)")
+            }
+            repository.removeCoverFile(filename: toUpdate.coverPath)
+            toUpdate.coverPath = nil
+            toUpdate.coverURL = nil
+        } else if let newCoverData, let filename = try? repository.saveCoverData(newCoverData, for: toUpdate.id) {
+            CoverImageCache.shared.removeImage(forKey: "local:\(filename)")
+            toUpdate.coverPath = filename
+        }
+        _ = try? repository.updateToBuyItem(toUpdate)
+        reloadFromDisk()
+    }
+
+    func deleteToBuyItem(_ book: Book) {
+        if let oldPath = book.coverPath, !oldPath.isEmpty {
+            CoverImageCache.shared.removeImage(forKey: "local:\(oldPath)")
+        }
+        try? repository.deleteToBuyItem(id: book.id)
+        reloadFromDisk()
+    }
+
+    /// 勾選待買書籍 → 消除並原子移入「我的書架」，附帶 4 秒防誤觸復原機會。
+    @discardableResult
+    func moveToBuyItemToBookshelf(_ book: Book) -> Book? {
+        guard let moved = try? repository.moveToBuyItemToBookshelf(id: book.id) else {
+            return nil
+        }
+        reloadFromDisk()
+        WidgetCenter.shared.reloadAllTimelines()
+
+        let token = UUID()
+        lastMovedToastToken = token
+        lastMovedToBookshelf = moved
+        Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if lastMovedToastToken == token {
+                lastMovedToBookshelf = nil
+                lastMovedToastToken = nil
+            }
+        }
+        return moved
+    }
+
+    func undoLastMoveToBookshelf() {
+        guard let moved = lastMovedToBookshelf else { return }
+        try? repository.undoMoveToBuyItemToBookshelf(book: moved)
+        lastMovedToBookshelf = nil
+        lastMovedToastToken = nil
+        reloadFromDisk()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func dismissLastMovedToast() {
+        lastMovedToBookshelf = nil
+        lastMovedToastToken = nil
     }
 
     // MARK: - Batch Management Actions

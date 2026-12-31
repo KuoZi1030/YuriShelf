@@ -133,6 +133,9 @@ struct TitleNormalizerTests {
         #expect(NonBookFilter.isNonBook(title: "1000片拼圖(直向)-莉可麗絲A款(綜)"))
         #expect(NonBookFilter.isNonBook(title: "志乃與戀(原作) 掛物壓克力立牌 A"))
         #expect(NonBookFilter.isNonBook(title: "我買下了與她的每週密會～以五千圓為藉口，共度兩人時光～(原作)雙面壓克力鑰匙圈"))
+        #expect(NonBookFilter.isNonBook(title: "靠死亡遊戲混飯吃。(原作) 全彩痛T (L)"))
+        #expect(NonBookFilter.isNonBook(title: "我在意的對象並不是男人(原作) 御守 B"))
+        #expect(NonBookFilter.isNonBook(title: "某商品", publisher: "角川精品"))
         #expect(!NonBookFilter.isNonBook(title: "安達與島村(13)首刷"))
         #expect(!NonBookFilter.isNonBook(title: "我買下了與她的每週密會(4)～以五千圓為藉口，共度兩人時光～"))
 

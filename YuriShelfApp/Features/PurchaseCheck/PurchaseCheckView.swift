@@ -8,6 +8,8 @@ import YuriShelfCore
 /// - 檢查過程不自動入庫；未擁有時提供「加入書庫」按鈕。
 /// - 擴大書目搜尋串接墊腳石／金石堂（附封面、定價、ISBN、來源），已有項標記「已有」，依集數由小到大排序。
 struct PurchaseCheckView: View {
+    var isEmbeddedTab: Bool = false
+
     @EnvironmentObject private var env: AppEnvironment
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -29,8 +31,28 @@ struct PurchaseCheckView: View {
     @State private var noticeMessage: String?
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
+        Group {
+            if isEmbeddedTab {
+                mainContent
+            } else {
+                NavigationStack {
+                    mainContent
+                        .navigationTitle("購買檢查")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button("關閉") { dismiss() }
+                                    .foregroundStyle(YuriTheme.textPrimary)
+                            }
+                        }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private var mainContent: some View {
+        VStack(spacing: 0) {
                 // 模式切換 + 拍照掃描入口
                 HStack(spacing: 8) {
                     ForEach(InputMode.allCases, id: \.self) { mode in
@@ -79,9 +101,11 @@ struct PurchaseCheckView: View {
                                     cameraAvailability = state
                                 }
                             )
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(YuriTheme.accent, lineWidth: 2)
-                                .frame(width: 260, height: 130)
+                            ScannerSpotlightOverlay(
+                                cutoutSize: CGSize(width: 260, height: 126),
+                                cornerRadius: 14,
+                                isSuccess: false
+                            )
                         } else {
                             VStack(spacing: 8) {
                                 Image(systemName: "camera.fill").foregroundStyle(YuriTheme.textTertiary)
@@ -164,18 +188,10 @@ struct PurchaseCheckView: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, isEmbeddedTab ? 104 : 24)
                 }
             }
             .background(YuriTheme.background)
-            .navigationTitle("購買檢查")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("關閉") { dismiss() }
-                        .foregroundStyle(YuriTheme.textPrimary)
-                }
-            }
             .sheet(isPresented: $showPhotoPicker) {
                 NativeCameraPhotoPicker { img in
                     Task {
@@ -195,8 +211,6 @@ struct PurchaseCheckView: View {
                 BookFormView(mode: .create(prefill: prefill))
                     .environmentObject(env)
             }
-        }
-        .preferredColorScheme(.dark)
     }
 
     // MARK: - Verdict Card (已經有了 / 還沒有這本 + 同系列已擁有與缺集)
@@ -213,7 +227,7 @@ struct PurchaseCheckView: View {
         let seriesBooks = matchingSeriesBooks(series: item.series, kind: item.kind)
         let ownedVolumes = Set(seriesBooks.compactMap(\.numericVolume)).sorted()
         let latestKnown = env.seriesLatest.first(where: {
-            DuplicateDetector.normalizeForMatch($0.series) == DuplicateDetector.normalizeForMatch(item.series)
+            DuplicateDetector.normalizeForMatch($0.seriesKey.series) == DuplicateDetector.normalizeForMatch(item.seriesKey.series)
                 && (!item.kind.isKnown || $0.kind == item.kind)
         })?.latestVolume
         let upper = max(ownedVolumes.max() ?? 0, latestKnown ?? 0)
@@ -386,10 +400,10 @@ struct PurchaseCheckView: View {
     }
 
     private func matchingSeriesBooks(series: String, kind: BookKind) -> [Book] {
-        let norm = DuplicateDetector.normalizeForMatch(series)
+        let norm = DuplicateDetector.normalizeForMatch(TitleNormalizer.canonicalSeriesForGrouping(series))
         guard !norm.isEmpty else { return [] }
         return env.books.filter { book in
-            let sameSeries = DuplicateDetector.normalizeForMatch(book.series) == norm
+            let sameSeries = DuplicateDetector.normalizeForMatch(book.seriesKey.series) == norm
             if !sameSeries { return false }
             if kind.isKnown && book.kind.isKnown {
                 return book.kind == kind

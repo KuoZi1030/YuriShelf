@@ -1,11 +1,11 @@
 import SwiftUI
+import UIKit
 import YuriShelfCore
 
-/// 規格 5.5 待買分頁：
-/// - 區塊一：缺集優先（小說／漫畫分開、含最新集數、區間合併如「缺第 1-3 集」、依缺集由小到大排序）。
-/// - 區塊二：市面百合作品（排除已擁有系列、支援漫畫／小說篩選、標示資料日期、支援擴大搜尋台灣書目）。
-/// - 點擊項目僅開啟「蝦皮找書」全站搜尋視窗（書名＋集數 / ISBN 切換，誠實標示庫存與價格以蝦皮頁面為準）。
-/// - 嚴禁六家商城站內搜尋連結；嚴禁放置購買檢查入口。
+/// 純淨版待買清單分頁：
+/// - 僅保留使用者「手動加入」或「掃描加入」的個人待買書籍（徹底移除市面清單與搜尋爬蟲區塊）。
+/// - 每本書左側提供空心圓點（○）：點一下勾選後以玫瑰粉打勾動畫消除並自動移入「我的書架」，附 4 秒復原提示。
+/// - 點擊書籍卡片可檢視內容簡介並一鍵「蝦皮找書」；若書架已有藏書，下方保留「缺集優先」自動偵測。
 struct ToBuyView: View {
     struct BuySheetTarget: Identifiable {
         let id = UUID()
@@ -26,81 +26,370 @@ struct ToBuyView: View {
     @EnvironmentObject private var env: AppEnvironment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var discoverKindFilter: BookKind? = nil
-    @State private var catalogQuery = ""
-    @State private var isSearchingMore = false
-    @State private var moreCatalogResults: [BookLookupResult] = []
     @State private var buyTarget: BuySheetTarget?
-    @State private var didAttemptCoverRefresh = false
+    @State private var showManualAddToBuy = false
+    @State private var showScanAddToBuy = false
+    @State private var editingToBuyItem: Book?
+    @State private var deletingToBuyItem: Book?
+    @State private var completingIDs: Set<UUID> = []
 
-    private var filteredDiscoverItems: [DiscoverItem] {
-        env.visibleDiscoverItems.filter { item in
-            guard let filter = discoverKindFilter else { return true }
-            return item.kind == filter
-        }
-    }
-
-    private var discoverDataDate: String? {
-        env.visibleDiscoverItems.first(where: { !$0.dataDate.isEmpty })?.dataDate
+    private var estimatedToBuyTotal: Int {
+        env.toBuyItems.compactMap(\.price).reduce(0, +)
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                // 區塊一：缺集優先
-                missingSection
+        ZStack(alignment: .bottom) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    // 頂部快速操作：手動加入 ＋ 掃描加入
+                    quickAddActionBar
 
-                // 區塊二：搜尋更多台灣書目（置於市面百合作品上方，方便直接搜尋）
-                moreTaiwanCatalogSection
+                    // 核心區塊：我的待買清單（左側空心圓點一鍵勾選移入書架）
+                    personalToBuySection
 
-                // 區塊三：市面百合作品
-                discoverSection
+                    // 若書架有藏書，保留自動偵測的缺集優先區塊
+                    if !env.books.isEmpty {
+                        missingSection
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 112)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 28)
-        }
-        .background(YuriTheme.background)
-        .refreshable {
-            await env.checkLatestVolumesForLibrary()
-            await env.refreshDiscoverItems(force: true)
-        }
-        .task {
-            let cacheVersionKey = "yurishelf.discoverCacheVersion"
-            let targetCacheVersion = 2
-            let isStaleCacheVersion = UserDefaults.standard.integer(forKey: cacheVersionKey) < targetCacheVersion
-            let missingCoverCount = env.discoverItems.filter { $0.coverURL == nil }.count
-            let hasMissingCovers = !env.discoverItems.isEmpty && missingCoverCount >= 3
-            let missingNovels = !env.discoverItems.isEmpty && !env.discoverItems.contains { $0.kind == .novel }
-            let hasDirtyItems = env.discoverItems.contains {
-                NonBookFilter.isNonBook(title: $0.title)
-                    || $0.title.hasSuffix("首刷")
-                    || $0.title.hasSuffix("完")
-                    || $0.title.hasSuffix("-全")
-            }
-            let needsAutoRepair = !didAttemptCoverRefresh && (isStaleCacheVersion || hasMissingCovers || missingNovels || hasDirtyItems)
-            if env.discoverItems.isEmpty || needsAutoRepair {
-                if needsAutoRepair { didAttemptCoverRefresh = true }
-                await env.refreshDiscoverItems(force: needsAutoRepair)
-                if !env.discoverItems.isEmpty {
-                    UserDefaults.standard.set(targetCacheVersion, forKey: cacheVersionKey)
+            .background(YuriTheme.background)
+            .refreshable {
+                env.reloadFromDisk()
+                if !env.books.isEmpty {
+                    await env.checkLatestVolumesForLibrary()
                 }
             }
+
+            // 勾選移入書架後的防誤觸復原提示條（浮在底部毛玻璃膠囊正上方）
+            if let moved = env.lastMovedToBookshelf {
+                movedToShelfToast(moved)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 86)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
+        .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: env.lastMovedToBookshelf?.id)
+        .sheet(isPresented: $showManualAddToBuy) {
+            BookFormView(mode: .create(prefill: nil), destination: .toBuy)
+                .environmentObject(env)
+        }
+        .sheet(item: $editingToBuyItem) { item in
+            BookFormView(mode: .edit(item), destination: .toBuy)
+                .environmentObject(env)
+        }
+        .fullScreenCover(isPresented: $showScanAddToBuy) {
+            SingleScanView(destination: .toBuy)
+                .environmentObject(env)
         }
         .sheet(item: $buyTarget) { target in
             ShopeeBuySheetView(target: target, container: env.container, lookupService: env.lookupService)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+        .alert("確定要移除這本待買書籍？", isPresented: Binding(
+            get: { deletingToBuyItem != nil },
+            set: { if !$0 { deletingToBuyItem = nil } }
+        ), presenting: deletingToBuyItem) { item in
+            Button("取消", role: .cancel) {
+                deletingToBuyItem = nil
+            }
+            Button("刪除", role: .destructive) {
+                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    env.deleteToBuyItem(item)
+                }
+                deletingToBuyItem = nil
+            }
+        } message: { item in
+            Text("將從待買清單移除《\(item.displayTitleWithVolume)》。")
+        }
     }
 
-    // MARK: - Section 1: Missing Volumes First
+    // MARK: - Top Quick Add Capsules (Manual + Scan)
+
+    private var quickAddActionBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                showManualAddToBuy = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("手動加入")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(YuriTheme.textPrimary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(YuriTheme.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
+            }
+            .buttonStyle(YuriPressButtonStyle())
+
+            Button {
+                showScanAddToBuy = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "barcode.viewfinder")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("掃描加入")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(YuriTheme.background)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(YuriTheme.accent, in: Capsule())
+            }
+            .buttonStyle(YuriPressButtonStyle())
+        }
+    }
+
+    // MARK: - Personal To-Buy List (with Hollow Circle Check-to-Bookshelf)
+
+    private var personalToBuySection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("我的待買清單")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(YuriTheme.textPrimary)
+                if !env.toBuyItems.isEmpty {
+                    Text("\(env.toBuyItems.count) 本")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(YuriTheme.textSecondary)
+                }
+                Spacer()
+                if estimatedToBuyTotal > 0 {
+                    Text("預估 \(PriceSummaryCalculator.formatNTD(estimatedToBuyTotal))")
+                        .font(.caption.weight(.medium).monospacedDigit())
+                        .foregroundStyle(YuriTheme.accent)
+                }
+            }
+
+            if env.toBuyItems.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "bag")
+                        .font(.system(size: 30, weight: .light))
+                        .foregroundStyle(YuriTheme.textTertiary)
+                    Text("待買清單還是空的")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(YuriTheme.textPrimary)
+                    Text("點上方「手動加入」或「掃描加入」紀錄想買的書，買到後點左側圓點即可一鍵勾選移入書架")
+                        .font(.caption)
+                        .foregroundStyle(YuriTheme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(3)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 28)
+                .frame(maxWidth: .infinity)
+                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.6), lineWidth: 0.75))
+            } else {
+                LazyVStack(spacing: 10) {
+                    ForEach(env.toBuyItems) { item in
+                        toBuyRow(item)
+                            .transition(.asymmetric(
+                                insertion: .opacity.combined(with: .move(edge: .top)),
+                                removal: .opacity.combined(with: .scale(scale: 0.94))
+                            ))
+                    }
+                }
+            }
+        }
+    }
+
+    private func toBuyRow(_ item: Book) -> some View {
+        let isCompleting = completingIDs.contains(item.id)
+        return HStack(alignment: .center, spacing: 10) {
+            // 左側空心圓點：點擊打勾並移入「我的書架」
+            Button {
+                completeAndMoveToBookshelf(item)
+            } label: {
+                ZStack {
+                    if isCompleting {
+                        Circle()
+                            .fill(YuriTheme.accent)
+                            .frame(width: 24, height: 24)
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(YuriTheme.background)
+                    } else {
+                        Circle()
+                            .strokeBorder(YuriTheme.accent.opacity(0.85), lineWidth: 1.8)
+                            .frame(width: 24, height: 24)
+                    }
+                }
+                .frame(width: 36, height: 48)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(YuriPressButtonStyle(scale: 0.88))
+            .disabled(isCompleting)
+            .accessibilityLabel("勾選《\(item.displayTitleWithVolume)》並移入書架")
+
+            BookCoverView(
+                title: item.title,
+                volume: item.volume,
+                coverPath: item.coverPath,
+                coverURL: item.coverURL,
+                container: env.container,
+                cornerRadius: 6
+            )
+            .frame(width: 48, height: 72)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .top, spacing: 6) {
+                    Text(item.displayTitleWithVolume)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isCompleting ? YuriTheme.textSecondary : YuriTheme.textPrimary)
+                        .strikethrough(isCompleting, color: YuriTheme.accent)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Menu {
+                        Button {
+                            completeAndMoveToBookshelf(item)
+                        } label: {
+                            Label("已買到，移入書架", systemImage: "checkmark.circle")
+                        }
+                        Button {
+                            editingToBuyItem = item
+                        } label: {
+                            Label("編輯", systemImage: "pencil")
+                        }
+                        Button(role: .destructive) {
+                            deletingToBuyItem = item
+                        } label: {
+                            Label("刪除", systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(YuriTheme.textSecondary)
+                            .frame(width: 26, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("更多操作")
+                }
+
+                if !item.subtitleLine.isEmpty {
+                    Text(item.subtitleLine)
+                        .font(.caption2)
+                        .foregroundStyle(YuriTheme.textSecondary)
+                        .lineLimit(1)
+                }
+
+                HStack(spacing: 8) {
+                    if item.kind.isKnown {
+                        YuriPillTag(text: item.kind.displayName)
+                    }
+                    if let price = item.price {
+                        Text(PriceSummaryCalculator.formatNTD(price))
+                            .font(.caption2.weight(.medium).monospacedDigit())
+                            .foregroundStyle(YuriTheme.accent)
+                    }
+                    if !item.isbn.isEmpty {
+                        Text(item.isbn)
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(YuriTheme.textTertiary)
+                            .lineLimit(1)
+                    }
+                }
+
+                if let notes = item.notes, !notes.isEmpty {
+                    Text(notes)
+                        .font(.caption2)
+                        .foregroundStyle(YuriTheme.textTertiary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.vertical, 10)
+        .padding(.leading, 6)
+        .padding(.trailing, 10)
+        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isCompleting ? YuriTheme.accent : YuriTheme.border.opacity(0.65), lineWidth: isCompleting ? 1.2 : 0.75)
+        )
+        .opacity(isCompleting ? 0.55 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !isCompleting else { return }
+            buyTarget = BuySheetTarget(
+                title: item.title,
+                volume: item.volume.isEmpty ? nil : item.volume,
+                isbn: item.isbn.isEmpty ? nil : item.isbn,
+                author: item.author,
+                publisher: item.publisher,
+                kind: item.kind,
+                price: item.price,
+                priceNote: item.priceNote,
+                coverPath: item.coverPath,
+                coverURL: item.coverURL,
+                description: item.description,
+                descriptionSource: item.descriptionSource
+            )
+        }
+    }
+
+    private func completeAndMoveToBookshelf(_ item: Book) {
+        guard !completingIDs.contains(item.id) else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+            completingIDs.insert(item.id)
+        }
+
+        let delayNs: UInt64 = reduceMotion ? 0 : 360_000_000
+        Task {
+            if delayNs > 0 {
+                try? await Task.sleep(nanoseconds: delayNs)
+            }
+            await MainActor.run {
+                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    _ = env.moveToBuyItemToBookshelf(item)
+                    completingIDs.remove(item.id)
+                }
+            }
+        }
+    }
+
+    private func movedToShelfToast(_ moved: Book) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.subheadline)
+                .foregroundStyle(YuriTheme.success)
+            Text("已將《\(moved.displayTitleWithVolume)》移入書架")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(YuriTheme.textPrimary)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Button("復原") {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    env.undoLastMoveToBookshelf()
+                }
+            }
+            .font(.caption.weight(.bold))
+            .foregroundStyle(YuriTheme.accent)
+            .fixedSize()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(YuriTheme.surfaceElevated, in: Capsule())
+        .overlay(Capsule().strokeBorder(YuriTheme.accentBorder, lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.45), radius: 12, y: 4)
+    }
+
+    // MARK: - Secondary Section: Missing Volumes from Owned Bookshelf
 
     private var missingSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("缺集優先")
-                    .font(.headline.weight(.bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(YuriTheme.textPrimary)
                 Spacer()
                 Button {
@@ -126,10 +415,10 @@ struct ToBuyView: View {
 
             let items = env.missingSeriesItems
             if items.isEmpty {
-                Text(env.books.isEmpty ? "書架尚無藏書，加入書籍後將自動偵測缺集" : "目前書架中的系列皆無已知缺集")
+                Text("目前書架中的系列皆無已知缺集")
                     .font(.caption)
                     .foregroundStyle(YuriTheme.textSecondary)
-                    .padding(14)
+                    .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             } else {
@@ -214,286 +503,6 @@ struct ToBuyView: View {
                 descriptionSource: detail?.descriptionSource
             )
         }
-    }
-
-    // MARK: - Section 2: Discover Yuri Works in Taiwan
-
-    private var discoverSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("市面百合作品")
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(YuriTheme.textPrimary)
-                    if let date = discoverDataDate {
-                        Text("資料日期：\(date)")
-                            .font(.caption2)
-                            .foregroundStyle(YuriTheme.textTertiary)
-                    }
-                }
-                Spacer()
-                Button {
-                    Task { await env.refreshDiscoverItems(force: true) }
-                } label: {
-                    HStack(spacing: 4) {
-                        if env.isRefreshingDiscover {
-                            ProgressView().scaleEffect(0.7).tint(YuriTheme.accent)
-                        } else {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.caption2.weight(.semibold))
-                        }
-                        Text("更新清單")
-                            .font(.caption.weight(.semibold))
-                    }
-                    .foregroundStyle(YuriTheme.textSecondary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(YuriTheme.surface, in: Capsule())
-                }
-                .disabled(env.isRefreshingDiscover)
-            }
-
-            // 漫畫／小說篩選膠囊
-            HStack(spacing: 8) {
-                discoverFilterPill(title: "全部", kind: nil)
-                discoverFilterPill(title: "漫畫", kind: .manga)
-                discoverFilterPill(title: "小說", kind: .novel)
-                Spacer()
-            }
-
-            if filteredDiscoverItems.isEmpty {
-                Text(env.isRefreshingDiscover ? "正在更新台灣市面百合作品…" : "尚無未擁有的市面百合作品資料，點右上角更新清單")
-                    .font(.caption)
-                    .foregroundStyle(YuriTheme.textSecondary)
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            } else {
-                LazyVStack(spacing: 10) {
-                    ForEach(filteredDiscoverItems) { item in
-                        discoverRow(item)
-                    }
-                }
-            }
-        }
-    }
-
-    private func discoverFilterPill(title: String, kind: BookKind?) -> some View {
-        let selected = discoverKindFilter == kind
-        return Button {
-            withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
-                discoverKindFilter = kind
-            }
-        } label: {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(selected ? YuriTheme.background : YuriTheme.textSecondary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
-                .background(selected ? YuriTheme.textPrimary : YuriTheme.surface, in: Capsule())
-                .overlay(
-                    Capsule().strokeBorder(selected ? Color.clear : YuriTheme.border.opacity(0.65), lineWidth: 0.75)
-                )
-        }
-        .buttonStyle(YuriPressButtonStyle(scale: 0.97))
-    }
-
-    private func discoverDisplayTitle(_ item: DiscoverItem) -> String {
-        if let vol = item.latestVolume, vol > 0 {
-            return "\(item.title) \(vol)"
-        }
-        return item.title
-    }
-
-    private func discoverRow(_ item: DiscoverItem) -> some View {
-        HStack(spacing: 12) {
-            BookCoverView(
-                title: item.title,
-                volume: item.latestVolume.map(String.init) ?? "",
-                coverPath: nil,
-                coverURL: item.coverURL,
-                container: env.container,
-                cornerRadius: 6
-            )
-            .frame(width: 48, height: 72)
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(discoverDisplayTitle(item))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(YuriTheme.textPrimary)
-                        .lineLimit(2)
-                    Spacer(minLength: 4)
-                    if item.kind.isKnown {
-                        YuriPillTag(text: item.kind.displayName)
-                    }
-                }
-
-                let meta = [item.author, item.publisher, item.volumeLabel ?? ""].filter { !$0.isEmpty }.joined(separator: "・")
-                if !meta.isEmpty {
-                    Text(meta)
-                        .font(.caption2)
-                        .foregroundStyle(YuriTheme.textSecondary)
-                        .lineLimit(1)
-                }
-
-                HStack(spacing: 8) {
-                    if let price = item.price {
-                        Text(PriceSummaryCalculator.formatNTD(price))
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(YuriTheme.textSecondary)
-                    }
-                    if !item.source.isEmpty {
-                        Text(item.source)
-                            .font(.caption2)
-                            .foregroundStyle(YuriTheme.textTertiary)
-                    }
-                }
-            }
-        }
-        .padding(10)
-        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.6), lineWidth: 0.75))
-        .contentShape(Rectangle())
-        .onTapGesture {
-            buyTarget = BuySheetTarget(
-                title: item.title,
-                volume: item.latestVolume.map(String.init),
-                isbn: item.isbn,
-                author: item.author,
-                publisher: item.publisher,
-                kind: item.kind,
-                price: item.price,
-                priceNote: nil,
-                coverPath: nil,
-                coverURL: item.coverURL,
-                description: item.description,
-                descriptionSource: item.source.isEmpty ? nil : item.source
-            )
-        }
-    }
-
-    // MARK: - Search More Taiwan Catalog
-
-    private var moreTaiwanCatalogSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("搜尋更多台灣書目")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(YuriTheme.textPrimary)
-
-            HStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    TextField("輸入百合書名或作者搜尋墊腳石／金石堂", text: $catalogQuery)
-                        .font(.caption)
-                        .foregroundStyle(YuriTheme.textPrimary)
-                        .submitLabel(.search)
-                        .onSubmit { Task { await searchMoreCatalog() } }
-
-                    if !catalogQuery.isEmpty {
-                        Button {
-                            catalogQuery = ""
-                            moreCatalogResults = []
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(YuriTheme.textTertiary)
-                        }
-                        .accessibilityLabel("清除搜尋")
-                    }
-                }
-                .padding(10)
-                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.65), lineWidth: 0.75))
-
-                Button("搜尋") {
-                    Task { await searchMoreCatalog() }
-                }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(YuriTheme.background)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .disabled(catalogQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSearchingMore)
-            }
-
-            if isSearchingMore {
-                HStack(spacing: 8) {
-                    ProgressView().tint(YuriTheme.accent)
-                    Text("搜尋台灣書目中…")
-                        .font(.caption)
-                        .foregroundStyle(YuriTheme.textSecondary)
-                }
-            }
-
-            ForEach(moreCatalogResults) { item in
-                HStack(spacing: 10) {
-                    BookCoverView(
-                        title: item.title,
-                        volume: item.volume,
-                        coverPath: nil,
-                        coverURL: item.coverURL,
-                        container: env.container,
-                        cornerRadius: 6
-                    )
-                    .frame(width: 44, height: 66)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text(item.displayTitleWithVolume)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(YuriTheme.textPrimary)
-                                .lineLimit(1)
-                            Spacer()
-                            if item.isAlreadyOwned {
-                                YuriPillTag(text: "已有", color: YuriTheme.success, background: YuriTheme.success.opacity(0.16))
-                            }
-                        }
-                        let meta = [item.author, item.publisher, item.source].filter { !$0.isEmpty }.joined(separator: "・")
-                        if !meta.isEmpty {
-                            Text(meta)
-                                .font(.caption2)
-                                .foregroundStyle(YuriTheme.textSecondary)
-                                .lineLimit(1)
-                        }
-                        if let price = item.price {
-                            let label = item.priceNote != nil
-                                ? "\(PriceSummaryCalculator.formatNTD(price))（\(item.priceNote!)）"
-                                : PriceSummaryCalculator.formatNTD(price)
-                            Text(label)
-                                .font(.caption2.monospacedDigit())
-                                .foregroundStyle(YuriTheme.textTertiary)
-                        }
-                    }
-                }
-                .padding(10)
-                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    buyTarget = BuySheetTarget(
-                        title: item.title,
-                        volume: item.volume.isEmpty ? nil : item.volume,
-                        isbn: item.isbn.isEmpty ? nil : item.isbn,
-                        author: item.author,
-                        publisher: item.publisher,
-                        kind: item.kind,
-                        price: item.price,
-                        priceNote: item.priceNote,
-                        coverPath: nil,
-                        coverURL: item.coverURL,
-                        description: item.description,
-                        descriptionSource: item.descriptionSource
-                    )
-                }
-            }
-        }
-    }
-
-    private func searchMoreCatalog() async {
-        let q = catalogQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return }
-        isSearchingMore = true
-        defer { isSearchingMore = false }
-        moreCatalogResults = await env.lookupService.searchCatalog(query: q, ownedBooks: env.books)
     }
 }
 

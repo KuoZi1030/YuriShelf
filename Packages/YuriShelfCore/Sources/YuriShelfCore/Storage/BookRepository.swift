@@ -133,9 +133,14 @@ public final class BookRepository: @unchecked Sendable {
             try conn.run("DELETE FROM books WHERE id = ?;", bindings: [.text(id.uuidString)])
         }
 
-        if let existingCover {
-            let url = container.coverFileURL(named: existingCover)
-            try? FileManager.default.removeItem(at: url)
+        if let existingCover, !existingCover.isEmpty {
+            let isUsedByToBuy: Bool = (try? db.read { conn in
+                try conn.query("SELECT id FROM to_buy_items WHERE cover_path = ? LIMIT 1;", bindings: [.text(existingCover)]) { $0.text(0) }
+            }.isEmpty == false) ?? false
+            if !isUsedByToBuy {
+                let url = container.coverFileURL(named: existingCover)
+                try? FileManager.default.removeItem(at: url)
+            }
         }
         try syncWidgetSnapshot()
     }
@@ -225,8 +230,13 @@ public final class BookRepository: @unchecked Sendable {
                     try conn.run("DELETE FROM books WHERE id = ?;", bindings: [.text(book.id.uuidString)])
                 }
                 if let coverPath = book.coverPath, !coverPath.isEmpty {
-                    let url = container.coverFileURL(named: coverPath)
-                    try? FileManager.default.removeItem(at: url)
+                    let isUsedByToBuy: Bool = (try? db.read { conn in
+                        try conn.query("SELECT id FROM to_buy_items WHERE cover_path = ? LIMIT 1;", bindings: [.text(coverPath)]) { $0.text(0) }
+                    }.isEmpty == false) ?? false
+                    if !isUsedByToBuy {
+                        let url = container.coverFileURL(named: coverPath)
+                        try? FileManager.default.removeItem(at: url)
+                    }
                 }
                 succeeded.append(book.id)
             } catch {
@@ -249,6 +259,180 @@ public final class BookRepository: @unchecked Sendable {
     private func insertOrReplace(_ book: Book, on conn: SQLiteConnection) throws {
         try conn.run("""
         INSERT OR REPLACE INTO books (
+            id, title, series, volume, author, publisher, edition, isbn, kind,
+            cover_path, cover_url, description, description_source, price, price_note,
+            notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """, bindings: [
+            .text(book.id.uuidString),
+            .text(book.title),
+            .text(book.series),
+            .text(book.volume),
+            .text(book.author),
+            .text(book.publisher),
+            .optionalText(book.edition),
+            .text(book.isbn),
+            .text(book.kind.rawValue),
+            .optionalText(book.coverPath),
+            .optionalText(book.coverURL),
+            .optionalText(book.description),
+            .optionalText(book.descriptionSource),
+            .optionalInt(book.price),
+            .optionalText(book.priceNote),
+            .optionalText(book.notes),
+            .double(book.createdAt.timeIntervalSince1970),
+            .double(book.updatedAt.timeIntervalSince1970)
+        ])
+    }
+
+    // MARK: - To-Buy Wishlist CRUD & Check-to-Bookshelf Move
+
+    public func listToBuyItems() throws -> [Book] {
+        let items: [Book] = try db.read { conn in
+            try conn.query("""
+            SELECT id, title, series, volume, author, publisher, edition, isbn, kind,
+                   cover_path, cover_url, description, description_source, price, price_note,
+                   notes, created_at, updated_at
+            FROM to_buy_items;
+            """) { row in
+                Book(
+                    id: UUID(uuidString: row.text(0)) ?? UUID(),
+                    title: row.text(1),
+                    series: row.text(2),
+                    volume: row.text(3),
+                    author: row.text(4),
+                    publisher: row.text(5),
+                    edition: row.optionalText(6),
+                    isbn: row.text(7),
+                    kind: BookKind(rawValue: row.text(8)) ?? .unknown,
+                    coverPath: row.optionalText(9),
+                    coverURL: row.optionalText(10),
+                    description: row.optionalText(11),
+                    descriptionSource: row.optionalText(12),
+                    price: row.optionalInt(13),
+                    priceNote: row.optionalText(14),
+                    notes: row.optionalText(15),
+                    createdAt: Date(timeIntervalSince1970: row.double(16)),
+                    updatedAt: Date(timeIntervalSince1970: row.double(17)),
+                    allowEmptySeries: true
+                )
+            }
+        }
+        return VolumeSorter.sort(items)
+    }
+
+    @discardableResult
+    public func addToBuyItem(_ book: Book) throws -> Book {
+        var toInsert = book
+        toInsert.title = EbookCleaner.clean(toInsert.title)
+        toInsert.series = EbookCleaner.clean(toInsert.series.isEmpty ? toInsert.title : toInsert.series)
+        toInsert.updatedAt = Date()
+
+        try db.withTransaction { conn in
+            try insertOrReplaceToBuy(toInsert, on: conn)
+        }
+        return toInsert
+    }
+
+    @discardableResult
+    public func updateToBuyItem(_ book: Book) throws -> Book {
+        var updated = book
+        updated.title = EbookCleaner.clean(updated.title)
+        updated.series = EbookCleaner.clean(updated.series.isEmpty ? updated.title : updated.series)
+        updated.updatedAt = Date()
+
+        try db.withTransaction { conn in
+            try insertOrReplaceToBuy(updated, on: conn)
+        }
+        return updated
+    }
+
+    public func deleteToBuyItem(id: UUID, removeCoverFile: Bool = true) throws {
+        let existingCover: String? = try db.read { conn in
+            try conn.query("SELECT cover_path FROM to_buy_items WHERE id = ?;", bindings: [.text(id.uuidString)]) { row in
+                row.optionalText(0)
+            }.first ?? nil
+        }
+
+        try db.withTransaction { conn in
+            try conn.run("DELETE FROM to_buy_items WHERE id = ?;", bindings: [.text(id.uuidString)])
+        }
+
+        if removeCoverFile, let existingCover, !existingCover.isEmpty {
+            let isUsedByBooks: Bool = (try? db.read { conn in
+                try conn.query("SELECT id FROM books WHERE cover_path = ? LIMIT 1;", bindings: [.text(existingCover)]) { $0.text(0) }
+            }.isEmpty == false) ?? false
+            if !isUsedByBooks {
+                let url = container.coverFileURL(named: existingCover)
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+    }
+
+    /// 將待買清單書籍以原子交易移入「我的書架」（保留本地封面檔並同步小工具）。
+    @discardableResult
+    public func moveToBuyItemToBookshelf(id: UUID) throws -> Book? {
+        let moved: Book? = try db.withTransaction { conn in
+            let matches: [Book] = try conn.query("""
+            SELECT id, title, series, volume, author, publisher, edition, isbn, kind,
+                   cover_path, cover_url, description, description_source, price, price_note,
+                   notes, created_at, updated_at
+            FROM to_buy_items
+            WHERE id = ?
+            LIMIT 1;
+            """, bindings: [.text(id.uuidString)]) { row in
+                Book(
+                    id: UUID(uuidString: row.text(0)) ?? UUID(),
+                    title: row.text(1),
+                    series: row.text(2),
+                    volume: row.text(3),
+                    author: row.text(4),
+                    publisher: row.text(5),
+                    edition: row.optionalText(6),
+                    isbn: row.text(7),
+                    kind: BookKind(rawValue: row.text(8)) ?? .unknown,
+                    coverPath: row.optionalText(9),
+                    coverURL: row.optionalText(10),
+                    description: row.optionalText(11),
+                    descriptionSource: row.optionalText(12),
+                    price: row.optionalInt(13),
+                    priceNote: row.optionalText(14),
+                    notes: row.optionalText(15),
+                    createdAt: Date(timeIntervalSince1970: row.double(16)),
+                    updatedAt: Date(),
+                    allowEmptySeries: true
+                )
+            }
+            guard var target = matches.first else { return nil }
+            target.title = EbookCleaner.clean(target.title)
+            target.series = EbookCleaner.clean(target.series.isEmpty ? target.title : target.series)
+            target.createdAt = Date()
+            target.updatedAt = Date()
+            try insertOrReplace(target, on: conn)
+            try conn.run("DELETE FROM to_buy_items WHERE id = ?;", bindings: [.text(id.uuidString)])
+            return target
+        }
+
+        if moved != nil {
+            try syncWidgetSnapshot()
+        }
+        return moved
+    }
+
+    /// 復原剛剛「勾選移入書架」的動作：從書架安全退回待買清單，保留封面檔。
+    public func undoMoveToBuyItemToBookshelf(book: Book) throws {
+        var restored = book
+        restored.updatedAt = Date()
+        try db.withTransaction { conn in
+            try conn.run("DELETE FROM books WHERE id = ?;", bindings: [.text(book.id.uuidString)])
+            try insertOrReplaceToBuy(restored, on: conn)
+        }
+        try syncWidgetSnapshot()
+    }
+
+    private func insertOrReplaceToBuy(_ book: Book, on conn: SQLiteConnection) throws {
+        try conn.run("""
+        INSERT OR REPLACE INTO to_buy_items (
             id, title, series, volume, author, publisher, edition, isbn, kind,
             cover_path, cover_url, description, description_source, price, price_note,
             notes, created_at, updated_at

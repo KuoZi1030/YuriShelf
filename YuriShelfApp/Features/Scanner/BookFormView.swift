@@ -8,6 +8,11 @@ import YuriShelfCore
 /// - 封面支援預覽、從相簿上傳／更換、移除。
 /// - 內建 ISBN 即時查詢補填、外國來源標示、重複書籍警告。
 /// - 底部 Sticky Footer 固定「加入書庫／儲存變更」按鈕。
+enum BookSaveDestination {
+    case bookshelf
+    case toBuy
+}
+
 struct BookFormView: View {
     enum Mode {
         case create(prefill: BookLookupResult?)
@@ -18,6 +23,7 @@ struct BookFormView: View {
     @Environment(\.dismiss) private var dismiss
 
     let mode: Mode
+    let destination: BookSaveDestination
 
     @State private var title: String
     @State private var series: String
@@ -54,8 +60,9 @@ struct BookFormView: View {
         return false
     }
 
-    init(mode: Mode) {
+    init(mode: Mode, destination: BookSaveDestination = .bookshelf) {
         self.mode = mode
+        self.destination = destination
         switch mode {
         case .create(let prefill):
             _title = State(initialValue: prefill?.title ?? "")
@@ -108,8 +115,34 @@ struct BookFormView: View {
             volume: volume,
             kind: kind,
             in: env.books,
+            excludingID: destination == .bookshelf ? editingBookID : nil
+        )
+    }
+
+    private var toBuyDuplicateMatch: DuplicateDetector.Match? {
+        guard destination == .toBuy else { return nil }
+        return DuplicateDetector.findDuplicate(
+            isbn: isbn,
+            series: series.isEmpty ? title : series,
+            volume: volume,
+            kind: kind,
+            in: env.toBuyItems,
             excludingID: editingBookID
         )
+    }
+
+    private var navigationTitleText: String {
+        switch (destination, isEditing) {
+        case (.bookshelf, false): return "新增書籍"
+        case (.bookshelf, true): return "編輯書籍"
+        case (.toBuy, false): return "加入待買清單"
+        case (.toBuy, true): return "編輯待買書籍"
+        }
+    }
+
+    private var submitButtonText: String {
+        if isEditing { return "儲存變更" }
+        return destination == .toBuy ? "加入待買清單" : "加入書庫"
     }
 
     private var canSave: Bool {
@@ -132,6 +165,19 @@ struct BookFormView: View {
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(YuriTheme.warning.opacity(0.16), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+
+                        if let toBuyDup = toBuyDuplicateMatch {
+                            HStack(spacing: 8) {
+                                Image(systemName: "bookmark.fill")
+                                    .foregroundStyle(YuriTheme.accent)
+                                Text("待買清單已有相同書籍：\(toBuyDup.matchedBook.displayTitleWithVolume)（\(toBuyDup.reason.rawValue)）")
+                                    .font(.caption)
+                                    .foregroundStyle(YuriTheme.textPrimary)
+                            }
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(YuriTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
 
                         if let notice = lookupNotice {
@@ -259,7 +305,7 @@ struct BookFormView: View {
                     Button {
                         Task { await saveBook() }
                     } label: {
-                        Text(isEditing ? "儲存變更" : "加入書庫")
+                        Text(submitButtonText)
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(canSave ? YuriTheme.background : YuriTheme.textTertiary)
                             .frame(maxWidth: .infinity)
@@ -273,7 +319,7 @@ struct BookFormView: View {
                 .background(YuriTheme.background)
             }
             .background(YuriTheme.background)
-            .navigationTitle(isEditing ? "編輯書籍" : "新增書籍")
+            .navigationTitle(navigationTitleText)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -419,11 +465,15 @@ struct BookFormView: View {
                 coverURL: shouldRemoveCover ? nil : coverURL,
                 description: descriptionText.isEmpty ? nil : descriptionText,
                 descriptionSource: descriptionSource,
-                price: parsedPrice,
+                price: (parsedPrice ?? 0) > 0 ? parsedPrice : nil,
                 priceNote: priceNote,
                 notes: notes.isEmpty ? nil : notes
             )
-            await env.addBook(newBook, coverImageData: pickedCoverData)
+            if destination == .toBuy {
+                await env.addToBuyItem(newBook, coverImageData: pickedCoverData)
+            } else {
+                await env.addBook(newBook, coverImageData: pickedCoverData)
+            }
         case .edit(var existing):
             existing.title = cleanTitle
             existing.series = cleanSeries
@@ -439,7 +489,11 @@ struct BookFormView: View {
             existing.descriptionSource = descriptionSource
             existing.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notes
             existing.coverURL = shouldRemoveCover ? nil : coverURL
-            await env.updateBook(existing, newCoverData: pickedCoverData, removeCover: shouldRemoveCover)
+            if destination == .toBuy {
+                await env.updateToBuyItem(existing, newCoverData: pickedCoverData, removeCover: shouldRemoveCover)
+            } else {
+                await env.updateBook(existing, newCoverData: pickedCoverData, removeCover: shouldRemoveCover)
+            }
         }
         dismiss()
     }

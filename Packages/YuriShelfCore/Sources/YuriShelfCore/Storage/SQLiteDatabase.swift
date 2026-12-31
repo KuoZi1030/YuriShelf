@@ -102,6 +102,32 @@ public final class SQLiteDatabase: @unchecked Sendable {
         """)
 
         try execute("""
+        CREATE TABLE IF NOT EXISTS to_buy_items (
+            id TEXT PRIMARY KEY NOT NULL,
+            title TEXT NOT NULL,
+            series TEXT NOT NULL,
+            volume TEXT NOT NULL DEFAULT '',
+            author TEXT NOT NULL DEFAULT '',
+            publisher TEXT NOT NULL DEFAULT '',
+            edition TEXT,
+            isbn TEXT NOT NULL DEFAULT '',
+            kind TEXT NOT NULL DEFAULT '',
+            cover_path TEXT,
+            cover_url TEXT,
+            description TEXT,
+            description_source TEXT,
+            price INTEGER,
+            price_note TEXT,
+            notes TEXT,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        );
+        """)
+
+        try execute("CREATE INDEX IF NOT EXISTS idx_to_buy_series_kind ON to_buy_items(series, kind);")
+        try execute("CREATE INDEX IF NOT EXISTS idx_to_buy_isbn ON to_buy_items(isbn);")
+
+        try execute("""
         CREATE TABLE IF NOT EXISTS app_meta (
             key TEXT PRIMARY KEY NOT NULL,
             value TEXT NOT NULL

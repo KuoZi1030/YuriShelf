@@ -212,6 +212,9 @@ public struct KingstoneScraper: Sendable {
 
             let authorRaw = HTMLParsingHelper.firstMatch(pattern: #"class="author"[^>]*>([\s\S]*?)</div>"#, in: snippet)
                 .map { HTMLParsingHelper.stripHTMLTags($0).replacingOccurrences(of: #"\s*著\s*$"#, with: "", options: .regularExpression) } ?? ""
+            let pubRaw = HTMLParsingHelper.firstMatch(pattern: #"class="publish"[^>]*>([\s\S]*?)</div>"#, in: snippet)
+                .map { HTMLParsingHelper.stripHTMLTags($0).replacingOccurrences(of: #"\s*出版\s*$"#, with: "", options: .regularExpression) } ?? ""
+            guard !NonBookFilter.isNonBook(title: cleanRawTitle, publisher: pubRaw, author: authorRaw) else { continue }
 
             let coverCandidates = [
                 HTMLParsingHelper.firstMatch(pattern: #"<img[^>]+src="(https://assets\.kingstone\.com\.tw/(?:prodassets|book/images/product)/[^"]+)"#, in: snippet),
@@ -336,6 +339,7 @@ public struct KingstoneScraper: Sendable {
                 .map { HTMLParsingHelper.stripHTMLTags($0).replacingOccurrences(of: #"\s*著\s*$"#, with: "", options: .regularExpression) } ?? ""
             let pubRaw = HTMLParsingHelper.firstMatch(pattern: #"class="publish"[^>]*>([\s\S]*?)</span>"#, in: snippet)
                 .map { HTMLParsingHelper.stripHTMLTags($0).replacingOccurrences(of: #"\s*出版\s*$"#, with: "", options: .regularExpression) } ?? ""
+            guard !NonBookFilter.isNonBook(title: cleanRawTitle, publisher: pubRaw, author: authorRaw) else { continue }
 
             let coverCandidates = [
                 HTMLParsingHelper.firstMatch(pattern: #"<img[^>]+src="(https://assets\.kingstone\.com\.tw/book/images/product/[^"]+)"#, in: snippet),
