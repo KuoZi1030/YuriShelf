@@ -481,7 +481,12 @@ final class AppEnvironment: ObservableObject {
                 let res = await lookupService.lookupIsbn(book.isbn)
                 lookup = res.found ? res : nil
             } else {
-                lookup = await lookupService.lookupByTitle(book.displayTitleWithVolume)
+                lookup = await lookupService.fetchBookDetail(
+                    title: book.title,
+                    volume: book.volume.isEmpty ? nil : book.volume,
+                    isbn: book.isbn.isEmpty ? nil : book.isbn,
+                    kind: book.kind
+                )
             }
 
             guard let found = lookup else { continue }
