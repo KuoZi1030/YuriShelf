@@ -370,6 +370,9 @@ public final class TaiwanBookLookupService: Sendable {
 
         var bySeries: [String: (item: BookLookupResult, maxVol: Int?)] = [:]
         for raw in (r1 + r2) {
+            if NonBookFilter.isNonBook(title: raw.title) || NonBookFilter.isNonBook(title: raw.series) {
+                continue
+            }
             let normSeries = DuplicateDetector.normalizeForMatch(raw.series)
             guard !normSeries.isEmpty else { continue }
             let kindKey = "\(normSeries)|\(raw.kind.rawValue)"

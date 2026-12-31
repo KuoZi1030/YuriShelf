@@ -92,6 +92,9 @@ public struct TcsbScraper: Sendable {
             return []
         }
         return decoded.data.compactMap { item -> BookLookupResult? in
+            if let name = item.name, NonBookFilter.isNonBook(title: name) {
+                return nil
+            }
             let rawISBN = ISBNUtility.digitsOnly(item.sku ?? item.url_key ?? "")
             let validISBN = ISBNUtility.isValidISBN13(rawISBN) ? rawISBN : ""
             return mapItem(item, fallbackISBN: validISBN)

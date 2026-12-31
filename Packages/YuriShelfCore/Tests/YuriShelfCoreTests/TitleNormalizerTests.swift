@@ -127,4 +127,24 @@ struct TitleNormalizerTests {
         #expect(novels[0].priceNote == "售價")
         #expect(novels[0].coverURL == "https://assets.kingstone.com.tw/prodassets/a3415dfb75193a41m.jpg")
     }
+
+    @Test("非書籍周邊過濾、尾隨首刷清理與標點符號系列正規化合併")
+    func nonBookFilteringAndSeriesNormalization() {
+        #expect(NonBookFilter.isNonBook(title: "1000片拼圖(直向)-莉可麗絲A款(綜)"))
+        #expect(NonBookFilter.isNonBook(title: "志乃與戀(原作) 掛物壓克力立牌 A"))
+        #expect(NonBookFilter.isNonBook(title: "我買下了與她的每週密會～以五千圓為藉口，共度兩人時光～(原作)雙面壓克力鑰匙圈"))
+        #expect(!NonBookFilter.isNonBook(title: "安達與島村(13)首刷"))
+        #expect(!NonBookFilter.isNonBook(title: "我買下了與她的每週密會(4)～以五千圓為藉口，共度兩人時光～"))
+
+        let firstPrint = TitleNormalizer.parse(rawTitle: "安達與島村(13)首刷")
+        #expect(firstPrint.series == "安達與島村")
+        #expect(firstPrint.volume == "13")
+        #expect(firstPrint.edition == "首刷")
+
+        let n1 = DuplicateDetector.normalizeForMatch("我們不可能成為戀人！絕對不行（※似乎可行？）")
+        let n2 = DuplicateDetector.normalizeForMatch("我們不可能成為戀人！絕對不行 (似乎可行？)")
+        let n3 = DuplicateDetector.normalizeForMatch("我們不可能成為戀人！絕對不行。（※似乎可行？）")
+        #expect(n1 == n2)
+        #expect(n2 == n3)
+    }
 }

@@ -67,7 +67,10 @@ struct ToBuyView: View {
             let missingCoverCount = env.discoverItems.filter { $0.coverURL == nil }.count
             let mostlyMissingCovers = !env.discoverItems.isEmpty && (missingCoverCount * 2 >= env.discoverItems.count)
             let missingNovels = !env.discoverItems.isEmpty && !env.discoverItems.contains { $0.kind == .novel }
-            let needsAutoRepair = !didAttemptCoverRefresh && (mostlyMissingCovers || missingNovels)
+            let hasDirtyItems = env.discoverItems.contains {
+                NonBookFilter.isNonBook(title: $0.title) || $0.title.hasSuffix("首刷")
+            }
+            let needsAutoRepair = !didAttemptCoverRefresh && (mostlyMissingCovers || missingNovels || hasDirtyItems)
             if env.discoverItems.isEmpty || needsAutoRepair {
                 if needsAutoRepair { didAttemptCoverRefresh = true }
                 await env.refreshDiscoverItems(force: needsAutoRepair)
@@ -282,6 +285,13 @@ struct ToBuyView: View {
         .buttonStyle(YuriPressButtonStyle(scale: 0.97))
     }
 
+    private func discoverDisplayTitle(_ item: DiscoverItem) -> String {
+        if let vol = item.latestVolume, vol > 0 {
+            return "\(item.title) \(vol)"
+        }
+        return item.title
+    }
+
     private func discoverRow(_ item: DiscoverItem) -> some View {
         HStack(spacing: 12) {
             BookCoverView(
@@ -296,7 +306,7 @@ struct ToBuyView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(item.title)
+                    Text(discoverDisplayTitle(item))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(YuriTheme.textPrimary)
                         .lineLimit(2)
