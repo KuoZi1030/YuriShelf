@@ -811,12 +811,6 @@ private struct BookListRowView: View {
                         YuriPillTag(text: book.kind.displayName)
                     }
                     Spacer(minLength: 0)
-                    if let price = book.price {
-                        Text(PriceSummaryCalculator.formatNTD(price))
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(YuriTheme.textSecondary)
-                            .lineLimit(1)
-                    }
                 }
             }
         }
