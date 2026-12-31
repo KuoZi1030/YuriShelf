@@ -36,23 +36,29 @@ struct BookshelfWidgetProvider: TimelineProvider {
 struct BookshelfWidgetEntryView: View {
     let entry: BookshelfWidgetEntry
 
-    private let bgColor = Color(red: 0.102, green: 0.090, blue: 0.094)       // #1A1718
-    private let cardColor = Color(red: 0.145, green: 0.129, blue: 0.133)     // #252122
-    private let borderColor = Color(red: 0.239, green: 0.208, blue: 0.216)   // #3D3537
-    private let textPrimary = Color(red: 0.965, green: 0.937, blue: 0.918)   // #F6EFEA
-    private let textSecondary = Color(red: 0.710, green: 0.667, blue: 0.643) // #B5AAA4
-    private let accentRose = Color(red: 0.847, green: 0.549, blue: 0.604)    // #D88C9A
+    private let bgColor = Color(red: 0.078, green: 0.071, blue: 0.067)       // #141211
+    private let cardColor = Color(red: 0.118, green: 0.106, blue: 0.098)     // #1E1B19
+    private let borderColor = Color(red: 0.212, green: 0.188, blue: 0.173)   // #36302C
+    private let textPrimary = Color(red: 0.961, green: 0.941, blue: 0.910)   // #F5F0E8
+    private let textSecondary = Color(red: 0.671, green: 0.631, blue: 0.600) // #ABA199
+    private let accentRose = Color(red: 0.788, green: 0.549, blue: 0.608)    // #C98C9B
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text("我的書架")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(textPrimary)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(textSecondary)
                 Spacer()
-                Text("\(entry.snapshot.totalCount) 本")
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(accentRose)
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text("\(entry.snapshot.totalCount)")
+                        .font(.system(size: 18, weight: .bold, design: .serif))
+                        .monospacedDigit()
+                        .foregroundStyle(textPrimary)
+                    Text("本")
+                        .font(.caption2)
+                        .foregroundStyle(textSecondary)
+                }
             }
 
             // 固定 3 個 2:3 封面位置，依容器寬高較緊者精確計算尺寸，絕不拉伸或跳動
