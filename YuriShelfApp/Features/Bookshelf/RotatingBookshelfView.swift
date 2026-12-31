@@ -210,7 +210,7 @@ struct RotatingBookshelfView: View {
         let isSelected = env.selectedBookIDs.contains(book.id)
         let seriesCountText: String? = {
             guard env.groupingMode == .series,
-                  let group = env.groupedFilteredBooks.first(where: { $0.seriesKey == book.seriesKey }) else {
+                  let group = env.groupedFilteredBooks.first(where: { $0.key == book.seriesKey }) else {
                 return nil
             }
             return "系列共 \(group.count) 本"
