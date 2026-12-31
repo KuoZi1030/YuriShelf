@@ -20,6 +20,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.1.6",
+          "buildVersion": "21",
+          "date": "2026-12-31T13:59:28Z",
+          "localizedDescription": "feat(v1.1.6): 購買管道自動載入簡介、搜尋移至市面百合上方、文具白名單過濾與全數補圖 (#9)",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.1.6/YuriShelf-v1.1.6.ipa",
+          "size": 1776675,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.1.5",
           "buildVersion": "14",
           "date": "2026-12-31T13:42:43Z",
