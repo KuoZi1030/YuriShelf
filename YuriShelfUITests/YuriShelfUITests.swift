@@ -64,11 +64,14 @@ final class YuriShelfUITests: XCTestCase {
             }
         }
 
-        // 切換至封面牆
+        // 切換至封面牆（同時驗證先捲動再切換分組／版面後不會上界卡死，首本仍可回到頂部）
+        app.swipeUp()
+        pause(0.35)
         let wallBtn = app.buttons["封面牆模式"]
         XCTAssertTrue(wallBtn.waitForExistence(timeout: 4))
         wallBtn.tap()
         pause(0.65)
+        XCTAssertTrue(app.staticTexts["上伊那牡丹，醉姿如百合 1"].firstMatch.waitForExistence(timeout: 4))
         capture("04_dark_cover_wall")
 
         // 切回清單模式並進入批量管理
@@ -92,8 +95,11 @@ final class YuriShelfUITests: XCTestCase {
             batchEditBtn.tap()
             pause(0.6)
             capture("06_dark_batch_edit_sheet")
-            let cancelBtn = app.buttons["取消"].firstMatch
-            if cancelBtn.exists { cancelBtn.tap(); pause(0.45) }
+            let navCancel = app.navigationBars.buttons["取消"].firstMatch
+            if navCancel.waitForExistence(timeout: 3) {
+                navCancel.tap()
+                pause(0.5)
+            }
         }
 
         let batchDeleteBtn = app.buttons["批量刪除"]
@@ -101,8 +107,14 @@ final class YuriShelfUITests: XCTestCase {
             batchDeleteBtn.tap()
             pause(0.6)
             capture("07_dark_batch_delete_sheet")
-            let cancelBtn = app.buttons["取消"].firstMatch
-            if cancelBtn.exists { cancelBtn.tap(); pause(0.45) }
+            // 批量刪除彈窗的取消鍵位於底部列（取最上層彈窗中的取消）
+            let sheetCancel = app.sheets.buttons["取消"].firstMatch
+            if sheetCancel.exists {
+                sheetCancel.tap()
+            } else {
+                app.buttons["取消"].element(boundBy: app.buttons["取消"].count - 1).tap()
+            }
+            pause(0.5)
         }
 
         let doneBatchBtn = app.buttons["完成"].firstMatch

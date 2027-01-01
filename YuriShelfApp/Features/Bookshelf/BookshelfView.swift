@@ -590,6 +590,8 @@ struct BookshelfView: View {
                     .padding(.top, 4)
                     .padding(.bottom, env.isBatchManaging ? 16 : 96)
                 }
+                .id("\(env.groupingMode.rawValue)|\(env.layoutMode.rawValue)|\(env.bookshelfDisplayOptions.coverWallColumns)")
+                .transition(.opacity)
                 .coordinateSpace(name: "bookshelfScrollSpace")
                 .onPreferenceChange(BatchBookFramePreferenceKey.self) { frames in
                     if env.isBatchManaging {
@@ -606,6 +608,9 @@ struct BookshelfView: View {
                         resetBatchScrubState()
                         batchBookFrames = [:]
                     }
+                }
+                .onChange(of: env.filterCriteria) { _, _ in
+                    scrollProxy.scrollTo("bookshelfTop", anchor: .top)
                 }
                 .onChange(of: env.scrollToTopToken) { _, _ in
                     guard env.selectedTab == .bookshelf else { return }
@@ -1064,7 +1069,7 @@ struct BookshelfView: View {
                     Text("批量刪除")
                         .font(.system(size: 14, weight: .semibold))
                 }
-                .foregroundStyle(hasSelection ? YuriTheme.textPrimary : YuriTheme.textTertiary)
+                .foregroundStyle(hasSelection ? Color.white : YuriTheme.textTertiary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .frame(maxWidth: .infinity)
