@@ -643,7 +643,9 @@ public final class BookRepository: @unchecked Sendable {
             SELECT \(Self.bookSelectColumns)
             FROM books
             ORDER BY created_at DESC;
-            """, map: Self.mapBook)
+            """) { row in
+                Self.mapBook(from: row)
+            }
         }
 
         let recent6 = Array(allBooks.prefix(6)).map { book in
