@@ -68,23 +68,31 @@
     </td>
     <td align="center" width="25%">
       <img src="docs/screenshots/10-settings-themes.png" width="210" alt="系统设置与主题" /><br />
-      <sub><b>系统设置</b><br />深浅自动 × 4 款强调色</sub>
+      <sub><b>系统设置</b><br />深浅主题・四语与自定义字体</sub>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><b>展开查看更多界面（批量管理、晒书架分享图）</b></summary>
+<summary><b>展开查看更多界面（批量管理、晒书架分享图、日文／英文自定义字体）</b></summary>
 <br />
 <table align="center">
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/07-batch-manage.png" width="230" alt="批量管理模式" /><br />
-      <sub><b>批量管理</b>：左侧滑动连选、整组勾选、批量编辑与确认删除</sub>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/07-batch-manage.png" width="210" alt="批量管理模式" /><br />
+      <sub><b>批量管理</b><br />左侧滑动连选与整组勾选</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/08-showcase-poster.png" width="230" alt="晒书架分享图" /><br />
-      <sub><b>晒书架分享图</b>：3x 高清藏书海报一键导出</sub>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/08-showcase-poster.png" width="210" alt="晒书架分享图" /><br />
+      <sub><b>晒书架分享图</b><br />3x 高清藏书海报</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/11-ja-mincho-light.png" width="210" alt="日文ヒラギノ明朝 × 鼠尾草绿" /><br />
+      <sub><b>日本語 × ヒラギノ明朝</b><br />浅色书房・鼠尾草绿</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/12-en-newyork-dark.png" width="210" alt="英文 New York 衬线字体" /><br />
+      <sub><b>English × New York</b><br />深色暖炭灰・玫瑰粉</sub>
     </td>
   </tr>
 </table>
@@ -114,6 +122,7 @@
 
 ### 🎨 主题风格、晒书海报、备份与桌面小组件
 - **深浅双主题 × 4 款低饱和强调色**：支持深色（暖炭灰）、浅色（奶油书房）与跟随系统，自由搭配**玫瑰粉／雾紫薰衣草／鼠尾草绿／暖奶茶金**。
+- **四语实时切换 × 各语言独立自定义字体**：App 内支持**繁體中文／简体中文／English／日本語**免重启切换，并按语言独立记忆精选系统字体（黑体／宋体／圆体／楷体、ヒラギノ角ゴ／明朝／丸ゴ、SF Pro／New York／Avenir Next／Georgia／SF Mono）与实时预览。
 - **晒书架分享图**：一键导出 3x 高清个人藏书封面墙海报，支持自定义标题、筛选范围与多种海报配色。
 - **完整备份与还原**：将全部书库数据与本地封面打包为单一备份文件，换机或重装无痛还原（支持合并或覆盖模式）。
 - **桌面小组件（WidgetKit）**：支持小／中／大三种尺寸，深浅色自适应并展示近期收藏封面。

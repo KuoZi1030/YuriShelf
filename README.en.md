@@ -68,23 +68,31 @@ Whether you are cataloging hundreds of volumes via barcode scanning, checking fo
     </td>
     <td align="center" width="25%">
       <img src="docs/screenshots/10-settings-themes.png" width="210" alt="System Settings & Themes" /><br />
-      <sub><b>System Settings</b><br />Dark/Light/Auto × 4 Accents</sub>
+      <sub><b>System Settings</b><br />Themes, 4 Languages & Fonts</sub>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><b>View more screenshots (Batch Management & Shelf Showcase Poster)</b></summary>
+<summary><b>View more screenshots (Batch Management, Showcase Poster & Multi-Language Fonts)</b></summary>
 <br />
 <table align="center">
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/07-batch-manage.png" width="230" alt="Batch Management" /><br />
-      <sub><b>Batch Management</b>: Left-edge drag multi-select, series select, bulk edit & safe delete</sub>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/07-batch-manage.png" width="210" alt="Batch Management" /><br />
+      <sub><b>Batch Management</b><br />Drag-to-Select & Bulk Edit</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/08-showcase-poster.png" width="230" alt="Shelf Showcase Poster" /><br />
-      <sub><b>Shelf Showcase Poster</b>: 3x high-resolution shareable collection poster</sub>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/08-showcase-poster.png" width="210" alt="Shelf Showcase Poster" /><br />
+      <sub><b>Showcase Poster</b><br />3x High-Res Collection Export</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/11-ja-mincho-light.png" width="210" alt="Japanese Hiragino Mincho Light Sage" /><br />
+      <sub><b>日本語 × Hiragino Mincho</b><br />Light Study × Sage</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/12-en-newyork-dark.png" width="210" alt="English New York Serif" /><br />
+      <sub><b>English × New York</b><br />Warm Charcoal × Rose</sub>
     </td>
   </tr>
 </table>
@@ -98,6 +106,7 @@ Whether you are cataloging hundreds of volumes via barcode scanning, checking fo
 - **Taiwan Bookstore ISBN & Batch Scanner**: Single scan, continuous batch scan (with focused dim mask & silent bookstore mode), photo barcode import, and manual entry. Built-in parsers for Kadokawa Taiwan, Kingstone, and Tcsb strip non-book merchandise, fix bookstore mojibake, and fetch covers & synopses.
 - **To-Buy List & Purchase Check**: Track planned purchases with estimated totals and one-tap check-off directly into your library (with 4s undo). Search by title or scan ISBN in-store to see owned volumes, missing middle volumes, and swipe-right to add results to To-Buy.
 - **Batch Management & Price Summary**: Left-edge vertical drag-to-select, per-series group select, batch edit, sorted delete confirmation, plus full spending analytics (total value, average cost, Manga/Novel ratio bar, and series/publisher breakdown).
+- **4-Language Instant Switching & Per-Language Custom Fonts**: Switch between **繁體中文 / 简体中文 / English / 日本語** on the fly without restarting, with independent built-in iOS font presets saved per language (PingFang / Songti / Rounded / Kaiti, Hiragino Sans / Mincho / Maru, SF Pro / New York / SF Rounded / Avenir Next / Georgia / SF Mono) and a live typography preview card.
 - **Adaptive Themes, Showcase Posters, Backup & Widgets**: Dark / Light / Auto appearance paired with 4 low-saturation accent palettes (Rose, Lavender, Sage, Milk Tea), 3x shareable shelf posters, single-file JSON + covers backup/restore, and adaptive Small / Medium / Large **WidgetKit** home screen widgets.
 
 ---

@@ -68,23 +68,31 @@
     </td>
     <td align="center" width="25%">
       <img src="docs/screenshots/10-settings-themes.png" width="210" alt="システム設定" /><br />
-      <sub><b>システム設定</b><br />ダーク／ライト／自動 × 4 色</sub>
+      <sub><b>システム設定</b><br />テーマ・4言語＆フォント設定</sub>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><b>その他の画面を見る（一括管理・本棚シェアポスター）</b></summary>
+<summary><b>その他の画面を見る（一括管理・ポスター・日本語／英語カスタムフォント）</b></summary>
 <br />
 <table align="center">
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/07-batch-manage.png" width="230" alt="一括管理モード" /><br />
-      <sub><b>一括管理</b>：左端スワイプ連続選択、シリーズ一括選択・編集・削除</sub>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/07-batch-manage.png" width="210" alt="一括管理モード" /><br />
+      <sub><b>一括管理</b><br />左端スワイプ連続選択</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/08-showcase-poster.png" width="230" alt="本棚シェアポスター" /><br />
-      <sub><b>本棚シェアポスター</b>：3x 高解像度コレクション画像をワンタップ生成</sub>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/08-showcase-poster.png" width="210" alt="本棚シェアポスター" /><br />
+      <sub><b>本棚シェアポスター</b><br />3x 高解像度画像出力</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/11-ja-mincho-light.png" width="210" alt="日本語ヒラギノ明朝 × セージ" /><br />
+      <sub><b>日本語 × ヒラギノ明朝</b><br />ライト書斎・セージ</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/12-en-newyork-dark.png" width="210" alt="English New York セリフ体" /><br />
+      <sub><b>English × New York</b><br />ダーク・ローズ</sub>
     </td>
   </tr>
 </table>
@@ -98,6 +106,7 @@
 - **台湾書店 ISBN スキャン＆連続登録**：単冊スキャン、連続バッチスキャン（書店向けサイレントモード対応）、写真からの読み取り、手動登録に対応。台湾角川・金石堂・墊腳石の書誌解析により非書籍商品を自動除外し、表紙・あらすじを補完します。
 - **購入予定リスト＆購入前チェック**：購入予定の合計金額を自動計算し、チェック一つで本棚へ登録完了。書店でタイトル検索または ISBN スキャンすると、所持済み・未所持・抜け巻を一目で確認できます。
 - **一括管理＆価格サマリー**：左端の縦ドラッグによる連続選択、シリーズ一括選択、一括編集・確認付き削除に対応。蔵書総額・平均単価・漫画／小説比率・シリーズ別／出版社別の統計グラフも確認可能です。
+- **4 言語即時切り替え＆言語別カスタムフォント**：**繁體中文／简体中文／English／日本語** を再起動なしで瞬時に切り替え可能。さらに言語ごとに好みの iOS 内蔵フォント（ヒラギノ角ゴ／明朝／丸ゴ、宋体／楷体、SF Pro／New York／Georgia／Avenir Next 等）を個別記憶＆ライブプレビューできます。
 - **テーマ設定・ポスター生成・バックアップ・ウィジェット**：ダーク／ライト／自動の 3 外観と 4 種のアクセントカラー、3x 高解像度本棚ポスター、JSON＋表紙一括バックアップ＆復元、小・中・大 3 サイズの **WidgetKit** ホーム画面ウィジェットに対応。
 
 ---
