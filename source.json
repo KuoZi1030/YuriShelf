@@ -20,6 +20,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.7.0",
+          "buildVersion": "55",
+          "date": "2027-01-01T17:06:16Z",
+          "localizedDescription": "polish(v1.7.0): 全面優化 UI 排版、自適應光影、詳情氛圍封面光、價格比例條與微動畫 (#18)",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.7.0/YuriShelf-v1.7.0.ipa",
+          "size": 2326889,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.6.1",
           "buildVersion": "52",
           "date": "2027-01-01T05:17:13Z",
