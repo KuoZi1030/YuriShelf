@@ -35,6 +35,21 @@ struct RepositoryAndPriceTests {
         #expect(try repo.listBooks().count == 1)
     }
 
+    @Test("Widget 快照支援大尺寸小工具最多同步 6 張近期封面")
+    func widgetSnapshotCapsAtSixRecentCovers() throws {
+        let (repo, dir) = try makeTempRepository()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let books = (1...8).map { i in
+            Book(title: "百合作品", series: "百合作品", volume: "\(i)", kind: .manga)
+        }
+        try repo.addBooksBatch(books)
+
+        let snapshot = BookRepository.loadWidgetSnapshot(container: repo.container)
+        #expect(snapshot.totalCount == 8)
+        #expect(snapshot.recentBooks.count == 6)
+    }
+
     @Test("價格整理與蝦皮全站搜尋網址")
     func priceSummaryAndShopeeURL() {
         let books = [

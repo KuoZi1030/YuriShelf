@@ -678,6 +678,11 @@ struct BookshelfView: View {
                             onEdit: { editingBook = book },
                             onDelete: { deletingBook = book }
                         )
+                        .yuriContextMenu(enabled: !env.isBatchManaging) {
+                            bookshelfContextMenuItems(for: book)
+                        } preview: {
+                            BookContextMenuPreview(book: book, container: env.container)
+                        }
                         .background {
                             if env.isBatchManaging {
                                 GeometryReader { proxy in
@@ -706,6 +711,11 @@ struct BookshelfView: View {
                         onEdit: { editingBook = book },
                         onDelete: { deletingBook = book }
                     )
+                    .yuriContextMenu(enabled: !env.isBatchManaging) {
+                        bookshelfContextMenuItems(for: book)
+                    } preview: {
+                        BookContextMenuPreview(book: book, container: env.container)
+                    }
                     .background {
                         if env.isBatchManaging {
                             GeometryReader { proxy in
@@ -730,6 +740,51 @@ struct BookshelfView: View {
             }
         } else {
             selectedBookForDetail = book
+        }
+    }
+
+    @ViewBuilder
+    private func bookshelfContextMenuItems(for book: Book) -> some View {
+        Button {
+            UIPasteboard.general.string = book.displayTitleWithVolume
+            YuriHaptics.impact(.light)
+            env.showToast("已複製書名")
+        } label: {
+            Label("複製書名", systemImage: "doc.on.doc")
+        }
+
+        if !book.isbn.isEmpty {
+            Button {
+                UIPasteboard.general.string = book.isbn
+                YuriHaptics.impact(.light)
+                env.showToast("已複製 ISBN：\(book.isbn)")
+            } label: {
+                Label("複製 ISBN", systemImage: "barcode")
+            }
+        }
+
+        if let nextVol = book.numericVolume.map({ $0 + 1 }) {
+            Button {
+                Task {
+                    await env.addNextVolumeToBuy(from: book)
+                }
+            } label: {
+                Label("將第 \(nextVol) 集加入待買", systemImage: "bag.badge.plus")
+            }
+        }
+
+        Divider()
+
+        Button {
+            editingBook = book
+        } label: {
+            Label("編輯書籍", systemImage: "pencil")
+        }
+
+        Button(role: .destructive) {
+            deletingBook = book
+        } label: {
+            Label("刪除書籍", systemImage: "trash")
         }
     }
 

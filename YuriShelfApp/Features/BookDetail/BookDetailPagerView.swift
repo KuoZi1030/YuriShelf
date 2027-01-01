@@ -234,7 +234,8 @@ private struct BookDetailContentView: View {
                         coverPath: book.coverPath,
                         coverURL: book.coverURL,
                         container: container,
-                        cornerRadius: 12
+                        cornerRadius: 12,
+                        maxThumbnailPixelSize: 900
                     )
                     .frame(width: 176, height: 264)
                     .shadow(color: .black.opacity(0.45), radius: 14, y: 8)

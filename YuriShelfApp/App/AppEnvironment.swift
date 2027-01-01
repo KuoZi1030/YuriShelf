@@ -164,9 +164,21 @@ final class AppEnvironment: ObservableObject {
         }
     }
 
-    // 搜尋與篩選狀態（重新整理時保留）
-    @Published var filterCriteria = LibraryFilterCriteria()
+    // 搜尋與篩選狀態（重新整理時保留）；變更時即時刷新快取（P1）
+    @Published var filterCriteria = LibraryFilterCriteria() {
+        didSet {
+            if filterCriteria != oldValue {
+                recomputeFilteredCaches()
+            }
+        }
+    }
     @Published var isSearchExpanded = false
+
+    // P1：快取衍生資料（只在書庫或篩選條件變更時重算，避免每次畫面微動重跑排序與分組）
+    @Published private(set) var filterOptions: LibraryFilterOptions = LibraryFilterEngine.buildOptions(from: [])
+    @Published private(set) var filteredBooks: [Book] = []
+    @Published private(set) var groupedFilteredBooks: [SeriesGroup] = []
+    @Published private(set) var priceSummary: PriceSummary = PriceSummaryCalculator.calculate(from: [])
 
     // 缺集書籍補充資訊快取（key: "series|kind|vol"）
     @Published var missingDetailsCache: [String: BookLookupResult] = [:]
@@ -233,18 +245,24 @@ final class AppEnvironment: ObservableObject {
         reloadFromDisk()
     }
 
-    // MARK: - Derived Properties
+    // MARK: - Derived Properties (P1 Cached + Light Helpers)
 
-    var filterOptions: LibraryFilterOptions {
-        LibraryFilterEngine.buildOptions(from: books)
+    private func recomputeLibraryCaches() {
+        let options = LibraryFilterEngine.buildOptions(from: books)
+        self.filterOptions = options
+        self.priceSummary = PriceSummaryCalculator.calculate(from: books)
+        recomputeFilteredCaches(using: options)
     }
 
-    var filteredBooks: [Book] {
-        LibraryFilterEngine.apply(filterCriteria, to: books, authorCanonicalMap: filterOptions.authorCanonicalMap)
-    }
-
-    var groupedFilteredBooks: [SeriesGroup] {
-        VolumeSorter.groupBySeries(filteredBooks)
+    private func recomputeFilteredCaches(using options: LibraryFilterOptions? = nil) {
+        let resolvedOptions = options ?? filterOptions
+        let filtered = LibraryFilterEngine.apply(
+            filterCriteria,
+            to: books,
+            authorCanonicalMap: resolvedOptions.authorCanonicalMap
+        )
+        self.filteredBooks = filtered
+        self.groupedFilteredBooks = VolumeSorter.groupBySeries(filtered)
     }
 
     var missingSeriesItems: [MissingSeriesItem] {
@@ -268,10 +286,6 @@ final class AppEnvironment: ObservableObject {
         }
     }
 
-    var priceSummary: PriceSummary {
-        PriceSummaryCalculator.calculate(from: books)
-    }
-
     var selectedBooks: [Book] {
         VolumeSorter.sort(books.filter { selectedBookIDs.contains($0.id) })
     }
@@ -287,6 +301,7 @@ final class AppEnvironment: ObservableObject {
         toBuyItems = (try? repository.listToBuyItems()) ?? []
         seriesLatest = (try? repository.listSeriesLatest()) ?? []
         discoverItems = (try? repository.listDiscoverItems()) ?? []
+        recomputeLibraryCaches()
         let validIDs = Set(books.map(\.id))
         if !selectedBookIDs.isSubset(of: validIDs) {
             selectedBookIDs.formIntersection(validIDs)
@@ -346,13 +361,13 @@ final class AppEnvironment: ObservableObject {
         var toUpdate = book
         if removeCover {
             if let oldPath = toUpdate.coverPath, !oldPath.isEmpty {
-                CoverImageCache.shared.removeImage(forKey: "local:\(oldPath)")
+                CoverImageCache.shared.removeImages(forLocalCoverPath: oldPath)
             }
             repository.removeCoverFile(filename: toUpdate.coverPath)
             toUpdate.coverPath = nil
             toUpdate.coverURL = nil
         } else if let newCoverData, let filename = try? repository.saveCoverData(newCoverData, for: toUpdate.id) {
-            CoverImageCache.shared.removeImage(forKey: "local:\(filename)")
+            CoverImageCache.shared.removeImages(forLocalCoverPath: filename)
             toUpdate.coverPath = filename
         }
         _ = try? repository.updateBook(toUpdate)
@@ -362,7 +377,7 @@ final class AppEnvironment: ObservableObject {
 
     func deleteBook(_ book: Book) {
         if let oldPath = book.coverPath, !oldPath.isEmpty {
-            CoverImageCache.shared.removeImage(forKey: "local:\(oldPath)")
+            CoverImageCache.shared.removeImages(forLocalCoverPath: oldPath)
         }
         try? repository.deleteBook(id: book.id)
         reloadFromDisk()
@@ -398,7 +413,7 @@ final class AppEnvironment: ObservableObject {
         if let coverBytes, !coverBytes.isEmpty {
             if let restoredFilename = try? repository.saveCoverData(coverBytes, for: book.id) {
                 book.coverPath = restoredFilename
-                CoverImageCache.shared.removeImage(forKey: "local:\(restoredFilename)")
+                CoverImageCache.shared.removeImages(forLocalCoverPath: restoredFilename)
             }
         }
         _ = try? repository.addBook(book)
@@ -575,13 +590,13 @@ final class AppEnvironment: ObservableObject {
         var toUpdate = book
         if removeCover {
             if let oldPath = toUpdate.coverPath, !oldPath.isEmpty {
-                CoverImageCache.shared.removeImage(forKey: "local:\(oldPath)")
+                CoverImageCache.shared.removeImages(forLocalCoverPath: oldPath)
             }
             repository.removeCoverFile(filename: toUpdate.coverPath)
             toUpdate.coverPath = nil
             toUpdate.coverURL = nil
         } else if let newCoverData, let filename = try? repository.saveCoverData(newCoverData, for: toUpdate.id) {
-            CoverImageCache.shared.removeImage(forKey: "local:\(filename)")
+            CoverImageCache.shared.removeImages(forLocalCoverPath: filename)
             toUpdate.coverPath = filename
         }
         _ = try? repository.updateToBuyItem(toUpdate)
@@ -838,9 +853,85 @@ final class AppEnvironment: ObservableObject {
     func showToast(_ message: String) {
         statusToast = message
         Task {
-            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            try? await Task.sleep(nanoseconds: 2_400_000_000)
             if statusToast == message {
                 statusToast = nil
+            }
+        }
+    }
+
+    /// U4：長按書籍快速將「同系列下一集」加入待買清單（防重複，並背景自動補抓該集封面／ISBN／定價）。
+    func addNextVolumeToBuy(from book: Book) async {
+        guard let currentVol = book.numericVolume else {
+            showToast("這本書沒有數字集數，請改用手動加入待買")
+            return
+        }
+        let nextVol = currentVol + 1
+        let nextVolText = "\(nextVol)"
+        let baseTitle = book.series.isEmpty ? book.title : book.series
+
+        if DuplicateDetector.findDuplicate(
+            isbn: "",
+            series: baseTitle,
+            volume: nextVolText,
+            kind: book.kind,
+            in: books
+        ) != nil {
+            YuriHaptics.notify(.warning)
+            showToast("《\(baseTitle) \(nextVolText)》已經在書架中")
+            return
+        }
+
+        if DuplicateDetector.findDuplicate(
+            isbn: "",
+            series: baseTitle,
+            volume: nextVolText,
+            kind: book.kind,
+            in: toBuyItems
+        ) != nil {
+            YuriHaptics.notify(.warning)
+            showToast("《\(baseTitle) \(nextVolText)》已在待買清單中")
+            return
+        }
+
+        let draft = Book(
+            title: baseTitle,
+            series: baseTitle,
+            volume: nextVolText,
+            author: book.author,
+            publisher: book.publisher,
+            kind: book.kind,
+            price: book.price
+        )
+        let saved = await addToBuyItem(draft)
+        YuriHaptics.notify(.success)
+        showToast("已加入待買：《\(saved.displayTitleWithVolume)》")
+
+        // 背景非同步嘗試從台灣書店補齊下一集的封面、ISBN 與定價
+        if let found = await lookupService.findVolume(series: baseTitle, volume: nextVol, kind: book.kind) {
+            var enriched = saved
+            var changed = false
+            if enriched.isbn.isEmpty && !found.isbn.isEmpty {
+                enriched.isbn = found.isbn
+                changed = true
+            }
+            if enriched.coverURL == nil, let url = found.coverURL, !url.isEmpty {
+                enriched.coverURL = url
+                changed = true
+            }
+            if let foundPrice = found.price, foundPrice > 0 {
+                enriched.price = foundPrice
+                enriched.priceNote = found.priceNote
+                changed = true
+            }
+            if enriched.description == nil, let desc = found.description, !desc.isEmpty {
+                enriched.description = desc
+                enriched.descriptionSource = found.descriptionSource ?? found.source
+                changed = true
+            }
+            if changed {
+                _ = try? repository.updateToBuyItem(enriched)
+                reloadFromDisk()
             }
         }
     }
@@ -884,7 +975,7 @@ final class AppEnvironment: ObservableObject {
         reloadFromDisk()
         for book in books + toBuyItems {
             if let coverPath = book.coverPath, !coverPath.isEmpty {
-                CoverImageCache.shared.removeImage(forKey: "local:\(coverPath)")
+                CoverImageCache.shared.removeImages(forLocalCoverPath: coverPath)
             }
         }
         WidgetCenter.shared.reloadAllTimelines()

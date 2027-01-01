@@ -673,7 +673,7 @@ public final class BookRepository: @unchecked Sendable {
             }
         }
 
-        let recent3 = Array(allBooks.prefix(3)).map { book in
+        let recent6 = Array(allBooks.prefix(6)).map { book in
             WidgetShelfSnapshot.RecentBookCover(
                 id: book.id.uuidString,
                 title: book.title,
@@ -681,7 +681,7 @@ public final class BookRepository: @unchecked Sendable {
                 coverFilename: book.coverPath
             )
         }
-        let snapshot = WidgetShelfSnapshot(totalCount: allBooks.count, recentBooks: recent3, updatedAt: Date())
+        let snapshot = WidgetShelfSnapshot(totalCount: allBooks.count, recentBooks: recent6, updatedAt: Date())
         let data = try JSONEncoder().encode(snapshot)
         try data.write(to: container.widgetSnapshotURL, options: .atomic)
     }
