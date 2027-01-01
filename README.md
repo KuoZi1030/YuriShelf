@@ -1,91 +1,175 @@
-<p align="center">
-  <img src="YuriShelfApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png" width="120" height="120" alt="YuriShelf App Icon" style="border-radius: 26px;" />
-</p>
+<div align="center">
 
-<h1 align="center">YuriShelf 百合書架</h1>
+**繁體中文** · [简体中文](README.zh-CN.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-<p align="center">
-  專為台灣百合漫畫與輕小說收藏者打造的原生 iOS 個人書庫管理 App
-</p>
+<br />
 
-<p align="center">
-  <b>核心問題只有一個：我擁有哪些書、缺哪些集、還有什麼百合作品沒買。</b>
-</p>
+<img src="docs/screenshots/hero-banner.png" alt="百合書架 YuriShelf Hero Banner" width="100%" />
 
----
+<br />
 
-## ✨ 設計理念
+# 百合書架（YuriShelf）
 
-- **只管理擁有的書**：不做繁雜的「想買／預購中／閱讀中／已讀完」狀態切換，純粹幫你記住手邊的收藏。
-- **台灣資料優先、繁體中文介面**：內建墊腳石、金石堂、三民、台灣角川官網等台灣書店來源，並輔以 Open Library／Google Books 作為外文書備援（自動標示外國來源）。
-- **小說與漫畫嚴格分離**：同名小說與漫畫（如《安達與島村》）獨立分組、獨立計算缺集、互不誤判重複。
-- **集數最小優先**：全站固定依系列＋集數由小到大排列（`1 → 2 → 3 → … → 10`），上／下集等非數字集數也不誤判缺集。
-- **查不到就留空，絕不編造**：封面、簡介、定價、類型與最新集數查無資料時誠實留空，拒絕瞎編。
-- **深暖炭黑 × 奶油白 × 低飽和玫瑰粉**：沉穩高對比視覺、短促順滑微動畫（尊重系統「減少動態效果」設定）。
+**專為台灣百合漫畫與輕小說收藏打造的原生 iOS 個人書庫管理 App**
 
----
+[![Latest Release](https://img.shields.io/github/v/release/KuoZi1030/YuriShelf?label=Release&color=C98C9B&style=flat-square)](https://github.com/KuoZi1030/YuriShelf/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-iOS%2017.0%2B-3A2E33?style=flat-square&logo=apple&logoColor=white)](INSTALL_IPA.md)
+[![SwiftUI](https://img.shields.io/badge/SwiftUI-Native-F05138?style=flat-square&logo=swift&logoColor=white)](#技術架構與開發)
+[![SideStore](https://img.shields.io/badge/SideStore%20%2F%20AltStore-Auto%20Update-9A88C4?style=flat-square)](#快速安裝)
+[![License](https://img.shields.io/badge/License-Personal%20Use%20Only-6E6267?style=flat-square)](LICENSE)
 
-## 📱 主要功能
+[快速安裝](#-快速安裝) · [畫面演示](#-畫面演示) · [核心功能](#-核心功能) · [更新日誌](CHANGELOG.md) · [問題回報與交流](https://github.com/KuoZi1030/YuriShelf/discussions)
 
-### 1. 我的書架
-- **清單／3 欄封面牆**：自由切換並記憶偏好；支援「全部書籍」與「系列分組」兩種檢視。
-- **搜尋與多選篩選**：即時搜尋書名、系列、作者與 ISBN；支援依類型（小說／漫畫）、系列、作者（自動合併截斷作者名）、出版社多選篩選。
-- **書籍簡介頁**：點擊封面進入完整書目與內容簡介（含來源標示），支援左右滑動與外接鍵盤方向鍵切換上下一本。
-- **批量管理**：一鍵進入批量模式，支援清單／封面牆勾選、篩選後全選、系列「整組勾選（不跨小說／漫畫）」、批量編輯（僅套用有改動或標記清除的欄位）與附排序清單的批量刪除確認。
-
-### 2. ISBN 掃描與入庫
-- **即時條碼掃描**：原生後鏡頭連續對焦＋掃描框裁切解碼，自動排除日版 `192` 價格條碼；10 秒掃不到可切換「拍照掃描」。
-- **批次連續掃描**：相機常駐連續掃書、防短時間重複擷取、自動比對書庫與批次重複項，一鍵全部入庫。
-- **實體書優先與自動補齊**：自動去除電子書字樣、拆解集數與版本（嚴格區分首刷限定版與特裝版），下拉重新整理自動背景補抓缺漏封面、簡介、定價與類型。
-
-### 3. 購買檢查（書店防買重神器）
-- 在書店直接掃條碼、拍照或輸入書名／ISBN，一眼看懂 **「已經有了」** 或 **「還沒有這本」**，並同步列出同系列已擁有與缺少的集數。
-- 書名搜尋自動合併墊腳石（原價定價＋ISBN）與金石堂（作者＋出版社＋類型）書目，檢查不自動入庫，未擁有時可一鍵加入書庫。
-
-### 4. 待買分頁
-- **缺集優先**：自動偵測中間缺集與台版最新已出版集數，連續缺集合併區間顯示（如 `缺第 1-3 集`），依缺集集數由小到大排序。
-- **市面百合作品**：串接台灣書店 GL／百合漫畫與輕小說專區（自動過濾周邊非書籍商品與已擁有系列），每週一自動更新並支援漫畫／小說篩選。
-- **蝦皮找書**：點擊項目可一鍵以「書名＋集數」或「ISBN」開啟蝦皮全站搜尋（庫存與價格以蝦皮頁面為準）。
-
-### 5. 價格整理與主畫面小工具
-- **價格整理**：總定價（`NT$` 千分位）、平均每本、漫畫／小說占比條，以及可收合的各系列小計、出版社小計、定價最高與無定價補填清單。
-- **主畫面小工具（WidgetKit）**：固定 3 個 `2:3` 封面位置，顯示書架總本數與最近加入的 3 本書封面，不拉伸、不跳動。
+</div>
 
 ---
 
-## 📲 安裝與自動更新方式（iOS 17.0+）
+## 簡介
 
-### 方式一：透過 SideStore／AltStore 加入軟體源自動更新（推薦）
+**百合書架（YuriShelf）** 是一款以 SwiftUI 打造的原生 iOS 離線藏書管理 App，針對台灣繁體中文實體書市場（台灣角川、東立、青文、長鴻、尖端等出版社）量身設計。
 
-1. 確認 iPhone 已安裝 **SideStore**（或 **AltStore**）並開啟 iOS「開發者模式」。
-2. 開啟 SideStore → 進入 **Sources（來源）** → 點右上角 **`+`**。
-3. 貼上以下軟體源網址：
-   ```text
-   https://raw.githubusercontent.com/KuoZi1030/YuriShelf/main/source.json
-   ```
-4. 加入後即可直接安裝 **百合書架**；之後每次發佈新版本，SideStore 會自動顯示更新通知，一鍵升級不遺失資料。
+不論是在家清點滿櫃藏書、逛書店前確認「這集我買了嗎」、記錄待買清單，或是一鍵產出高畫質「曬書架」藏書海報，都能以低飽和溫潤的深淺雙主題介面流暢完成。
 
-### 方式二：直接下載 `.ipa` 側載
-- 前往本專案的 [**Releases（版本）**](https://github.com/KuoZi1030/YuriShelf/releases/latest) 頁面，直接下載最新版本的 `YuriShelf-vX.Y.Z.ipa`，匯入 SideStore／AltStore 簽名安裝即可。
-- 詳細安裝與 Xcode 本機編譯教學請見 [`INSTALL_IPA.md`](INSTALL_IPA.md)。
+---
+
+## 📸 畫面演示
+
+<table align="center">
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/01-bookshelf-dark.png" width="210" alt="書架清單（深色玫瑰粉）" /><br />
+      <sub><b>書架清單</b><br />深暖炭灰 × 玫瑰粉</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/02-cover-wall-dark.png" width="210" alt="系列封面牆" /><br />
+      <sub><b>系列封面牆</b><br />首刷限定／特裝角標</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/03-book-detail.png" width="210" alt="書籍詳情頁" /><br />
+      <sub><b>書籍詳情頁</b><br />封面氛圍光＋一鍵複製 ISBN</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/04-price-summary.png" width="210" alt="價格整理" /><br />
+      <sub><b>價格整理</b><br />漫畫小說占比＆系列比例條</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/05-tobuy-list.png" width="210" alt="待買清單" /><br />
+      <sub><b>待買清單</b><br />勾選圓圈一鍵移入書架</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/06-purchase-check.png" width="210" alt="購買檢查" /><br />
+      <sub><b>購買檢查</b><br />逛書店查重防踩雷</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/09-light-cover-wall.png" width="210" alt="淺色奶油書房" /><br />
+      <sub><b>淺色奶油書房</b><br />霧紫薰衣草強調色</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/10-settings-themes.png" width="210" alt="系統設定與主題" /><br />
+      <sub><b>系統設定</b><br />深淺自動 × 4 款強調色</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><b>展開查看更多功能畫面（批量管理、曬書架分享圖）</b></summary>
+<br />
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/07-batch-manage.png" width="230" alt="批量管理模式" /><br />
+      <sub><b>批量管理</b>：左側滑選連勾、整組勾選、批次編輯與確認刪除</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/08-showcase-poster.png" width="230" alt="曬書架分享圖" /><br />
+      <sub><b>曬書架分享圖</b>：3x 高畫質藏書海報一鍵匯出</sub>
+    </td>
+  </tr>
+</table>
+</details>
+
+---
+
+## ✨ 核心功能
+
+### 📚 個人書架管理
+- **多元檢視**：支援**全部／系列分組**（同名漫畫與小說自動分開、支援單組收合展開）與**清單／2・3・4 欄封面牆**自由切換。
+- **自訂顯示欄位**：右上角欄位開關可自由決定書架是否顯示 ISBN、類型標籤、作者、出版社與版本；首刷限定版／特裝版自動呈現玫瑰金角標。
+- **直覺手勢操作**：書架清單右滑編輯、左滑快速移除（附 4 秒防誤刪復原，可於設定開關）；長按任一書籍開啟原生 **Context Menu** 預覽卡片與快速操作（複製書名／ISBN、將下一集加入待買、編輯、移除）。
+- **雜誌級詳情翻頁**：支援原生水平滑動翻閱上下本、封面動態柔霧氛圍光、一鍵複製 ISBN 與完整內容簡介。
+
+### 📷 台灣書店 ISBN 掃描與批次入庫
+- 支援**單獨掃描**、**批次連續掃描**（粉框灰罩對焦＋實體書店靜音模式）、**相簿照片辨識**與**手動添加**。
+- 內建台灣書店書目解析（台灣角川、金石堂、墊腳石），自動過濾非書籍商品、正規化系列名與集數、清理書商作者亂碼，並自動補齊封面與內容簡介。
+
+### 🛍️ 待買清單 ＆ 🛡️ 購買檢查
+- **待買清單**：以掃碼或手動輕鬆管理待買書籍，即時顯示預估總金額；買回家後點擊左側空心圓即可直接「勾選入庫」移至個人書架（附 4 秒復原）。
+- **購買檢查**：逛實體書店前輸入書名或掃描條碼，立即判斷「已經有了／還沒有這本」，同步提示同系列已擁有與中間缺集，並支援查詢結果右滑快速加入待買與最近查詢紀錄。
+
+### ⚡ 批量管理 ＆ 💰 價格整理
+- **批量管理**：相容清單／封面牆與全部／系列分組；支援**滑動左側區域快速連選多本**、系列整組勾選、批量編輯欄位，以及依集數排序清單二次確認的批量刪除。
+- **價格整理**：即時統計書庫總定價、平均單本價、漫畫／小說占比條、各系列與各出版社小計比例條，以及定價最高排行。
+
+### 🎨 主題風格、曬書海報、備份與桌面小工具
+- **深淺雙主題 × 4 款低飽和強調色**：提供深色（暖炭灰）、淺色（奶油書房）與自動跟隨系統，自由搭配**玫瑰粉／霧紫薰衣草／鼠尾草綠／暖奶茶金**。
+- **曬書架分享圖**：一鍵生成 3x 高畫質個人藏書封面牆海報，支援自訂標題、篩選範圍與多款海報配色。
+- **完整備份與還原**：可將整套書庫資料與本機封面打包成單一備份檔匯出，換機或重裝無痛還原（支援合併或覆蓋模式）。
+- **主畫面小工具（WidgetKit）**：提供小／中／大三種尺寸，深淺色自適應並展示近期收藏封面。
+
+---
+
+## 📲 快速安裝
+
+> 需求：**iOS 17.0+**（支援免費 Apple ID 透過 SideStore / AltStore 側載，不需越獄）。詳細圖文步驟請見 **[INSTALL_IPA.md](INSTALL_IPA.md)**。
+
+### 方法一：SideStore / AltStore 自動更新源（推薦）
+開啟 **SideStore**（或 AltStore）→ **Sources** → 點擊右上角 **`+`**，貼上以下官方來源網址：
+
+```text
+https://raw.githubusercontent.com/KuoZi1030/YuriShelf/main/source.json
+```
+
+> 若使用 iPhone 瀏覽本頁，可直接點此嘗試喚起 SideStore：  
+> `sidestore://source?url=https://raw.githubusercontent.com/KuoZi1030/YuriShelf/main/source.json`
+
+### 方法二：直接下載 `.ipa` 安裝
+前往 **[GitHub Releases](https://github.com/KuoZi1030/YuriShelf/releases/latest)** 下載最新的 `YuriShelf-vX.X.X.ipa`，匯入 SideStore、AltStore、Sideloadly 等工具安裝即可。
 
 ---
 
 ## 🔒 隱私與資料安全
 
-- **100% 本機離線儲存**：您的書庫資料庫（SQLite）與封面快取皆儲存於您自己的 iPhone 本機，**無需註冊帳號、沒有後端伺服器、不含任何第三方追蹤或分析 SDK**。
-- **最小化網路請求**：僅在您主動掃描／搜尋 ISBN、檢查最新集數、或更新市面百合清單時，直接向公開書店網站查詢書目資訊；不會上傳或分享您的個人藏書清單。
+- **100% 本機離線儲存**：您的書庫資料庫（SQLite）與封面圖檔皆完全儲存於您自己的 iPhone 本機空間中。
+- **零帳號、零追蹤、零廣告**：不需要登入任何帳號，不會上傳您的藏書清單或任何個人識別資訊。
+- **網路用途透明**：僅於您主動查詢 ISBN／書名或補齊封面時，向台灣公開書店網頁取得公開書目資訊。
 
 ---
 
-## 🛠 技術架構
+## 🛠️ 技術架構與開發
 
-- **平台需求**：iOS 17.0+（Swift 5.9、SwiftUI、WidgetKit、AVFoundation、Vision）
-- **核心模組**：`Packages/YuriShelfCore`（零第三方依賴，含原生 SQLite3 封裝、書名解析、缺集計算、重複偵測、批量操作與完整 Swift Testing 單元測試）
-- **自動建置與發佈**：`.github/workflows/build-ipa.yml`（推送至 `main` 自動執行單元測試 → Xcode 打包版本化 `.ipa` → 建立 GitHub Release → 自動同步更新 `source.json`）
+- **開發語言與框架**：Swift 5.9+、SwiftUI、WidgetKit、VisionKit / AVFoundation、ImageIO、SQLite3
+- **專案結構**：
+  ```text
+  YuriShelf/
+  ├── Packages/YuriShelfCore/   # 核心解析、台灣書店查詢、ISBN 正規化、SQLite 與備份引擎（附單元測試）
+  ├── YuriShelfApp/             # 原生 SwiftUI App（設計系統、各功能頁、掃碼器與設定中心）
+  ├── YuriShelfWidget/          # WidgetKit 主畫面三尺寸小工具
+  ├── YuriShelfUITests/         # iOS 模擬器深淺色 UI 自動化巡檢測試
+  ├── project.yml               # XcodeGen 專案設定檔
+  └── source.json               # SideStore / AltStore 自動同步更新源
+  ```
+- **執行核心測試**：
+  ```bash
+  cd Packages/YuriShelfCore
+  swift test --disable-xctest --enable-swift-testing
+  ```
 
-```bash
-# 執行核心單元測試（需 Swift 5.9+）
-cd Packages/YuriShelfCore
-swift test --disable-xctest --enable-swift-testing
-```
+---
+
+## 📄 版本歷程與授權
+
+- 完整版本變更請參考 **[CHANGELOG.md](CHANGELOG.md)**。
+- 本專案採個人非商業使用授權（All Rights Reserved），詳細條款請見 **[LICENSE](LICENSE)**。
+- 歡迎到 **[Discussions](https://github.com/KuoZi1030/YuriShelf/discussions)** 交流心得或曬書，遇到問題請至 **[Issues](https://github.com/KuoZi1030/YuriShelf/issues)** 回報。
