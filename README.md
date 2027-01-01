@@ -68,23 +68,31 @@
     </td>
     <td align="center" width="25%">
       <img src="docs/screenshots/10-settings-themes.png" width="210" alt="系統設定與主題" /><br />
-      <sub><b>系統設定</b><br />深淺自動 × 4 款強調色</sub>
+      <sub><b>系統設定</b><br />深淺主題・四語與自訂字體</sub>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><b>展開查看更多功能畫面（批量管理、曬書架分享圖）</b></summary>
+<summary><b>展開查看更多功能畫面（批量管理、曬書架分享圖、日文／英文自訂字體）</b></summary>
 <br />
 <table align="center">
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/07-batch-manage.png" width="230" alt="批量管理模式" /><br />
-      <sub><b>批量管理</b>：左側滑選連勾、整組勾選、批次編輯與確認刪除</sub>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/07-batch-manage.png" width="210" alt="批量管理模式" /><br />
+      <sub><b>批量管理</b><br />左側滑選連勾與整組勾選</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/08-showcase-poster.png" width="230" alt="曬書架分享圖" /><br />
-      <sub><b>曬書架分享圖</b>：3x 高畫質藏書海報一鍵匯出</sub>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/08-showcase-poster.png" width="210" alt="曬書架分享圖" /><br />
+      <sub><b>曬書架分享圖</b><br />3x 高畫質藏書海報</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/11-ja-mincho-light.png" width="210" alt="日文ヒラギノ明朝 × 鼠尾草綠" /><br />
+      <sub><b>日本語 × ヒラギノ明朝</b><br />淺色書房・鼠尾草綠</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/12-en-newyork-dark.png" width="210" alt="英文 New York 襯線字體" /><br />
+      <sub><b>English × New York</b><br />深色暖炭灰・玫瑰粉</sub>
     </td>
   </tr>
 </table>
@@ -114,6 +122,7 @@
 
 ### 🎨 主題風格、曬書海報、備份與桌面小工具
 - **深淺雙主題 × 4 款低飽和強調色**：提供深色（暖炭灰）、淺色（奶油書房）與自動跟隨系統，自由搭配**玫瑰粉／霧紫薰衣草／鼠尾草綠／暖奶茶金**。
+- **四語即時切換 × 各語言獨立自訂字體**：App 內支援**繁體中文／简体中文／English／日本語**免重啟切換，並可依各語言獨立挑選系統精選字體（如繁簡中黑體／宋體／圓體／楷體、日文ヒラギノ角ゴ／明朝／丸ゴ、英文 SF Pro／New York／Avenir Next／Georgia／SF Mono）與即時預覽。
 - **曬書架分享圖**：一鍵生成 3x 高畫質個人藏書封面牆海報，支援自訂標題、篩選範圍與多款海報配色。
 - **完整備份與還原**：可將整套書庫資料與本機封面打包成單一備份檔匯出，換機或重裝無痛還原（支援合併或覆蓋模式）。
 - **主畫面小工具（WidgetKit）**：提供小／中／大三種尺寸，深淺色自適應並展示近期收藏封面。
