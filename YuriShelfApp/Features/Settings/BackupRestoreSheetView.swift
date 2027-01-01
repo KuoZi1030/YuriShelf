@@ -77,11 +77,11 @@ struct BackupRestoreSheetView: View {
                 .padding(16)
             }
             .background(YuriTheme.background)
-            .navigationTitle("備份與還原")
+            .navigationTitle(L("備份與還原"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") {
+                    Button(L("完成")) {
                         dismiss()
                     }
                     .foregroundStyle(YuriTheme.accent)
@@ -112,26 +112,25 @@ struct BackupRestoreSheetView: View {
             ) { result in
                 handleImportSelection(result)
             }
-            .alert("確定要完整覆蓋現有書庫？", isPresented: $showReplaceConfirm) {
-                Button("取消", role: .cancel) {}
-                Button("完整覆蓋還原", role: .destructive) {
+            .alert(L("確定要完整覆蓋現有書庫？"), isPresented: $showReplaceConfirm) {
+                Button(L("取消"), role: .cancel) {}
+                Button(L("完整覆蓋還原"), role: .destructive) {
                     executeRestore(mode: .replace)
                 }
             } message: {
-                Text("此操作會清除目前書架與待買清單，並完全替換為備份檔內的資料。")
+                Text(L("此操作會清除目前書架與待買清單，並完全替換為備份檔內的資料。"))
             }
         }
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
     }
 
     private var currentLibrarySummaryCard: some View {
         HStack(spacing: 12) {
-            statCell(title: "我的書架", value: "\(env.books.count)", unit: "本")
+            statCell(title: L("我的書架"), value: "\(env.books.count)", unit: L("本"))
             Divider().frame(height: 30).overlay(YuriTheme.border)
-            statCell(title: "待買清單", value: "\(env.toBuyItems.count)", unit: "本")
+            statCell(title: L("待買清單"), value: "\(env.toBuyItems.count)", unit: L("本"))
             Divider().frame(height: 30).overlay(YuriTheme.border)
-            statCell(title: "本機封面", value: "\(env.localCoverCount)", unit: "張")
+            statCell(title: L("本機封面"), value: "\(env.localCoverCount)", unit: L("張"))
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 12)
@@ -165,12 +164,12 @@ struct BackupRestoreSheetView: View {
                 Image(systemName: "square.and.arrow.up.on.square")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(YuriTheme.accent)
-                Text("匯出完整備份")
+                Text(L("匯出完整備份"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(YuriTheme.textPrimary)
             }
 
-            Text("將書架、待買清單與本機封面打包成單一備份檔，直接存到「檔案」或 iCloud 雲碟。")
+            Text(L("將書架、待買清單與本機封面打包成單一備份檔，直接存到「檔案」或 iCloud 雲碟。"))
                 .font(.caption)
                 .foregroundStyle(YuriTheme.textSecondary)
                 .lineSpacing(3)
@@ -186,7 +185,7 @@ struct BackupRestoreSheetView: View {
                         Image(systemName: "icloud.and.arrow.up")
                             .font(.system(size: 14, weight: .semibold))
                     }
-                    Text(isPreparingExport ? "正在打包封面與書單…" : "一鍵匯出備份檔")
+                    Text(isPreparingExport ? L("正在打包封面與書單…") : L("一鍵匯出備份檔"))
                         .font(.subheadline.weight(.semibold))
                 }
                 .foregroundStyle(YuriTheme.onAccent)
@@ -211,12 +210,12 @@ struct BackupRestoreSheetView: View {
                 Image(systemName: "arrow.down.doc")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(YuriTheme.accent)
-                Text("從備份檔還原")
+                Text(L("從備份檔還原"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(YuriTheme.textPrimary)
             }
 
-            Text("先預覽備份檔內容，再自由選擇「合併匯入」或「完整覆蓋還原」。")
+            Text(L("先預覽備份檔內容，再自由選擇「合併匯入」或「完整覆蓋還原」。"))
                 .font(.caption)
                 .foregroundStyle(YuriTheme.textSecondary)
                 .lineSpacing(3)
@@ -227,7 +226,7 @@ struct BackupRestoreSheetView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "folder")
                         .font(.system(size: 14, weight: .semibold))
-                    Text("選擇備份檔（.json）")
+                    Text(L("選擇備份檔（.json）"))
                         .font(.subheadline.weight(.semibold))
                 }
                 .foregroundStyle(YuriTheme.textPrimary)
@@ -278,7 +277,7 @@ struct BackupRestoreSheetView: View {
                 Button {
                     executeRestore(mode: .merge)
                 } label: {
-                    Text("合併匯入（推薦）")
+                    Text(L("合併匯入（推薦）"))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(YuriTheme.onAccent)
                         .frame(maxWidth: .infinity)
@@ -290,7 +289,7 @@ struct BackupRestoreSheetView: View {
                 Button {
                     showReplaceConfirm = true
                 } label: {
-                    Text("完整覆蓋")
+                    Text(L("完整覆蓋"))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(YuriTheme.danger)
                         .frame(maxWidth: .infinity)

@@ -25,10 +25,17 @@ def build_base_source(repo: str, branch: str) -> dict:
                 "bundleIdentifier": "com.yurishelf.app",
                 "developerName": repo.split("/")[0],
                 "subtitle": "台灣百合漫畫／輕小說個人書庫管理",
-                "localizedDescription": "個人書庫管理工具，支援台灣書店（墊腳石、金石堂、台灣角川）ISBN 掃描與批次掃描、清單／封面牆、系列分組、購買檢查、缺集優先與市面百合作品、價格整理及批量管理。",
+                "localizedDescription": "專為台灣百合漫畫與輕小說收藏打造的原生 SwiftUI 個人書庫管理 App。支援台灣書店（台灣角川、金石堂、墊腳石）ISBN 單本與批次掃描、清單／2–4 欄封面牆、系列分組、待買清單一鍵入庫、購買查重、批量管理（左側滑選）、價格整理、深淺雙主題 × 4 款強調色、曬書架海報、完整備份還原與三尺寸桌面小工具。",
                 "iconURL": icon_url,
                 "tintColor": "#C98C9B",
                 "category": "utilities",
+                "screenshotURLs": [
+                    f"https://raw.githubusercontent.com/{repo}/{branch}/docs/screenshots/01-bookshelf-dark.png",
+                    f"https://raw.githubusercontent.com/{repo}/{branch}/docs/screenshots/02-cover-wall-dark.png",
+                    f"https://raw.githubusercontent.com/{repo}/{branch}/docs/screenshots/03-book-detail.png",
+                    f"https://raw.githubusercontent.com/{repo}/{branch}/docs/screenshots/09-light-cover-wall.png",
+                    f"https://raw.githubusercontent.com/{repo}/{branch}/docs/screenshots/10-settings-themes.png",
+                ],
                 "versions": [],
                 "appPermissions": {
                     "entitlements": [
@@ -83,7 +90,7 @@ def main() -> None:
         data[key] = base[key]
 
     app = data["apps"][0]
-    for key in ("name", "bundleIdentifier", "developerName", "subtitle", "localizedDescription", "iconURL", "tintColor", "category", "appPermissions"):
+    for key in ("name", "bundleIdentifier", "developerName", "subtitle", "localizedDescription", "iconURL", "tintColor", "category", "screenshotURLs", "appPermissions"):
         app[key] = base["apps"][0][key]
 
     new_entry = {

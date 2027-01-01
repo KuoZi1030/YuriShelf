@@ -190,7 +190,9 @@ final class YuriShelfUITests: XCTestCase {
         pause(0.6)
         capture("15_dark_settings")
 
-        // 往下捲動開啟曬書架分享圖
+        // 往下捲動開啟曬書架分享圖（因新增語言與字體設定區塊，多滑一次確保底部卡片完全露出）
+        app.swipeUp()
+        pause(0.35)
         app.swipeUp()
         pause(0.4)
         let showcaseBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS '曬書架分享圖'")).firstMatch
@@ -269,5 +271,64 @@ final class YuriShelfUITests: XCTestCase {
         manualAddBtn.tap()
         pause(0.6)
         capture("24_dark_manual_add_form")
+    }
+
+    // MARK: - 4. Multi-Language (EN / JA / ZH-Hans) & Per-Language Custom Font Audit (v1.8.0)
+
+    func test04_MultiLanguageAndCustomFontAudit() throws {
+        // English + New York Serif (Dark Rose)
+        let enApp = launchApp(arguments: [
+            "--uitesting",
+            "--uitesting-seed",
+            "--uitesting-lang=en",
+            "--uitesting-font=newYork"
+        ])
+        XCTAssertTrue(enApp.staticTexts["My Shelf"].waitForExistence(timeout: 8))
+        pause(0.6)
+        capture("25_en_newyork_shelf")
+        let enSettings = enApp.buttons["Settings"].firstMatch
+        XCTAssertTrue(enSettings.waitForExistence(timeout: 4))
+        enSettings.tap()
+        pause(0.6)
+        enApp.swipeUp()
+        pause(0.4)
+        capture("26_en_newyork_settings")
+
+        // Japanese + Hiragino Mincho (Light Sage)
+        let jaApp = launchApp(arguments: [
+            "--uitesting",
+            "--uitesting-seed",
+            "--uitesting-light",
+            "--uitesting-accent=sage",
+            "--uitesting-lang=ja",
+            "--uitesting-font=hiraginoMincho"
+        ])
+        XCTAssertTrue(jaApp.staticTexts["マイ本棚"].waitForExistence(timeout: 8))
+        pause(0.6)
+        capture("27_ja_mincho_light_shelf")
+        let jaSettings = jaApp.buttons["システム設定"].firstMatch
+        XCTAssertTrue(jaSettings.waitForExistence(timeout: 4))
+        jaSettings.tap()
+        pause(0.6)
+        jaApp.swipeUp()
+        pause(0.4)
+        capture("28_ja_mincho_settings")
+
+        // Simplified Chinese + Songti SC (Dark Rose)
+        let scApp = launchApp(arguments: [
+            "--uitesting",
+            "--uitesting-seed",
+            "--uitesting-lang=zh-Hans",
+            "--uitesting-font=songtiSC"
+        ])
+        XCTAssertTrue(scApp.staticTexts["我的书架"].waitForExistence(timeout: 8))
+        pause(0.6)
+        let scSettings = scApp.buttons["系统设置"].firstMatch
+        XCTAssertTrue(scSettings.waitForExistence(timeout: 4))
+        scSettings.tap()
+        pause(0.6)
+        scApp.swipeUp()
+        pause(0.4)
+        capture("29_zh_hans_songti_settings")
     }
 }

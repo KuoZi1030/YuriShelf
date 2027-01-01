@@ -89,20 +89,20 @@ struct BatchEditSheetView: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("僅會套用有設定或標記清除的欄位，未變更欄位維持原值。")
+                        Text(L("僅會套用有設定或標記清除的欄位，未變更欄位維持原值。"))
                             .font(.caption)
                             .foregroundStyle(YuriTheme.textSecondary)
 
                         // 類型選擇（不變更 / 漫畫 / 小說 / 清除類型）
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 6) {
-                                Text("類型")
+                                Text(L("類型"))
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(YuriTheme.textSecondary)
                                 if kindSelection == .clear {
-                                    YuriPillTag(text: "將清除", color: YuriTheme.danger, background: YuriTheme.danger.opacity(0.16))
+                                    YuriPillTag(text: L("將清除"), color: YuriTheme.danger, background: YuriTheme.danger.opacity(0.16))
                                 } else if kindSelection != .unchanged {
-                                    YuriPillTag(text: "將修改")
+                                    YuriPillTag(text: L("將修改"))
                                 }
                             }
 
@@ -114,7 +114,7 @@ struct BatchEditSheetView: View {
                                             kindSelection = option
                                         }
                                     } label: {
-                                        Text(option.rawValue)
+                                        Text(L(option.rawValue))
                                             .font(.caption.weight(.semibold))
                                             .lineLimit(1)
                                             .minimumScaleFactor(0.8)
@@ -134,36 +134,36 @@ struct BatchEditSheetView: View {
                         }
 
                         batchTextField(
-                            label: "出版社",
-                            placeholder: "保持原值（例：東立、台灣角川）",
+                            label: L("出版社"),
+                            placeholder: L("保持原值（例：東立、台灣角川）"),
                             text: $publisherText,
                             isClearing: $clearPublisher
                         )
 
                         batchTextField(
-                            label: "作者",
-                            placeholder: "保持原值（例：塀）",
+                            label: L("作者"),
+                            placeholder: L("保持原值（例：塀）"),
                             text: $authorText,
                             isClearing: $clearAuthor
                         )
 
                         batchTextField(
-                            label: "系列",
-                            placeholder: "保持原值（修改後會即時重新分組）",
+                            label: L("系列"),
+                            placeholder: L("保持原值（修改後會即時重新分組）"),
                             text: $seriesText,
                             isClearing: $clearSeries
                         )
 
                         batchTextField(
-                            label: "版本",
-                            placeholder: "保持原值（例：首刷限定版）",
+                            label: L("版本"),
+                            placeholder: L("保持原值（例：首刷限定版）"),
                             text: $editionText,
                             isClearing: $clearEdition
                         )
 
                         batchTextField(
-                            label: "定價 (NT$)",
-                            placeholder: "保持原值（例：150）",
+                            label: L("定價 (NT$)"),
+                            placeholder: L("保持原值（例：150）"),
                             text: $priceText,
                             isClearing: $clearPrice,
                             keyboard: .numberPad
@@ -178,7 +178,7 @@ struct BatchEditSheetView: View {
                     Button {
                         applyChanges()
                     } label: {
-                        Text("套用至已選的 \(env.selectedBookIDs.count) 本書")
+                        Text(Lf("套用至已選的 %d 本書", env.selectedBookIDs.count))
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(canApply ? YuriTheme.onAccent : YuriTheme.textTertiary)
                             .frame(maxWidth: .infinity)
@@ -193,17 +193,16 @@ struct BatchEditSheetView: View {
                 .background(YuriTheme.background)
             }
             .background(YuriTheme.background)
-            .navigationTitle("批量編輯（已選 \(env.selectedBookIDs.count) 本）")
+            .navigationTitle(Lf("批量編輯（已選 %d 本）", env.selectedBookIDs.count))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") { dismiss() }
+                    Button(L("取消")) { dismiss() }
                         .foregroundStyle(YuriTheme.textSecondary)
                 }
             }
         }
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
     }
 
     private func kindForeground(option: KindSelection, isSelected: Bool) -> Color {
@@ -249,9 +248,9 @@ struct BatchEditSheetView: View {
                     .foregroundStyle(YuriTheme.textSecondary)
 
                 if isClearing.wrappedValue {
-                    YuriPillTag(text: "將清除", color: YuriTheme.danger, background: YuriTheme.danger.opacity(0.16))
+                    YuriPillTag(text: L("將清除"), color: YuriTheme.danger, background: YuriTheme.danger.opacity(0.16))
                 } else if hasTyped {
-                    YuriPillTag(text: "將修改")
+                    YuriPillTag(text: L("將修改"))
                 }
 
                 Spacer()
@@ -259,7 +258,7 @@ struct BatchEditSheetView: View {
 
             HStack(spacing: 8) {
                 if isClearing.wrappedValue {
-                    Text("將清除此欄位")
+                    Text(L("將清除此欄位"))
                         .font(.subheadline)
                         .foregroundStyle(YuriTheme.danger.opacity(0.9))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -290,7 +289,7 @@ struct BatchEditSheetView: View {
                         }
                     }
                 } label: {
-                    Text(isClearing.wrappedValue ? "還原" : "清除")
+                    Text(isClearing.wrappedValue ? L("還原") : L("清除"))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(isClearing.wrappedValue ? YuriTheme.textPrimary : YuriTheme.danger)
                         .padding(.horizontal, 12)
