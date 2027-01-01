@@ -20,6 +20,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.6.0",
+          "buildVersion": "49",
+          "date": "2027-01-01T04:19:56Z",
+          "localizedDescription": "feat(v1.6.0): 書庫衍生快取、封面非同步縮圖解碼、三尺寸深淺色小工具與原生長按預覽選單 (#16)",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.6.0/YuriShelf-v1.6.0.ipa",
+          "size": 2305400,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.5.0",
           "buildVersion": "47",
           "date": "2026-12-31T17:50:05Z",
