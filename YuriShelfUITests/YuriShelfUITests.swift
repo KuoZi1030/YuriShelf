@@ -107,12 +107,10 @@ final class YuriShelfUITests: XCTestCase {
             batchDeleteBtn.tap()
             pause(0.6)
             capture("07_dark_batch_delete_sheet")
-            // 批量刪除彈窗的取消鍵位於底部列（取最上層彈窗中的取消）
-            let sheetCancel = app.sheets.buttons["取消"].firstMatch
-            if sheetCancel.exists {
-                sheetCancel.tap()
-            } else {
-                app.buttons["取消"].element(boundBy: app.buttons["取消"].count - 1).tap()
+            // 批量刪除彈窗的取消鍵位於底部列（取最後一個「取消」按鈕）
+            let cancelQuery = app.buttons.matching(NSPredicate(format: "label == '取消'"))
+            if cancelQuery.count > 0 {
+                cancelQuery.element(boundBy: cancelQuery.count - 1).tap()
             }
             pause(0.5)
         }

@@ -131,6 +131,42 @@ public enum YuriTheme {
     public static func fastAnimation(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .easeOut(duration: 0.16)
     }
+
+    public static func gentleSpring(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.85)
+    }
+}
+
+/// 統一的高質感卡片修飾器：深淺模式自適應底色、細緻描邊與柔和立體陰影。
+struct YuriCardSurfaceModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    var cornerRadius: CGFloat = 14
+    var isHighlighted: Bool = false
+    var highlightColor: Color? = nil
+
+    func body(content: Content) -> some View {
+        let strokeColor: Color = isHighlighted
+            ? (highlightColor ?? YuriTheme.accent)
+            : YuriTheme.border.opacity(colorScheme == .dark ? 0.65 : 0.8)
+        content
+            .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(strokeColor, lineWidth: isHighlighted ? 1.35 : 0.75)
+            )
+            .shadow(
+                color: Color.black.opacity(colorScheme == .dark ? 0.22 : 0.055),
+                radius: colorScheme == .dark ? 8 : 7,
+                x: 0,
+                y: colorScheme == .dark ? 3 : 2.5
+            )
+    }
+}
+
+extension View {
+    func yuriCard(cornerRadius: CGFloat = 14, highlighted: Bool = false, highlightColor: Color? = nil) -> some View {
+        modifier(YuriCardSurfaceModifier(cornerRadius: cornerRadius, isHighlighted: highlighted, highlightColor: highlightColor))
+    }
 }
 
 /// 集中式觸覺回饋與掃碼音效管理（尊重系統設定開關 A1 / A2）。

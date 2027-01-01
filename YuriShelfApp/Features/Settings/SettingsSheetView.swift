@@ -422,11 +422,7 @@ struct SettingsSheetView: View {
             content()
         }
         .padding(14)
-        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .strokeBorder(YuriTheme.border.opacity(0.75), lineWidth: 0.75)
-        )
+        .yuriCard(cornerRadius: 15)
     }
 
     private func toggleRow(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {

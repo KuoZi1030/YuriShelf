@@ -37,17 +37,17 @@ struct RootView: View {
                     switch env.selectedTab {
                     case .bookshelf:
                         BookshelfView()
-                            .transition(.opacity)
+                            .transition(.opacity.combined(with: .scale(scale: 0.992)))
                     case .toBuy:
                         ToBuyView()
-                            .transition(.opacity)
+                            .transition(.opacity.combined(with: .scale(scale: 0.992)))
                     case .purchaseCheck:
                         PurchaseCheckView(
                             isEmbeddedTab: true,
                             quickActionToken: purchaseCheckTriggerID,
                             quickAction: purchaseCheckAction
                         )
-                        .transition(.opacity)
+                        .transition(.opacity.combined(with: .scale(scale: 0.992)))
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -206,9 +206,10 @@ struct RootView: View {
                                 .foregroundStyle(YuriTheme.textPrimary)
                         }
                         .padding(.horizontal, 13)
-                        .padding(.vertical, 8.5)
+                        .frame(height: 34)
                         .background(YuriTheme.surface, in: Capsule())
                         .overlay(Capsule().strokeBorder(YuriTheme.border, lineWidth: 1))
+                        .shadow(color: Color.black.opacity(0.06), radius: 4, y: 1.5)
                     }
                     .buttonStyle(YuriPressButtonStyle())
                     .fixedSize()
@@ -221,9 +222,10 @@ struct RootView: View {
                     Image(systemName: "gearshape")
                         .font(.system(size: 14.5, weight: .medium))
                         .foregroundStyle(YuriTheme.textSecondary)
-                        .frame(width: 35, height: 35)
+                        .frame(width: 34, height: 34)
                         .background(YuriTheme.surface, in: Circle())
                         .overlay(Circle().strokeBorder(YuriTheme.border, lineWidth: 1))
+                        .shadow(color: Color.black.opacity(0.06), radius: 4, y: 1.5)
                 }
                 .buttonStyle(YuriPressButtonStyle())
                 .accessibilityLabel("系統設定")

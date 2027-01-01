@@ -147,8 +147,7 @@ struct ToBuyView: View {
                 .padding(.horizontal, 22)
                 .padding(.vertical, 32)
                 .frame(maxWidth: .infinity)
-                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.65), lineWidth: 0.75))
+                .yuriCard(cornerRadius: 16)
             } else {
                 LazyVStack(spacing: 10) {
                     ForEach(env.toBuyItems) { item in
@@ -359,11 +358,7 @@ struct ToBuyView: View {
         .padding(.vertical, 10)
         .padding(.leading, 6)
         .padding(.trailing, 10)
-        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isCompleting ? YuriTheme.accent : YuriTheme.border.opacity(0.65), lineWidth: isCompleting ? 1.2 : 0.75)
-        )
+        .yuriCard(cornerRadius: 13, highlighted: isCompleting)
         .opacity(isCompleting ? 0.55 : 1)
         .contentShape(Rectangle())
         .onTapGesture {
