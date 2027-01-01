@@ -185,6 +185,47 @@ struct ToBuyView: View {
                             ]
                         ) {
                             toBuyRow(item)
+                                .yuriContextMenu(enabled: !completingIDs.contains(item.id)) {
+                                    Button {
+                                        completeAndMoveToBookshelf(item)
+                                    } label: {
+                                        Label("已買到，移入書架", systemImage: "checkmark.circle")
+                                    }
+
+                                    Button {
+                                        UIPasteboard.general.string = item.displayTitleWithVolume
+                                        YuriHaptics.impact(.light)
+                                        env.showToast("已複製書名")
+                                    } label: {
+                                        Label("複製書名", systemImage: "doc.on.doc")
+                                    }
+
+                                    if !item.isbn.isEmpty {
+                                        Button {
+                                            UIPasteboard.general.string = item.isbn
+                                            YuriHaptics.impact(.light)
+                                            env.showToast("已複製 ISBN：\(item.isbn)")
+                                        } label: {
+                                            Label("複製 ISBN", systemImage: "barcode")
+                                        }
+                                    }
+
+                                    Divider()
+
+                                    Button {
+                                        editingToBuyItem = item
+                                    } label: {
+                                        Label("編輯", systemImage: "pencil")
+                                    }
+
+                                    Button(role: .destructive) {
+                                        deletingToBuyItem = item
+                                    } label: {
+                                        Label("刪除", systemImage: "trash")
+                                    }
+                                } preview: {
+                                    BookContextMenuPreview(book: item, container: env.container, showPrice: true)
+                                }
                         }
                         .transition(.asymmetric(
                             insertion: .opacity.combined(with: .move(edge: .top)),

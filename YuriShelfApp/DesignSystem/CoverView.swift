@@ -1,9 +1,11 @@
+import ImageIO
 import SwiftUI
 import UIKit
 import YuriShelfCore
 
-/// 規格 4.5 / 5.1：完整封面顯示元件（優先本地快取 → 記憶體快取＋遠端載入 → 乾淨書名文字佔位封面）。
-/// 嚴格固定 2:3 比例，絕不拉伸變形、不造成版面跳動。
+/// 規格 4.5 / 5.1 ＋ P2：非同步縮圖降採樣封面顯示元件
+/// - 優先命中記憶體縮圖快取（零閃爍）→ 背景執行緒 ImageIO 降採樣解碼本機檔 → 遠端下載快取 → 乾淨書名佔位封面。
+/// - 嚴格固定 2:3 比例，絕不拉伸變形、不卡住主執行緒捲動。
 struct BookCoverView: View {
     let title: String
     let volume: String
@@ -11,27 +13,35 @@ struct BookCoverView: View {
     let coverURL: String?
     let container: AppGroupContainer
     var cornerRadius: CGFloat = 8
+    /// P2：縮圖最大像素邊長（書架預設 360px 省記憶體，詳情頁可傳 900px 呈現高畫質大封）。
+    var maxThumbnailPixelSize: CGFloat = 360
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var loadedImage: UIImage?
-    @State private var loadedURLString: String?
+    @State private var decodedImage: UIImage?
+    @State private var decodedKey: String?
+
+    private var sizeTier: Int {
+        Int(max(180, maxThumbnailPixelSize).rounded())
+    }
+
+    private var localCacheKey: String? {
+        guard let coverPath, !coverPath.isEmpty else { return nil }
+        return CoverImageCache.localKey(for: coverPath, pixelSize: sizeTier)
+    }
+
+    private var activeTaskKey: String {
+        "\(coverPath ?? "")|\(coverURL ?? "")|\(sizeTier)"
+    }
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                if let localImage = loadLocalCoverImage() {
-                    Image(uiImage: localImage)
+                if let img = immediateCachedImage() {
+                    Image(uiImage: img)
                         .resizable()
                         .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
-                } else if let remoteImage = cachedOrLoadedImage() {
-                    Image(uiImage: remoteImage)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .clipped()
-                        .transition(.opacity)
                 } else {
                     PlaceholderCoverView(title: title, volume: volume)
                 }
@@ -44,64 +54,83 @@ struct BookCoverView: View {
             )
         }
         .aspectRatio(2.0 / 3.0, contentMode: .fit)
-        .task(id: coverURL) {
-            await loadRemoteCoverIfNeeded()
+        .task(id: activeTaskKey) {
+            await loadCoverAsyncIfNeeded()
         }
     }
 
-    private func loadLocalCoverImage() -> UIImage? {
-        guard let coverPath, !coverPath.isEmpty else { return nil }
-        if let cached = CoverImageCache.shared.image(forKey: "local:\(coverPath)") {
-            return cached
-        }
-        guard let data = try? Data(contentsOf: container.coverFileURL(named: coverPath)),
-              let img = UIImage(data: data) else {
+    private func immediateCachedImage() -> UIImage? {
+        if let localKey = localCacheKey {
+            if let cached = CoverImageCache.shared.image(forKey: localKey) {
+                return cached
+            }
+            if decodedKey == localKey, let decodedImage {
+                return decodedImage
+            }
             return nil
         }
-        CoverImageCache.shared.setImage(img, forKey: "local:\(coverPath)")
-        return img
-    }
-
-    private func cachedOrLoadedImage() -> UIImage? {
-        guard let urlStr = coverURL, !urlStr.isEmpty else { return nil }
-        if let cached = CoverImageCache.shared.image(forKey: urlStr) {
-            return cached
-        }
-        if loadedURLString == urlStr {
-            return loadedImage
+        if let urlStr = coverURL, !urlStr.isEmpty {
+            if let cached = CoverImageCache.shared.image(forKey: urlStr) {
+                return cached
+            }
+            if decodedKey == urlStr, let decodedImage {
+                return decodedImage
+            }
         }
         return nil
     }
 
-    private func loadRemoteCoverIfNeeded() async {
-        guard coverPath == nil || coverPath?.isEmpty == true,
-              let urlStr = coverURL, !urlStr.isEmpty,
-              let url = URL(string: urlStr) else {
+    private func loadCoverAsyncIfNeeded() async {
+        // 1. 優先非同步降採樣解碼本機快取封面（絕不阻塞主執行緒捲動）
+        if let coverPath, !coverPath.isEmpty, let localKey = localCacheKey {
+            if let cached = CoverImageCache.shared.image(forKey: localKey) {
+                decodedImage = cached
+                decodedKey = localKey
+                return
+            }
+            let fileURL = container.coverFileURL(named: coverPath)
+            let targetPixels = CGFloat(sizeTier)
+            let loaded: UIImage? = await Task.detached(priority: .userInitiated) {
+                CoverImageCache.downsampleImage(at: fileURL, maxPixelSize: targetPixels)
+            }.value
+            guard !Task.isCancelled else { return }
+            if let loaded {
+                CoverImageCache.shared.setImage(loaded, forKey: localKey)
+                withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                    decodedImage = loaded
+                    decodedKey = localKey
+                }
+                return
+            }
+        }
+
+        // 2. 次選遠端封面下載與快取
+        guard let urlStr = coverURL, !urlStr.isEmpty, let url = URL(string: urlStr) else {
             return
         }
         if let cached = CoverImageCache.shared.image(forKey: urlStr) {
-            loadedImage = cached
-            loadedURLString = urlStr
+            decodedImage = cached
+            decodedKey = urlStr
             return
         }
-        if let fetched = await CoverImageCache.shared.fetchImage(from: url) {
+        if let fetched = await CoverImageCache.shared.fetchImage(from: url, maxPixelSize: CGFloat(sizeTier)) {
+            guard !Task.isCancelled else { return }
             withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
-                loadedImage = fetched
-                loadedURLString = urlStr
+                decodedImage = fetched
+                decodedKey = urlStr
             }
         }
     }
 }
 
-/// 輕量封面圖片下載與記憶體快取：
-/// - 支援金石堂 `application/octet-stream` JPEG 與墊腳石 WebP 封面解碼
-/// - 附帶瀏覽器 User-Agent 避免台灣書店 CDN 擋圖，並避免捲動閃爍
+/// 輕量封面圖片下載與分層降採樣記憶體快取（64 MB 成本上限，支援本機多尺寸層級驅逐）。
 final class CoverImageCache: @unchecked Sendable {
     static let shared = CoverImageCache()
 
     private let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
-        c.countLimit = 250
+        c.countLimit = 320
+        c.totalCostLimit = 64 * 1024 * 1024
         return c
     }()
 
@@ -113,16 +142,34 @@ final class CoverImageCache: @unchecked Sendable {
         return URLSession(configuration: config)
     }()
 
+    static func localKey(for filename: String, pixelSize: Int) -> String {
+        "local:\(filename)@\(pixelSize)"
+    }
+
     func image(forKey key: String) -> UIImage? {
         cache.object(forKey: key as NSString)
     }
 
     func setImage(_ image: UIImage, forKey key: String) {
-        cache.setObject(image, forKey: key as NSString)
+        let cost: Int
+        if let cg = image.cgImage {
+            cost = cg.bytesPerRow * cg.height
+        } else {
+            cost = Int(image.size.width * image.size.height * 4)
+        }
+        cache.setObject(image, forKey: key as NSString, cost: max(cost, 1))
     }
 
     func removeImage(forKey key: String) {
         cache.removeObject(forKey: key as NSString)
+    }
+
+    /// 清除指定本機封面在所有縮圖尺寸層級的記憶體快取。
+    func removeImages(forLocalCoverPath filename: String) {
+        removeImage(forKey: "local:\(filename)")
+        for tier in [240, 320, 360, 480, 640, 900] {
+            removeImage(forKey: Self.localKey(for: filename, pixelSize: tier))
+        }
     }
 
     /// 清除記憶體與 URLCache 遠端圖片快取（保留本機手動上傳封面）。
@@ -136,7 +183,40 @@ final class CoverImageCache: @unchecked Sendable {
         session.configuration.urlCache?.currentDiskUsage ?? 0
     }
 
-    func fetchImage(from url: URL) async -> UIImage? {
+    /// 使用 ImageIO 高效降採樣解碼磁碟圖片，大幅降低解碼記憶體峰值。
+    static func downsampleImage(at url: URL, maxPixelSize: CGFloat) -> UIImage? {
+        let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions as CFDictionary) else {
+            return nil
+        }
+        return downsample(source: source, maxPixelSize: maxPixelSize)
+    }
+
+    static func downsampleImage(data: Data, maxPixelSize: CGFloat) -> UIImage? {
+        let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions as CFDictionary) else {
+            return nil
+        }
+        return downsample(source: source, maxPixelSize: maxPixelSize)
+    }
+
+    private static func downsample(source: CGImageSource, maxPixelSize: CGFloat) -> UIImage? {
+        let thumbOptions: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ]
+        if let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary) {
+            return UIImage(cgImage: cgImage)
+        }
+        if let cgFull = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+            return UIImage(cgImage: cgFull)
+        }
+        return nil
+    }
+
+    func fetchImage(from url: URL, maxPixelSize: CGFloat = 640) async -> UIImage? {
         guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
             return nil
         }
@@ -159,17 +239,22 @@ final class CoverImageCache: @unchecked Sendable {
               let http = response as? HTTPURLResponse,
               (200...299).contains(http.statusCode),
               !data.isEmpty,
-              data.count <= 15 * 1024 * 1024,
-              let uiImage = UIImage(data: data) else {
+              data.count <= 15 * 1024 * 1024 else {
             return nil
         }
 
+        let targetPixels = max(360, maxPixelSize)
+        let uiImage: UIImage? = await Task.detached(priority: .utility) {
+            Self.downsampleImage(data: data, maxPixelSize: targetPixels) ?? UIImage(data: data)
+        }.value
+
+        guard let uiImage else { return nil }
         setImage(uiImage, forKey: key)
         return uiImage
     }
 }
 
-/// 查無封面時的乾淨「書名文字佔位封面」（無破圖、深暖灰＋細緻玫瑰粉點綴）。
+/// 查無封面時的乾淨「書名文字佔位封面」（無破圖、深暖灰／奶油書房自適應＋細緻強調色點綴）。
 struct PlaceholderCoverView: View {
     let title: String
     let volume: String

@@ -107,6 +107,29 @@ struct RootView: View {
             }
         }
         .background(YuriTheme.background.ignoresSafeArea())
+        .overlay(alignment: .top) {
+            if let toast = env.statusToast {
+                HStack(spacing: 7) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(YuriTheme.accent)
+                    Text(toast)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(YuriTheme.textPrimary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(YuriTheme.surfaceElevated, in: Capsule())
+                .overlay(Capsule().strokeBorder(YuriTheme.accentBorder, lineWidth: 0.9))
+                .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+                .padding(.top, 56)
+                .padding(.horizontal, 20)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+                .allowsHitTesting(false)
+            }
+        }
+        .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: env.statusToast)
         .preferredColorScheme(env.appearanceMode.colorScheme)
         .tint(YuriTheme.accent)
         .onChange(of: env.selectedTab) { _, _ in
