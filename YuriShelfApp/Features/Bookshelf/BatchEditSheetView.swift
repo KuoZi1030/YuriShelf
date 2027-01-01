@@ -35,6 +35,15 @@ struct BatchEditSheetView: View {
     @State private var priceText = ""
     @State private var clearPrice = false
 
+    @State private var paidPriceText = ""
+    @State private var clearPaidPrice = false
+
+    @State private var publishedYearText = ""
+    @State private var clearPublishedYear = false
+
+    @State private var purchaseChannelText = ""
+    @State private var clearPurchaseChannel = false
+
     private var builtPatch: BatchEditPatch {
         let kindPatch: BatchFieldPatch<BookKind> = switch kindSelection {
         case .unchanged: .unchanged
@@ -70,13 +79,35 @@ struct BatchEditSheetView: View {
             return .unchanged
         }()
 
+        let paidDigits = paidPriceText.filter(\.isNumber)
+        let paidPatch: BatchFieldPatch<Int> = {
+            if clearPaidPrice { return .clear }
+            if let value = Int(paidDigits), !paidDigits.isEmpty { return .set(value) }
+            return .unchanged
+        }()
+
+        let yearDigits = publishedYearText.filter(\.isNumber)
+        let yearPatch: BatchFieldPatch<Int> = {
+            if clearPublishedYear { return .clear }
+            if let value = Int(yearDigits), (1950...2100).contains(value) { return .set(value) }
+            return .unchanged
+        }()
+
+        let channelTrimmed = purchaseChannelText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let channelPatch: BatchFieldPatch<String> = clearPurchaseChannel
+            ? .clear
+            : (channelTrimmed.isEmpty ? .unchanged : .set(channelTrimmed))
+
         return BatchEditPatch(
             kind: kindPatch,
             publisher: publisherPatch,
             author: authorPatch,
             series: seriesPatch,
             edition: editionPatch,
-            price: pricePatch
+            price: pricePatch,
+            paidPrice: paidPatch,
+            publishedYear: yearPatch,
+            purchaseChannel: channelPatch
         )
     }
 
@@ -167,6 +198,29 @@ struct BatchEditSheetView: View {
                             text: $priceText,
                             isClearing: $clearPrice,
                             keyboard: .numberPad
+                        )
+
+                        batchTextField(
+                            label: L("實付價 (NT$)"),
+                            placeholder: L("未填則同定價"),
+                            text: $paidPriceText,
+                            isClearing: $clearPaidPrice,
+                            keyboard: .numberPad
+                        )
+
+                        batchTextField(
+                            label: L("出版年份"),
+                            placeholder: "2024",
+                            text: $publishedYearText,
+                            isClearing: $clearPublishedYear,
+                            keyboard: .numberPad
+                        )
+
+                        batchTextField(
+                            label: L("購入通路"),
+                            placeholder: L("選填"),
+                            text: $purchaseChannelText,
+                            isClearing: $clearPurchaseChannel
                         )
                     }
                     .padding(16)

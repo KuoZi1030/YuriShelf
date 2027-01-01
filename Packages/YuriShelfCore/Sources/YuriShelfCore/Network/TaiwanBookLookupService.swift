@@ -130,6 +130,7 @@ public final class TaiwanBookLookupService: Sendable {
             descriptionSource: descriptionSource,
             price: price,
             priceNote: priceNote,
+            publishedYear: kingstone?.publishedYear ?? tcsb?.publishedYear,
             source: sources.joined(separator: " / "),
             sourceLanguage: .taiwan
         )
@@ -158,6 +159,9 @@ public final class TaiwanBookLookupService: Sendable {
         if base.description == nil, let kDesc = kadokawa.description {
             base.description = kDesc
             base.descriptionSource = kadokawa.descriptionSource ?? "台灣角川"
+        }
+        if base.publishedYear == nil, let kYear = kadokawa.publishedYear {
+            base.publishedYear = kYear
         }
         if !base.source.contains("台灣角川") {
             base.source = base.source.isEmpty ? "台灣角川" : "\(base.source) / 台灣角川"

@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import UIKit
 import YuriShelfCore
@@ -11,7 +12,6 @@ public enum YuriAppLanguage: String, CaseIterable, Identifiable, Codable {
 
     public var id: String { rawValue }
 
-    /// 語言母語名稱（固定以該語言顯示，方便任何狀態下辨識）。
     public var nativeName: String {
         switch self {
         case .zhHant: return "繁體中文"
@@ -50,10 +50,10 @@ public enum YuriAppLanguage: String, CaseIterable, Identifiable, Codable {
 
     public var availableFonts: [YuriLanguageFont] {
         switch self {
-        case .zhHant: return [.pingfangTC, .songtiTC, .roundedTC, .kaitiTC]
-        case .zhHans: return [.pingfangSC, .songtiSC, .roundedSC, .kaitiSC]
+        case .zhHant: return [.pingfangTC, .songtiTC, .roundedTC, .lightTC, .kaitiTC]
+        case .zhHans: return [.pingfangSC, .songtiSC, .roundedSC, .lightSC, .kaitiSC]
         case .en: return [.sfPro, .newYork, .sfRounded, .avenirNext, .georgia, .sfMono]
-        case .ja: return [.hiraginoSans, .hiraginoMincho, .hiraginoMaru, .roundedJA]
+        case .ja: return [.hiraginoSans, .hiraginoMincho, .hiraginoMaru, .lightJA]
         }
     }
 
@@ -76,18 +76,20 @@ public enum YuriAppLanguage: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-/// 各語言精選 iOS 系統內建字體（零套件膨脹、自動偵測可用字體並優雅降級）。
+/// 各語言精選 iOS 系統字體（100% 原廠內建真明朝／真圓體／纖細文青黑，並支援 CoreText 隨需下載楷體）。
 public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
     // 繁體中文
     case pingfangTC = "pingfangTC"
     case songtiTC = "songtiTC"
     case roundedTC = "roundedTC"
+    case lightTC = "lightTC"
     case kaitiTC = "kaitiTC"
 
     // 简体中文
     case pingfangSC = "pingfangSC"
     case songtiSC = "songtiSC"
     case roundedSC = "roundedSC"
+    case lightSC = "lightSC"
     case kaitiSC = "kaitiSC"
 
     // English
@@ -102,20 +104,22 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
     case hiraginoSans = "hiraginoSans"
     case hiraginoMincho = "hiraginoMincho"
     case hiraginoMaru = "hiraginoMaru"
-    case roundedJA = "roundedJA"
+    case lightJA = "lightJA"
 
     public var id: String { rawValue }
 
     public var displayName: String {
         switch self {
         case .pingfangTC: return "系統黑體"
-        case .songtiTC: return "優雅宋體"
+        case .songtiTC: return "明朝宋體"
         case .roundedTC: return "溫潤圓體"
-        case .kaitiTC: return "文藝楷體"
+        case .lightTC: return "纖細文青"
+        case .kaitiTC: return "書法楷體"
         case .pingfangSC: return "系统黑体"
-        case .songtiSC: return "优雅宋体"
+        case .songtiSC: return "明朝宋体"
         case .roundedSC: return "温润圆体"
-        case .kaitiSC: return "文艺楷体"
+        case .lightSC: return "纤细文艺"
+        case .kaitiSC: return "书法楷体"
         case .sfPro: return "SF Pro"
         case .newYork: return "New York"
         case .sfRounded: return "SF Rounded"
@@ -125,20 +129,22 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
         case .hiraginoSans: return "ヒラギノ角ゴ"
         case .hiraginoMincho: return "ヒラギノ明朝"
         case .hiraginoMaru: return "ヒラギノ丸ゴ"
-        case .roundedJA: return "丸ゴシック調"
+        case .lightJA: return "細ゴシック"
         }
     }
 
     public var styleHint: String {
         switch self {
-        case .pingfangTC: return "蘋方-繁・俐落清晰"
-        case .songtiTC: return "宋體-繁・書卷襯線"
-        case .roundedTC: return "柔和圓角・輕盈舒適"
-        case .kaitiTC: return "楷體-繁・手寫雅韻"
-        case .pingfangSC: return "苹方-简・利落清晰"
-        case .songtiSC: return "宋体-简・书卷衬线"
-        case .roundedSC: return "柔和圆角・轻盈舒适"
-        case .kaitiSC: return "楷体-简・手写雅韵"
+        case .pingfangTC: return "蘋方-繁・俐落均衡"
+        case .songtiTC: return "明朝襯線・典雅書卷"
+        case .roundedTC: return "真圓體筆畫・柔和可愛"
+        case .lightTC: return "極細輕盈・雜誌畫冊感"
+        case .kaitiTC: return "楷體手寫韻（自動載入）"
+        case .pingfangSC: return "苹方-简・利落均衡"
+        case .songtiSC: return "明朝衬线・典雅书卷"
+        case .roundedSC: return "真圆体笔画・柔和可爱"
+        case .lightSC: return "极细轻盈・杂志画册感"
+        case .kaitiSC: return "楷体手写韵（自动加载）"
         case .sfPro: return "Clean System Sans"
         case .newYork: return "Editorial Book Serif"
         case .sfRounded: return "Soft Friendly Rounded"
@@ -148,7 +154,7 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
         case .hiraginoSans: return "すっきり標準ゴシック"
         case .hiraginoMincho: return "小説のような上品明朝"
         case .hiraginoMaru: return "やわらかい丸ゴシック"
-        case .roundedJA: return "やさしいシステム丸体"
+        case .lightJA: return "繊細で軽やかな細字"
         }
     }
 
@@ -156,29 +162,47 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .songtiTC, .songtiSC, .kaitiTC, .kaitiSC, .newYork, .georgia, .hiraginoMincho:
             return .serif
-        case .roundedTC, .roundedSC, .sfRounded, .hiraginoMaru, .roundedJA:
+        case .roundedTC, .roundedSC, .sfRounded, .hiraginoMaru:
             return .rounded
         case .sfMono:
             return .monospaced
-        case .pingfangTC, .pingfangSC, .sfPro, .avenirNext, .hiraginoSans:
+        case .pingfangTC, .pingfangSC, .lightTC, .lightSC, .sfPro, .avenirNext, .hiraginoSans, .lightJA:
             return .default
+        }
+    }
+
+    /// 若屬於 iOS 隨需下載系統字體（楷體／宋體），選取時自動透過 CoreText 觸發背景下載。
+    public var downloadablePostScriptName: String? {
+        switch self {
+        case .kaitiTC: return "STKaitiTC-Regular"
+        case .kaitiSC: return "STKaitiSC-Regular"
+        case .songtiTC: return "STSongti-TC-Regular"
+        case .songtiSC: return "STSongti-SC-Regular"
+        default: return nil
         }
     }
 
     private var regularCandidates: [String] {
         switch self {
         case .pingfangTC: return ["PingFangTC-Regular"]
+        // 每台 iPhone 原廠皆內建 HiraMinProN-W3（真明朝宋體襯線，覆蓋所有常用繁簡漢字），若系統已下載 STSongti 則優先使用
         case .songtiTC: return ["STSongti-TC-Regular", "SongtiTC-Regular", "HiraMinProN-W3"]
-        case .kaitiTC: return ["STKaitiTC-Regular", "KaitiTC-Regular", "STSongti-TC-Regular", "HiraMinProN-W3"]
+        // 每台 iPhone 原廠皆內建 HiraMaruProN-W4（真圓體漢字，圓角筆畫一目了然）
+        case .roundedTC: return ["HiraMaruProN-W4", "HiraginoMaruGothicProN-W4"]
+        case .lightTC: return ["PingFangTC-Light", "PingFangTC-Ultralight"]
+        case .kaitiTC: return ["STKaitiTC-Regular", "KaitiTC-Regular", "DFKaiShu-SB-Estd-BF", "HiraMinProN-W3"]
         case .pingfangSC: return ["PingFangSC-Regular"]
         case .songtiSC: return ["STSongti-SC-Regular", "SongtiSC-Regular", "HiraMinProN-W3"]
-        case .kaitiSC: return ["STKaitiSC-Regular", "KaitiSC-Regular", "STSongti-SC-Regular", "HiraMinProN-W3"]
+        case .roundedSC: return ["HiraMaruProN-W4", "HiraginoMaruGothicProN-W4"]
+        case .lightSC: return ["PingFangSC-Light", "PingFangSC-Ultralight"]
+        case .kaitiSC: return ["STKaitiSC-Regular", "KaitiSC-Regular", "HiraMinProN-W3"]
         case .avenirNext: return ["AvenirNext-Regular"]
         case .georgia: return ["Georgia"]
         case .hiraginoSans: return ["HiraginoSans-W3", "HiraKakuProN-W3"]
         case .hiraginoMincho: return ["HiraMinProN-W3", "HiraginoMinchoProN-W3"]
         case .hiraginoMaru: return ["HiraMaruProN-W4", "HiraginoMaruGothicProN-W4"]
-        case .roundedTC, .roundedSC, .sfPro, .newYork, .sfRounded, .sfMono, .roundedJA:
+        case .lightJA: return ["PingFangTC-Ultralight", "PingFangTC-Light", "HiraginoSans-W3"]
+        case .sfPro, .newYork, .sfRounded, .sfMono:
             return []
         }
     }
@@ -186,17 +210,22 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
     private var mediumCandidates: [String] {
         switch self {
         case .pingfangTC: return ["PingFangTC-Medium", "PingFangTC-Regular"]
-        case .songtiTC: return ["STSongti-TC-Bold", "STSongti-TC-Regular", "HiraMinProN-W6"]
-        case .kaitiTC: return ["STKaitiTC-Bold", "STKaitiTC-Regular", "STSongti-TC-Bold"]
+        case .songtiTC: return ["STSongti-TC-Bold", "HiraMinProN-W6", "HiraMinProN-W3"]
+        case .roundedTC: return ["HiraMaruProN-W4"]
+        case .lightTC: return ["PingFangTC-Light", "PingFangTC-Regular"]
+        case .kaitiTC: return ["STKaitiTC-Bold", "STKaitiTC-Regular", "HiraMinProN-W6"]
         case .pingfangSC: return ["PingFangSC-Medium", "PingFangSC-Regular"]
-        case .songtiSC: return ["STSongti-SC-Bold", "STSongti-SC-Regular", "HiraMinProN-W6"]
-        case .kaitiSC: return ["STKaitiSC-Bold", "STKaitiSC-Regular", "STSongti-SC-Bold"]
+        case .songtiSC: return ["STSongti-SC-Bold", "HiraMinProN-W6", "HiraMinProN-W3"]
+        case .roundedSC: return ["HiraMaruProN-W4"]
+        case .lightSC: return ["PingFangSC-Light", "PingFangSC-Regular"]
+        case .kaitiSC: return ["STKaitiSC-Bold", "STKaitiSC-Regular", "HiraMinProN-W6"]
         case .avenirNext: return ["AvenirNext-Medium", "AvenirNext-Regular"]
         case .georgia: return ["Georgia-Bold", "Georgia"]
         case .hiraginoSans: return ["HiraginoSans-W5", "HiraginoSans-W6", "HiraginoSans-W3"]
         case .hiraginoMincho: return ["HiraMinProN-W6", "HiraMinProN-W3"]
         case .hiraginoMaru: return ["HiraMaruProN-W4"]
-        case .roundedTC, .roundedSC, .sfPro, .newYork, .sfRounded, .sfMono, .roundedJA:
+        case .lightJA: return ["PingFangTC-Light", "HiraginoSans-W3"]
+        case .sfPro, .newYork, .sfRounded, .sfMono:
             return []
         }
     }
@@ -204,22 +233,26 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
     private var boldCandidates: [String] {
         switch self {
         case .pingfangTC: return ["PingFangTC-Semibold", "PingFangTC-Medium"]
-        case .songtiTC: return ["STSongti-TC-Bold", "STSongti-TC-Regular", "HiraMinProN-W6"]
-        case .kaitiTC: return ["STKaitiTC-Bold", "STKaitiTC-Regular", "STSongti-TC-Bold"]
+        case .songtiTC: return ["STSongti-TC-Bold", "HiraMinProN-W6", "HiraMinProN-W3"]
+        case .roundedTC: return ["HiraMaruProN-W4"]
+        case .lightTC: return ["PingFangTC-Regular", "PingFangTC-Light"]
+        case .kaitiTC: return ["STKaitiTC-Bold", "STKaitiTC-Regular", "HiraMinProN-W6"]
         case .pingfangSC: return ["PingFangSC-Semibold", "PingFangSC-Medium"]
-        case .songtiSC: return ["STSongti-SC-Bold", "STSongti-SC-Regular", "HiraMinProN-W6"]
-        case .kaitiSC: return ["STKaitiSC-Bold", "STKaitiSC-Regular", "STSongti-SC-Bold"]
+        case .songtiSC: return ["STSongti-SC-Bold", "HiraMinProN-W6", "HiraMinProN-W3"]
+        case .roundedSC: return ["HiraMaruProN-W4"]
+        case .lightSC: return ["PingFangSC-Regular", "PingFangSC-Light"]
+        case .kaitiSC: return ["STKaitiSC-Bold", "STKaitiSC-Regular", "HiraMinProN-W6"]
         case .avenirNext: return ["AvenirNext-DemiBold", "AvenirNext-Bold", "AvenirNext-Regular"]
         case .georgia: return ["Georgia-Bold", "Georgia"]
         case .hiraginoSans: return ["HiraginoSans-W6", "HiraKakuProN-W6", "HiraginoSans-W3"]
         case .hiraginoMincho: return ["HiraMinProN-W6", "HiraMinProN-W3"]
         case .hiraginoMaru: return ["HiraMaruProN-W4"]
-        case .roundedTC, .roundedSC, .sfPro, .newYork, .sfRounded, .sfMono, .roundedJA:
+        case .lightJA: return ["PingFangTC-Light", "HiraginoSans-W3"]
+        case .sfPro, .newYork, .sfRounded, .sfMono:
             return []
         }
     }
 
-    /// 檢查此字體在目前系統上是否有可用的命名 PostScript 字體。
     public func resolvedPostScriptName(bold: Bool = false, medium: Bool = false) -> String? {
         let list: [String]
         if bold {
@@ -266,10 +299,10 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
         return base
     }
 
-    /// 若使用者選的是有名稱的特色字體（宋體／楷體／明朝／丸ゴ／Avenir Next／Georgia），同步套用為全域環境預設字體。
+    /// 供外層 `.environment(\.font, ...)` 作為預設體系，凡未寫死字級的 Text 皆自動繼承。
     public var environmentDefaultFont: Font? {
         switch self {
-        case .pingfangTC, .pingfangSC, .sfPro, .newYork, .sfRounded, .sfMono, .roundedTC, .roundedSC, .roundedJA, .hiraginoSans:
+        case .sfPro, .newYork, .sfRounded, .sfMono:
             return nil
         default:
             if let name = resolvedPostScriptName(bold: false, medium: false) {
@@ -279,7 +312,6 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    /// 同步原生 UIKit Navigation Bar 標題字體，確保標題列也一致套用自選字體。
     @MainActor
     public func applyNavigationBarTypography() {
         let titleFont = uiFont(size: 17, weight: .semibold)
@@ -293,12 +325,28 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
         largeAttrs[.font] = largeFont
         appearance.largeTitleTextAttributes = largeAttrs
     }
+
+    /// 若系統尚未快取 iOS 隨需字體（如 STKaitiTC），觸發 Apple 官方 CoreText 隨需下載，完成後通知 UI 即時重繪。
+    public func requestSystemFontDownloadIfNeeded(onFinished: @escaping @Sendable () -> Void) {
+        guard let psName = downloadablePostScriptName else { return }
+        if UIFont(name: psName, size: 15) != nil { return }
+        let attrs = [kCTFontNameAttribute as String: psName] as CFDictionary
+        let descriptor = CTFontDescriptorCreateWithAttributes(attrs)
+        let descriptors = [descriptor] as CFArray
+        CTFontDescriptorMatchFontDescriptorsWithProgressHandler(descriptors, nil) { state, _ in
+            if state == .didFinish {
+                DispatchQueue.main.async {
+                    onFinished()
+                }
+            }
+            return true
+        }
+    }
 }
 
 // MARK: - Reactive 4-Language Localization Table
 
 public enum YuriL10n {
-    /// 依據目前啟用語言查詢翻譯字串（若找不到鍵值，回退為原始繁體中文鍵值）。
     public static func string(_ key: String, language: YuriAppLanguage = YuriTheme.activeLanguage) -> String {
         if language == .zhHant {
             return key
@@ -364,12 +412,31 @@ public enum YuriL10n {
         "作者": ("作者", "Author", "著者"),
         "出版社": ("出版社", "Publisher", "出版社"),
         "版本": ("版本", "Edition", "仕様・版"),
-        "定價": ("定价", "Price", "定価"),
+        "定價": ("定价", "List Price", "定価"),
+        "實付價": ("实付价", "Paid Price", "購入額"),
+        "出版年份": ("出版年份", "Year", "出版年"),
+        "購入通路": ("购入渠道", "Store", "購入先"),
+        "購入日期": ("购入日期", "Bought On", "購入日"),
+        "自訂標籤": ("自定义标签", "Tags", "タグ"),
         "備註": ("备注", "Notes", "メモ"),
         "內容簡介": ("内容简介", "Synopsis", "あらすじ"),
         "更多操作": ("更多操作", "More Actions", "その他の操作"),
 
-        // MARK: Appearance & Accent & Settings
+        // MARK: Layered Settings Groups & Subpages (v1.9.0)
+        "個人化風格": ("个性化风格", "Personalization", "外観とスタイル"),
+        "外觀與色彩搭配": ("外观与色彩搭配", "Theme & Colors", "テーマと配色"),
+        "互動與偏好": ("互动与偏好", "Behavior & Controls", "操作と設定"),
+        "手勢、掃碼與啟動分頁": ("手势、扫码与启动分页", "Gestures, Scan & Startup", "操作・スキャン・起動タブ"),
+        "書庫工具與維護": ("书库工具与维护", "Library Tools & Data", "ツールとデータ管理"),
+        "底色氛圍": ("底色氛围", "Surface Mood", "背景の雰囲気"),
+        "溫潤書房": ("温润书房", "Warm Study", "書斎ウォーム"),
+        "極簡純粹": ("极简纯粹", "Pure Minimal", "ピュア黒／白"),
+        "靜謐暮色": ("静谧暮色", "Midnight Slate", "ミッドナイト"),
+        "暖炭灰／奶油紙": ("暖炭灰／奶油纸", "Charcoal / Cream", "炭灰／クリーム"),
+        "純黑 OLED／純白": ("纯黑 OLED／纯白", "True OLED / White", "純黒OLED／純白"),
+        "午夜藍黑／冷霧紙": ("午夜蓝黑／冷雾纸", "Midnight / Mist", "藍黒／ミスト"),
+
+        // MARK: Appearance & 8 Accents
         "外觀模式": ("外观模式", "Appearance", "外観モード"),
         "深色": ("深色", "Dark", "ダーク"),
         "淺色": ("浅色", "Light", "ライト"),
@@ -382,12 +449,53 @@ public enum YuriL10n {
         "霧紫薰衣草": ("雾紫薰衣草", "Lavender", "ラベンダー"),
         "鼠尾草綠": ("鼠尾草绿", "Sage", "セージ"),
         "暖奶茶金": ("暖奶茶金", "Milk Tea", "ミルクティー"),
+        "海霧藍": ("海雾蓝", "Slate Blue", "スレートブルー"),
+        "赤陶琥珀": ("赤陶琥珀", "Terracotta", "テラコッタ"),
+        "山茶梅紅": ("山茶梅红", "Camellia", "カメリア"),
+        "暮影銀灰": ("暮影银灰", "Graphite", "グラファイト"),
 
-        // MARK: Language & Font Settings (v1.8.0)
+        // MARK: Language & Font Settings
         "語言與字體": ("语言与字体", "Language & Font", "言語とフォント"),
         "介面語言": ("界面语言", "App Language", "表示言語"),
         "字體風格（依目前語言獨立記憶）": ("字体风格（按当前语言独立记忆）", "Font Style (Saved per Language)", "フォント（言語ごとに個別記憶）"),
         "字體即時預覽": ("字体实时预览", "Live Font Preview", "フォントプレビュー"),
+
+        // MARK: Sort Orders (v1.9.0)
+        "書架排序": ("书架排序", "Sort Order", "並び替え"),
+        "預設（系列＋集數）": ("默认（系列＋卷数）", "Default (Series & Vol)", "標準（シリーズ・巻数）"),
+        "入書架時間（最新優先）": ("入书架时间（最新优先）", "Recently Added", "追加日（新しい順）"),
+        "入書架時間（最早優先）": ("入书架时间（最早优先）", "Oldest Added", "追加日（古い順）"),
+        "出版年份（新書優先）": ("出版年份（新书优先）", "Published Year (Newest)", "出版年（新しい順）"),
+        "出版年份（舊書優先）": ("出版年份（旧书优先）", "Published Year (Oldest)", "出版年（古い順）"),
+        "價格（由高到低）": ("价格（由高到低）", "Price (High to Low)", "価格（高い順）"),
+        "價格（由低到高）": ("价格（由低到高）", "Price (Low to High)", "価格（安い順）"),
+        "作者名稱": ("作者名称", "Author (A–Z)", "著者名順"),
+        "出版社名稱": ("出版社名称", "Publisher (A–Z)", "出版社順"),
+        "系列本數（最多優先）": ("系列本数（最多优先）", "Series Size (Most Vols)", "冊数の多いシリーズ順"),
+
+        // MARK: Paid Price, Discounts, Tags & Purchase Records (v1.9.0)
+        "實付價 (NT$)": ("实付价 (NT$)", "Paid Price (NT$)", "購入額 (NT$)"),
+        "未填則同定價": ("未填则同定价", "Defaults to list price", "未入力は定価扱い"),
+        "依定價": ("按定价", "List Price", "定価ベース"),
+        "依實付花費": ("按实付花费", "Actual Paid", "実支払ベース"),
+        "書庫實際花費": ("书库实际花费", "Total Spent", "実支払総額"),
+        "相較定價共省下 %@": ("相较定价共省下 %@", "Saved %@ vs. list price", "定価より %@ お得"),
+        "相較定價溢價 %@": ("相较定价溢价 %@", "+%@ over list price", "定価より +%@"),
+        "已紀錄實付價 %d 本": ("已记录实付价 %d 本", "Custom paid price on %d vols", "購入額記録済み %d 冊"),
+        "快速折扣": ("快速折扣", "Quick Discount", "割引計算"),
+        "79 折": ("79 折", "21% Off", "21% OFF"),
+        "85 折": ("85 折", "15% Off", "15% OFF"),
+        "9 折": ("9 折", "10% Off", "10% OFF"),
+        "同定價": ("同定价", "List", "定価"),
+        "紀錄購入日期": ("记录购入日期", "Record Purchase Date", "購入日を記録"),
+        "輸入自訂標籤後按新增": ("输入自定义标签后按新增", "Add custom tag…", "タグを入力…"),
+        "點一下封面可全螢幕高清放大": ("点一下封面可全屏高清放大", "Tap cover for fullscreen zoom", "表紙タップで拡大表示"),
+        "雙指縮放・雙擊放大・下滑關閉": ("双指缩放・双击放大・下滑关闭", "Pinch to zoom · Double-tap · Swipe down to close", "ピンチ拡大・ダブルタップ・下スワイプで閉じる"),
+        "置頂書籍": ("置顶书籍", "Pin to Top", "ピン留め"),
+        "取消置頂": ("取消置顶", "Unpin", "ピン解除"),
+        "已置頂《%@》": ("已置顶《%@》", "Pinned \"%@\"", "「%@」をピン留めしました"),
+        "已取消置頂《%@》": ("已取消置顶《%@》", "Unpinned \"%@\"", "「%@」のピンを解除しました"),
+        "已置頂": ("已置顶", "Pinned", "ピン留め"),
 
         // MARK: Settings - Interactions / Launch / Cache / Data
         "手勢與互動回饋": ("手势与交互反馈", "Gestures & Feedback", "ジェスチャーとフィードバック"),
@@ -403,11 +511,11 @@ public enum YuriL10n {
         "快取與封面合計佔用：%@": ("缓存与封面合计占用：%@", "Total cache & covers: %@", "キャッシュ＆表紙合計：%@"),
         "清除遠端快取": ("清除远程缓存", "Clear Cache", "キャッシュ削除"),
         "已清除遠端圖片快取（保留本機已存封面）。": ("已清除远程图片缓存（保留本地已存封面）。", "Remote image cache cleared (local covers kept).", "リモート画像キャッシュを削除しました（ローカル表紙は保持）。"),
-        "若書庫中有缺少封面或內容簡介的書籍，可一鍵重新向台灣書店補齊。": ("若书库中有缺少封面或内容简介的书籍，可一键重新向台湾书店补齐。", "Re-fetch missing covers and synopses from Taiwanese bookstores in one tap.", "表紙やあらすじが不足している書籍を台湾書店から一括補完します。"),
+        "若書庫中有缺少封面或內容簡介的書籍，可一鍵重新向台灣書店補齊。": ("若书库中有缺少封面或内容简介的书籍，可一键重新向台湾书店补齐。", "Re-fetch missing covers, synopses, and publication years from Taiwanese bookstores in one tap.", "表紙・あらすじ・出版年が不足している書籍を台湾書店から一括補完します。"),
         "正在補抓書目資料…": ("正在补抓书目资料…", "Enriching metadata…", "書誌情報を補完中…"),
-        "一鍵補抓缺失封面與簡介": ("一键补抓缺失封面与简介", "Fetch Missing Covers & Synopses", "不足している表紙・あらすじを補完"),
-        "書架上所有書籍都已有封面與簡介囉！": ("书架上所有书籍都已有封面与简介啰！", "All books already have covers and synopses!", "すべての本に表紙とあらすじが揃っています！"),
-        "檢查了 %d 本缺漏書籍，成功補齊 %d 本封面或簡介。": ("检查了 %d 本缺漏书籍，成功补齐 %d 本封面或简介。", "Checked %d books and enriched %d.", "%d 冊を確認し、%d 冊の表紙・あらすじを補完しました。"),
+        "一鍵補抓缺失封面與簡介": ("一键补抓缺失封面与简介", "Fetch Missing Covers & Info", "不足している表紙・情報を補完"),
+        "書架上所有書籍都已有封面與簡介囉！": ("书架上所有书籍都已有封面与简介啰！", "All books already have covers and metadata!", "すべての本に表紙と情報が揃っています！"),
+        "檢查了 %d 本缺漏書籍，成功補齊 %d 本封面或簡介。": ("检查了 %d 本缺漏书籍，成功补齐 %d 本封面或简介。", "Checked %d books and enriched %d.", "%d 冊を確認し、%d 冊の情報を補完しました。"),
         "曬書、備份與版本": ("晒书、备份与版本", "Showcase, Backup & About", "シェア・バックアップ・バージョン"),
         "曬書架分享圖": ("晒书架分享图", "Shelf Showcase Poster", "本棚シェアポスター"),
         "產生高畫質質感書架海報，一鍵存相簿或分享": ("生成高清质感书架海报，一键存相册或分享", "Generate a 3x high-res bookshelf poster to save or share.", "高解像度の本棚ポスターを生成して保存・共有"),
@@ -433,13 +541,13 @@ public enum YuriL10n {
         "全部展開系列": ("全部展开系列", "Expand All Series", "すべて展開"),
         "全部收合系列": ("全部收起系列", "Collapse All Series", "すべて折りたたむ"),
         "恢復預設顯示": ("恢复默认显示", "Reset to Default", "初期設定に戻す"),
-        "書架顯示設定": ("书架显示设置", "Display Options", "表示設定"),
+        "書架顯示設定": ("书架显示设置", "Display & Sort", "表示と並び替え"),
         "篩選書籍": ("筛选书籍", "Filter Books", "絞り込み"),
         "關閉搜尋": ("关闭搜索", "Close Search", "検索を閉じる"),
         "搜尋書架": ("搜索书架", "Search Shelf", "本棚を検索"),
-        "搜尋書名、系列、作者或 ISBN": ("搜索书名、系列、作者或 ISBN", "Search title, series, author, or ISBN", "タイトル・シリーズ・著者・ISBN を検索"),
+        "搜尋書名、系列、作者或 ISBN": ("搜索书名、系列、作者或 ISBN", "Search title, series, author, tag, or ISBN", "タイトル・シリーズ・著者・タグ・ISBN を検索"),
         "清除搜尋": ("清除搜索", "Clear Search", "検索をクリア"),
-        "書架還是空的": ("书架还是空的", "Your Bookshelf Is Empty", "本棚はまだ空です"),
+        "書架還是空的": ("书架還是空的", "Your Bookshelf Is Empty", "本棚はまだ空です"),
         "沒有符合條件的書籍": ("没有符合条件的书籍", "No Matching Books", "条件に一致する本がありません"),
         "清除搜尋與篩選": ("清除搜索与筛选", "Clear Search & Filters", "検索と絞り込みを解除"),
         "%d 本": ("%d 本", "%d vols", "%d 冊"),
@@ -459,7 +567,7 @@ public enum YuriL10n {
         "已複製 ISBN：%@": ("已复制 ISBN：%@", "Copied ISBN: %@", "ISBN をコピーしました：%@"),
         "將第 %d 集加入待買": ("将第 %d 集加入待买", "Add Vol. %d to To-Buy", "第 %d 巻を購入予定に追加"),
         "編輯書籍": ("编辑书籍", "Edit Book", "書籍を編集"),
-        "刪除書籍": ("删除書籍", "Delete Book", "書籍を削除"),
+        "刪除書籍": ("删除书籍", "Delete Book", "書籍を削除"),
         "確定要刪除這本書？": ("确定要删除这本书？", "Delete This Book?", "この本を削除しますか？"),
         "將從書架移除《%@》。": ("将从书架移除《%@》。", "Remove \"%@\" from your bookshelf.", "「%@」を本棚から削除します。"),
         "已移除《%@》": ("已移除《%@》", "Removed \"%@\"", "「%@」を削除しました"),
@@ -475,7 +583,7 @@ public enum YuriL10n {
         "保持原值（修改後會即時重新分組）": ("保持原值（修改后会实时重新分组）", "Keep current (regroups immediately)", "変更しない（変更後は即座に再分類）"),
         "保持原值（例：首刷限定版）": ("保持原值（例：首刷限定版）", "Keep current (e.g. First-Press)", "変更しない（例：初回限定版）"),
         "保持原值（例：150）": ("保持原值（例：150）", "Keep current (e.g. 150)", "変更しない（例：150）"),
-        "定價 (NT$)": ("定价 (NT$)", "Price (NT$)", "定価 (NT$)"),
+        "定價 (NT$)": ("定价 (NT$)", "List Price (NT$)", "定価 (NT$)"),
         "將清除此欄位": ("将清除此字段", "Field will be cleared", "この項目を消去します"),
         "套用至已選的 %d 本書": ("应用至已选的 %d 本书", "Apply to %d Selected Books", "選択した %d 冊に適用"),
         "批量編輯（已選 %d 本）": ("批量编辑（已选 %d 本）", "Batch Edit (%d)", "一括編集（%d 冊）"),
@@ -496,7 +604,7 @@ public enum YuriL10n {
         "已複製": ("已复制", "Copied", "完了"),
 
         // MARK: Price Summary
-        "書庫總定價": ("书库总定价", "Total Value", "蔵書総額"),
+        "書庫總定價": ("书库总定价", "Total List Value", "定価総額"),
         "平均每本": ("平均每本", "Avg / Vol", "平均単価"),
         "已計價 %d / %d 本": ("已计价 %d / %d 本", "Priced %d / %d vols", "価格登録済み %d / %d 冊"),
         "各系列小計": ("各系列小计", "By Series", "シリーズ別集計"),
@@ -546,7 +654,7 @@ public enum YuriL10n {
         "已有": ("已有", "Owned", "所持"),
         "待買中": ("待买中", "To-Buy", "予定"),
         "已加入待買：《%@》": ("已加入待买：《%@》", "Added to To-Buy: \"%@\"", "購入予定に追加：「%@」"),
-        "照片中未偵測到有效 ISBN，請重試或輸入書名。": ("照片中未检测到有效 ISBN，请重试或输入书名。", "No valid ISBN detected in photo. Try again or type the title.", "写真から有効な ISBN を検出できませんでした。"),
+        "照片中未偵測到有效 ISBN，請重試或輸入書名。": ("照片中未检测到有效 ISBN，请重试或输入書名。", "No valid ISBN detected in photo. Try again or type the title.", "写真から有効な ISBN を検出できませんでした。"),
         "線上查無此 ISBN 書目，書庫中也沒有這本。": ("在线查无此 ISBN 书目，书库中也没有这本。", "ISBN not found online and not in your library.", "この ISBN はオンラインでも本棚でも見つかりませんでした。"),
         "查無相關台灣書目，書庫中亦無相符書籍。": ("查无相关台湾书目，书库中亦无相符书籍。", "No matching books found in Taiwan catalogs or your library.", "該当する台湾書誌・蔵書が見つかりませんでした。"),
 
@@ -618,12 +726,10 @@ public enum YuriL10n {
     ]
 }
 
-/// 精簡全域多語查詢函式（隨 `YuriTheme.activeLanguage` 即時切換）。
 public func L(_ key: String) -> String {
     YuriL10n.string(key, language: YuriTheme.activeLanguage)
 }
 
-/// 格式化多語查詢函式（支援 `%d`、`%@` 佔位符）。
 public func Lf(_ key: String, _ args: CVarArg...) -> String {
     let template = YuriL10n.string(key, language: YuriTheme.activeLanguage)
     return String(format: template, locale: YuriTheme.activeLanguage.locale, arguments: args)
@@ -639,15 +745,23 @@ public extension BookKind {
     }
 }
 
+public extension LibrarySortOrder {
+    var localizedLabel: String {
+        L(defaultLabel)
+    }
+}
+
 /// 統一套用深淺外觀、強調色、語系與自訂字體設計的根視圖修飾器。
 struct YuriAppearanceModifier: ViewModifier {
     @ObservedObject var env: AppEnvironment
 
     func body(content: Content) -> some View {
+        let token = "\(env.appearanceMode.rawValue)|\(env.surfaceMood.rawValue)|\(env.accentTheme.rawValue)|\(env.appLanguage.rawValue)|\(env.activeFont.rawValue)|\(env.fontRevision)"
         content
             .preferredColorScheme(env.appearanceMode.colorScheme)
             .tint(YuriTheme.accent)
             .environment(\.locale, env.appLanguage.locale)
+            .environment(\.yuriAppearanceToken, token)
             .fontDesign(env.activeFont.swiftUIDesign)
             .environment(\.font, env.activeFont.environmentDefaultFont)
     }

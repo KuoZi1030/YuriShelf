@@ -113,13 +113,18 @@ final class AppEnvironment: ObservableObject {
     private var lastDeletedCoverData: Data?
     private var lastDeletedToastToken: UUID?
 
-    // 系統設定（外觀、強調色、四語切換與各語言字體、手勢、觸覺、掃碼音效、啟動預設分頁）
+    // 系統設定（外觀、底色氛圍、強調色、四語切換與各語言字體、手勢、觸覺、掃碼音效、啟動預設分頁）
     @Published var appLanguage: YuriAppLanguage {
         didSet {
             YuriTheme.activeLanguage = appLanguage
             let resolvedFont = font(for: appLanguage)
             YuriTheme.activeFont = resolvedFont
             resolvedFont.applyNavigationBarTypography()
+            resolvedFont.requestSystemFontDownloadIfNeeded { [weak self] in
+                Task { @MainActor in
+                    self?.fontRevision &+= 1
+                }
+            }
             UserDefaults.standard.set(appLanguage.rawValue, forKey: "yuri.appLanguage")
         }
     }
@@ -128,11 +133,17 @@ final class AppEnvironment: ObservableObject {
             let resolvedFont = font(for: appLanguage)
             YuriTheme.activeFont = resolvedFont
             resolvedFont.applyNavigationBarTypography()
+            resolvedFont.requestSystemFontDownloadIfNeeded { [weak self] in
+                Task { @MainActor in
+                    self?.fontRevision &+= 1
+                }
+            }
             if let data = try? JSONEncoder().encode(fontsByLanguage) {
                 UserDefaults.standard.set(data, forKey: "yuri.fontsByLanguage")
             }
         }
     }
+    @Published var fontRevision: Int = 0
 
     var activeFont: YuriLanguageFont {
         font(for: appLanguage)
@@ -156,10 +167,22 @@ final class AppEnvironment: ObservableObject {
     @Published var appearanceMode: YuriAppearanceMode {
         didSet { UserDefaults.standard.set(appearanceMode.rawValue, forKey: "yuri.appearanceMode") }
     }
+    @Published var surfaceMood: YuriSurfaceMood {
+        didSet {
+            YuriTheme.activeSurfaceMood = surfaceMood
+            UserDefaults.standard.set(surfaceMood.rawValue, forKey: "yuri.surfaceMood")
+        }
+    }
     @Published var accentTheme: YuriAccentTheme {
         didSet {
             YuriTheme.activeAccentTheme = accentTheme
             UserDefaults.standard.set(accentTheme.rawValue, forKey: "yuri.accentTheme")
+        }
+    }
+    @Published var sortOrder: LibrarySortOrder {
+        didSet {
+            UserDefaults.standard.set(sortOrder.rawValue, forKey: "yuri.sortOrder")
+            recomputeFilteredCaches()
         }
     }
     @Published var isSwipeDeleteEnabled: Bool {
@@ -270,11 +293,18 @@ final class AppEnvironment: ObservableObject {
             self.collapsedSeriesKeys = []
             self.appearanceMode = launchArgs.contains("--uitesting-light") ? .light : .dark
 
+            let moodArg = launchArgs.first(where: { $0.hasPrefix("--uitesting-mood=") })
+                .map { String($0.dropFirst("--uitesting-mood=".count)) }
+            let resolvedMood = moodArg.flatMap(YuriSurfaceMood.init(rawValue:)) ?? .warm
+            YuriTheme.activeSurfaceMood = resolvedMood
+            self.surfaceMood = resolvedMood
+
             let accentArg = launchArgs.first(where: { $0.hasPrefix("--uitesting-accent=") })
                 .map { String($0.dropFirst("--uitesting-accent=".count)) }
             let resolvedAccent = accentArg.flatMap(YuriAccentTheme.init(rawValue:)) ?? .rose
             YuriTheme.activeAccentTheme = resolvedAccent
             self.accentTheme = resolvedAccent
+            self.sortOrder = .seriesDefault
 
             self.isSwipeDeleteEnabled = true
             self.isHapticsEnabled = false
@@ -332,10 +362,18 @@ final class AppEnvironment: ObservableObject {
         let savedAppearance = UserDefaults.standard.string(forKey: "yuri.appearanceMode") ?? YuriAppearanceMode.dark.rawValue
         self.appearanceMode = YuriAppearanceMode(rawValue: savedAppearance) ?? .dark
 
+        let savedMood = UserDefaults.standard.string(forKey: "yuri.surfaceMood") ?? YuriSurfaceMood.warm.rawValue
+        let resolvedMood = YuriSurfaceMood(rawValue: savedMood) ?? .warm
+        YuriTheme.activeSurfaceMood = resolvedMood
+        self.surfaceMood = resolvedMood
+
         let savedAccent = UserDefaults.standard.string(forKey: "yuri.accentTheme") ?? YuriAccentTheme.rose.rawValue
         let resolvedAccent = YuriAccentTheme(rawValue: savedAccent) ?? .rose
         YuriTheme.activeAccentTheme = resolvedAccent
         self.accentTheme = resolvedAccent
+
+        let savedSort = UserDefaults.standard.string(forKey: "yuri.sortOrder") ?? LibrarySortOrder.seriesDefault.rawValue
+        self.sortOrder = LibrarySortOrder(rawValue: savedSort) ?? .seriesDefault
 
         if UserDefaults.standard.object(forKey: "yuri.swipeDeleteEnabled") == nil {
             self.isSwipeDeleteEnabled = true
@@ -375,10 +413,11 @@ final class AppEnvironment: ObservableObject {
         let filtered = LibraryFilterEngine.apply(
             filterCriteria,
             to: books,
+            sortOrder: sortOrder,
             authorCanonicalMap: resolvedOptions.authorCanonicalMap
         )
         self.filteredBooks = filtered
-        self.groupedFilteredBooks = VolumeSorter.groupBySeries(filtered)
+        self.groupedFilteredBooks = VolumeSorter.groupBySeries(filtered, order: sortOrder)
     }
 
     var missingSeriesItems: [MissingSeriesItem] {
@@ -500,6 +539,16 @@ final class AppEnvironment: ObservableObject {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /// 切換書籍置頂狀態（即時排序並回饋輕提示）。
+    func togglePin(for book: Book) {
+        var updated = book
+        updated.isPinned.toggle()
+        _ = try? repository.updateBook(updated)
+        reloadFromDisk()
+        YuriHaptics.impact(.medium)
+        showToast(updated.isPinned ? Lf("已置頂《%@》", updated.displayTitleWithVolume) : Lf("已取消置頂《%@》", updated.displayTitleWithVolume))
+    }
+
     /// 書架清單左滑快速移除（保留封面位元組於記憶體 4 秒，讓使用者誤觸可一鍵復原）。
     func quickDeleteBookWithUndo(_ book: Book) {
         let backupCoverBytes = repository.loadCoverData(filename: book.coverPath)
@@ -597,7 +646,8 @@ final class AppEnvironment: ObservableObject {
             let missingCover = (book.coverPath == nil || book.coverPath?.isEmpty == true)
                 && (book.coverURL == nil || book.coverURL?.isEmpty == true)
             let missingDesc = (book.description == nil || book.description?.isEmpty == true)
-            return missingCover || missingDesc
+            let missingYear = (book.publishedYear == nil)
+            return missingCover || missingDesc || missingYear
         }
 
         guard !targets.isEmpty else {
@@ -638,6 +688,10 @@ final class AppEnvironment: ObservableObject {
             }
             if modified.price == nil, let price = found.price {
                 modified.price = price
+                didChange = true
+            }
+            if modified.publishedYear == nil, let year = found.publishedYear {
+                modified.publishedYear = year
                 didChange = true
             }
 
@@ -1101,19 +1155,20 @@ final class AppEnvironment: ObservableObject {
     // MARK: - Isolated UI Testing Seed (Only Active With --uitesting --uitesting-seed)
 
     private static func seedUITestLibrary(into repository: BookRepository) {
-        let samples: [(title: String, series: String, vol: String, author: String, pub: String, edition: String?, isbn: String, kind: BookKind, price: Int?, topHex: UInt32, bottomHex: UInt32)] = [
-            ("安達與島村", "安達與島村", "1", "入間人間", "台灣角川", nil, "9789863661818", .novel, 240, 0x3D4C6E, 0x8BA0C2),
-            ("安達與島村", "安達與島村", "2", "入間人間", "台灣角川", nil, "9789863663416", .novel, 240, 0x4E466E, 0x9C8FBF),
-            ("安達與島村", "安達與島村", "3", "入間人間", "台灣角川", "首刷限定版", "9789863666998", .novel, 250, 0x6B4B5F, 0xC490A4),
-            ("安達與島村", "安達與島村", "1", "入間人間・柚原もけ", "台灣角川", nil, "9789577438232", .manga, 140, 0x3A5E56, 0x7BA89C),
-            ("安達與島村", "安達與島村", "2", "入間人間・柚原もけ", "台灣角川", nil, "9786263210226", .manga, 140, 0x48695B, 0x8EB8A5),
-            ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "1", "塀", "東立", nil, "9786260251444", .manga, 140, 0x5B6E4E, 0xA8BF8A),
-            ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "2", "塀", "東立", "特裝版", "9786260269081", .manga, 290, 0x7A5745, 0xD4A68A),
-            ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "3", "塀", "東立", "首刷限定版", "9786260280369", .manga, nil, 0x694A5A, 0xC98C9B)
+        let samples: [(title: String, series: String, vol: String, author: String, pub: String, edition: String?, isbn: String, kind: BookKind, price: Int?, paidPrice: Int?, year: Int?, channel: String?, tags: [String], pinned: Bool, topHex: UInt32, bottomHex: UInt32)] = [
+            ("安達與島村", "安達與島村", "1", "入間人間", "台灣角川", nil, "9789863661818", .novel, 240, 190, 2015, "博客來", ["神作"], false, 0x3D4C6E, 0x8BA0C2),
+            ("安達與島村", "安達與島村", "2", "入間人間", "台灣角川", nil, "9789863663416", .novel, 240, 190, 2016, "博客來", [], false, 0x4E466E, 0x9C8FBF),
+            ("安達與島村", "安達與島村", "3", "入間人間", "台灣角川", "首刷限定版", "9789863666998", .novel, 250, 220, 2016, "安利美特", ["特裝收藏"], false, 0x6B4B5F, 0xC490A4),
+            ("安達與島村", "安達與島村", "1", "入間人間・柚原もけ", "台灣角川", nil, "9789577438232", .manga, 140, 119, 2020, "誠品", [], false, 0x3A5E56, 0x7BA89C),
+            ("安達與島村", "安達與島村", "2", "入間人間・柚原もけ", "台灣角川", nil, "9786263210226", .manga, 140, 119, 2022, "誠品", [], false, 0x48695B, 0x8EB8A5),
+            ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "1", "塀", "東立", nil, "9786260251444", .manga, 140, 118, 2021, "博客來", ["神作", "治癒"], true, 0x5B6E4E, 0xA8BF8A),
+            ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "2", "塀", "東立", "特裝版", "9786260269081", .manga, 290, 265, 2022, "安利美特", ["待拆封"], false, 0x7A5745, 0xD4A68A),
+            ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "3", "塀", "東立", "首刷限定版", "9786260280369", .manga, nil, nil, 2023, "墊腳石", [], false, 0x694A5A, 0xC98C9B)
         ]
 
+        let now = Date()
         var seededBooks: [Book] = []
-        for item in samples {
+        for (idx, item) in samples.enumerated() {
             let bookID = UUID()
             let coverData = renderSampleCoverJPEG(
                 title: item.title,
@@ -1133,9 +1188,16 @@ final class AppEnvironment: ObservableObject {
                 isbn: item.isbn,
                 kind: item.kind,
                 coverPath: coverPath,
-                description: "這是《\(item.title)》第 \(item.vol) 集的離線自動化測試內容簡介，用於驗證詳情頁排版、行距與翻頁體驗。",
+                description: "這是《\(item.title)》第 \(item.vol) 集的離線自動化測試內容簡介，用於驗證詳情頁排版、行距、全螢幕放大與原生翻頁體驗。",
                 descriptionSource: "測試書庫",
-                price: item.price
+                price: item.price,
+                paidPrice: item.paidPrice,
+                publishedYear: item.year,
+                purchaseChannel: item.channel,
+                purchaseDate: item.channel != nil ? now.addingTimeInterval(Double(-idx * 86400 * 5)) : nil,
+                tags: item.tags,
+                isPinned: item.pinned,
+                createdAt: now.addingTimeInterval(Double(-idx * 3600))
             )
             seededBooks.append(book)
         }

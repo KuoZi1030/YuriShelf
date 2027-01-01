@@ -10,10 +10,17 @@ public struct PriceSummary: Sendable {
         public let totalPrice: Int
     }
 
+    public enum PriceBasis: String, CaseIterable, Sendable {
+        case listPrice
+        case actualPaid
+    }
+
     public let totalBooks: Int
     public let pricedBooksCount: Int
     public let totalPrice: Int
     public let averagePrice: Int
+    public let paidRecordedCount: Int
+    public let totalSavingsVsList: Int
 
     public let novelTotalPrice: Int
     public let novelCount: Int
@@ -32,21 +39,37 @@ public struct PriceSummary: Sendable {
 }
 
 public enum PriceSummaryCalculator {
-    public static func calculate(from books: [Book]) -> PriceSummary {
+    public static func calculate(from books: [Book], basis: PriceSummary.PriceBasis = .listPrice) -> PriceSummary {
         let sortedBooks = VolumeSorter.sort(books)
-        let pricedBooks = sortedBooks.filter { ($0.price ?? 0) > 0 }
-        let unpricedBooks = sortedBooks.filter { ($0.price ?? 0) <= 0 }
+        let priceFor: (Book) -> Int? = { book in
+            switch basis {
+            case .listPrice:
+                return (book.price ?? 0) > 0 ? book.price : nil
+            case .actualPaid:
+                if let paid = book.paidPrice, paid >= 0 { return paid }
+                return (book.price ?? 0) > 0 ? book.price : nil
+            }
+        }
 
-        let totalPrice = pricedBooks.reduce(0) { $0 + ($1.price ?? 0) }
+        let pricedBooks = sortedBooks.filter { priceFor($0) != nil }
+        let unpricedBooks = sortedBooks.filter { priceFor($0) == nil }
+
+        let totalPrice = pricedBooks.reduce(0) { $0 + (priceFor($1) ?? 0) }
         let averagePrice = pricedBooks.isEmpty ? 0 : Int((Double(totalPrice) / Double(pricedBooks.count)).rounded())
+
+        let paidRecordedBooks = sortedBooks.filter { $0.paidPrice != nil }
+        let totalSavingsVsList = paidRecordedBooks.reduce(0) { acc, book in
+            guard let list = book.price, list > 0, let paid = book.paidPrice else { return acc }
+            return acc + (list - paid)
+        }
 
         let novelBooks = sortedBooks.filter { $0.kind == .novel }
         let mangaBooks = sortedBooks.filter { $0.kind == .manga }
         let unknownBooks = sortedBooks.filter { $0.kind == .unknown }
 
-        let novelTotal = novelBooks.reduce(0) { $0 + ($1.price ?? 0) }
-        let mangaTotal = mangaBooks.reduce(0) { $0 + ($1.price ?? 0) }
-        let unknownTotal = unknownBooks.reduce(0) { $0 + ($1.price ?? 0) }
+        let novelTotal = novelBooks.reduce(0) { $0 + (priceFor($1) ?? 0) }
+        let mangaTotal = mangaBooks.reduce(0) { $0 + (priceFor($1) ?? 0) }
+        let unknownTotal = unknownBooks.reduce(0) { $0 + (priceFor($1) ?? 0) }
 
         let knownKindTotal = novelTotal + mangaTotal
         let novelRatio = knownKindTotal > 0 ? Double(novelTotal) / Double(knownKindTotal) : 0
@@ -55,8 +78,8 @@ public enum PriceSummaryCalculator {
         // 系列小計（同名小說與漫畫分開）
         let groups = VolumeSorter.groupBySeries(sortedBooks)
         let seriesSubtotals: [PriceSummary.BucketSubtotal] = groups.map { group in
-            let priced = group.books.filter { ($0.price ?? 0) > 0 }
-            let sum = priced.reduce(0) { $0 + ($1.price ?? 0) }
+            let priced = group.books.filter { priceFor($0) != nil }
+            let sum = priced.reduce(0) { $0 + (priceFor($1) ?? 0) }
             return PriceSummary.BucketSubtotal(
                 id: group.id,
                 name: group.displayTitle,
@@ -74,8 +97,8 @@ public enum PriceSummaryCalculator {
             book.publisher.isEmpty ? "未填寫出版社" : book.publisher
         }
         let publisherSubtotals: [PriceSummary.BucketSubtotal] = byPublisher.map { pub, items in
-            let priced = items.filter { ($0.price ?? 0) > 0 }
-            let sum = priced.reduce(0) { $0 + ($1.price ?? 0) }
+            let priced = items.filter { priceFor($0) != nil }
+            let sum = priced.reduce(0) { $0 + (priceFor($1) ?? 0) }
             return PriceSummary.BucketSubtotal(
                 id: pub,
                 name: pub,
@@ -88,10 +111,10 @@ public enum PriceSummaryCalculator {
             return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
         }
 
-        // 定價最高書籍
+        // 定價／實付最高書籍
         let topPricedBooks = pricedBooks.sorted { lhs, rhs in
-            let lp = lhs.price ?? 0
-            let rp = rhs.price ?? 0
+            let lp = priceFor(lhs) ?? 0
+            let rp = priceFor(rhs) ?? 0
             if lp != rp { return lp > rp }
             return VolumeSorter.areInIncreasingOrder(lhs, rhs)
         }
@@ -101,6 +124,8 @@ public enum PriceSummaryCalculator {
             pricedBooksCount: pricedBooks.count,
             totalPrice: totalPrice,
             averagePrice: averagePrice,
+            paidRecordedCount: paidRecordedBooks.count,
+            totalSavingsVsList: totalSavingsVsList,
             novelTotalPrice: novelTotal,
             novelCount: novelBooks.count,
             mangaTotalPrice: mangaTotal,

@@ -17,7 +17,13 @@ public struct Book: Identifiable, Codable, Hashable, Sendable {
     public var description: String?
     public var descriptionSource: String?
     public var price: Int?
+    public var paidPrice: Int?
     public var priceNote: String?
+    public var publishedYear: Int?
+    public var purchaseChannel: String?
+    public var purchaseDate: Date?
+    public var tags: [String]
+    public var isPinned: Bool
     public var notes: String?
     public var createdAt: Date
     public var updatedAt: Date
@@ -37,7 +43,13 @@ public struct Book: Identifiable, Codable, Hashable, Sendable {
         description: String? = nil,
         descriptionSource: String? = nil,
         price: Int? = nil,
+        paidPrice: Int? = nil,
         priceNote: String? = nil,
+        publishedYear: Int? = nil,
+        purchaseChannel: String? = nil,
+        purchaseDate: Date? = nil,
+        tags: [String] = [],
+        isPinned: Bool = false,
         notes: String? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
@@ -68,12 +80,80 @@ public struct Book: Identifiable, Codable, Hashable, Sendable {
         let trimmedDescSource = descriptionSource?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.descriptionSource = (trimmedDescSource?.isEmpty == false) ? trimmedDescSource : nil
         self.price = (price ?? 0) > 0 ? price : nil
+        self.paidPrice = (paidPrice ?? -1) >= 0 ? paidPrice : nil
         let trimmedPriceNote = priceNote?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.priceNote = (trimmedPriceNote?.isEmpty == false) ? trimmedPriceNote : nil
+        if let year = publishedYear, (1950...2100).contains(year) {
+            self.publishedYear = year
+        } else {
+            self.publishedYear = nil
+        }
+        let trimmedChannel = purchaseChannel?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.purchaseChannel = (trimmedChannel?.isEmpty == false) ? trimmedChannel : nil
+        self.purchaseDate = purchaseDate
+        self.tags = Self.normalizeTags(tags)
+        self.isPinned = isPinned
         let trimmedNotes = notes?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.notes = (trimmedNotes?.isEmpty == false) ? trimmedNotes : nil
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, series, volume, author, publisher, edition, isbn, kind
+        case coverPath, coverURL, description, descriptionSource
+        case price, paidPrice, priceNote, publishedYear, purchaseChannel, purchaseDate, tags, isPinned
+        case notes, createdAt, updatedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        series = try c.decode(String.self, forKey: .series)
+        volume = try c.decodeIfPresent(String.self, forKey: .volume) ?? ""
+        author = try c.decodeIfPresent(String.self, forKey: .author) ?? ""
+        publisher = try c.decodeIfPresent(String.self, forKey: .publisher) ?? ""
+        edition = try c.decodeIfPresent(String.self, forKey: .edition)
+        isbn = try c.decodeIfPresent(String.self, forKey: .isbn) ?? ""
+        kind = try c.decodeIfPresent(BookKind.self, forKey: .kind) ?? .unknown
+        coverPath = try c.decodeIfPresent(String.self, forKey: .coverPath)
+        coverURL = try c.decodeIfPresent(String.self, forKey: .coverURL)
+        description = try c.decodeIfPresent(String.self, forKey: .description)
+        descriptionSource = try c.decodeIfPresent(String.self, forKey: .descriptionSource)
+        price = try c.decodeIfPresent(Int.self, forKey: .price)
+        paidPrice = try c.decodeIfPresent(Int.self, forKey: .paidPrice)
+        priceNote = try c.decodeIfPresent(String.self, forKey: .priceNote)
+        publishedYear = try c.decodeIfPresent(Int.self, forKey: .publishedYear)
+        purchaseChannel = try c.decodeIfPresent(String.self, forKey: .purchaseChannel)
+        purchaseDate = try c.decodeIfPresent(Date.self, forKey: .purchaseDate)
+        tags = Self.normalizeTags(try c.decodeIfPresent([String].self, forKey: .tags) ?? [])
+        isPinned = try c.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+    }
+
+    public static func normalizeTags(_ raw: [String]) -> [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for item in raw {
+            let trimmed = item
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "#＃"))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            let key = trimmed.lowercased()
+            if seen.insert(key).inserted {
+                out.append(trimmed)
+            }
+        }
+        return out
+    }
+
+    /// 實際支出價格：有填實付價就用實付價，否則回退定價。
+    public var effectivePaidPrice: Int? {
+        paidPrice ?? price
     }
 
     /// 規格 5.1：書名直接接集數數字（如「上伊那牡丹，醉姿如百合 4」），不另起一行寫「第4集」。
