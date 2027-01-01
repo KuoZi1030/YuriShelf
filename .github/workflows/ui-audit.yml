@@ -1,0 +1,99 @@
+name: iOS Simulator UI Audit (YuriShelf)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'YuriShelfApp/**'
+      - 'YuriShelfUITests/**'
+      - 'project.yml'
+      - '.github/workflows/ui-audit.yml'
+
+jobs:
+  simulator-ui-audit:
+    name: iOS 模擬器 UI 自動化測試與全畫面截圖巡檢
+    runs-on: macos-15
+
+    steps:
+      - name: 檢出程式碼
+        uses: actions/checkout@v4
+
+      - name: 安裝 XcodeGen 並產生 .xcodeproj
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate
+
+      - name: 挑選可用 iPhone 模擬器
+        id: sim
+        run: |
+          SIM_UDID="$(python3 - << 'PY'
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]).decode())
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if not d.get("isAvailable", False):
+                      continue
+                  name = d.get("name", "")
+                  if "iPhone" not in name:
+                      continue
+                  prio = 0
+                  if "iPhone 16 Pro" in name and "Max" not in name:
+                      prio = 100
+                  elif "iPhone 16" in name and "Plus" not in name and "Max" not in name:
+                      prio = 95
+                  elif "iPhone 15 Pro" in name and "Max" not in name:
+                      prio = 90
+                  elif "iPhone 15" in name:
+                      prio = 85
+                  else:
+                      prio = 50
+                  candidates.append((prio, runtime, name, d["udid"]))
+          candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
+          if not candidates:
+              sys.exit(1)
+          print(candidates[0][3])
+          PY
+          )"
+          echo "udid=${SIM_UDID}" >> "$GITHUB_OUTPUT"
+          echo "Selected iPhone Simulator UDID: ${SIM_UDID}"
+          xcrun simctl boot "${SIM_UDID}" || true
+          xcrun simctl status_bar "${SIM_UDID}" override --time "09:41" --batteryState charged --batteryLevel 100 || true
+
+      - name: 執行 YuriShelfUITests 並擷取深淺色全畫面截圖
+        run: |
+          mkdir -p "$PWD/build/uitest-screenshots"
+          TEST_RUNNER_UITEST_SCREENSHOT_DIR="$PWD/build/uitest-screenshots" \
+          xcodebuild test \
+            -project YuriShelf.xcodeproj \
+            -scheme YuriShelf \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:YuriShelfUITests \
+            -resultBundlePath "$PWD/build/UITestResults.xcresult" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: 補充匯出 xcresult 截圖附件（若直接寫檔為空）
+        if: always()
+        run: |
+          mkdir -p "$PWD/build/uitest-screenshots"
+          COUNT="$(find "$PWD/build/uitest-screenshots" -name '*.png' | wc -l | tr -d ' ')"
+          echo "Direct screenshot count: ${COUNT}"
+          if [ "${COUNT}" = "0" ] && [ -d "$PWD/build/UITestResults.xcresult" ]; then
+            xcrun xcresulttool export attachments \
+              --path "$PWD/build/UITestResults.xcresult" \
+              --output-path "$PWD/build/uitest-screenshots" || true
+          fi
+          ls -lh "$PWD/build/uitest-screenshots"
+
+      - name: 上傳模擬器全畫面截圖 Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: YuriShelf-UITest-Screenshots
+          path: build/uitest-screenshots
+          retention-days: 14
+          if-no-files-found: warn

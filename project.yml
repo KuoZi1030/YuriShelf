@@ -67,13 +67,33 @@ targets:
     dependencies:
       - package: YuriShelfCore
 
+  YuriShelfUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: YuriShelfUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yurishelf.app.uitests
+        TEST_TARGET_NAME: YuriShelfApp
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+    dependencies:
+      - target: YuriShelfApp
+
 schemes:
   YuriShelf:
     build:
       targets:
         YuriShelfApp: all
         YuriShelfWidget: all
+        YuriShelfUITests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - YuriShelfUITests
     archive:
       config: Release
