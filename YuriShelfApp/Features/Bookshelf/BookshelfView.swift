@@ -376,6 +376,7 @@ struct BookshelfView: View {
             } label: {
                 Image(systemName: env.isSearchExpanded ? "xmark" : "magnifyingglass")
                     .font(.system(size: 14, weight: .medium))
+                    .contentTransition(.symbolEffect(.replace))
                     .foregroundStyle(env.isSearchExpanded || !env.filterCriteria.searchQuery.isEmpty ? YuriTheme.accent : YuriTheme.textSecondary)
                     .frame(width: 34, height: 34)
                     .background(
@@ -477,9 +478,14 @@ struct BookshelfView: View {
                 Spacer(minLength: 24)
 
                 VStack(spacing: 14) {
-                    Image(systemName: "book.closed")
-                        .font(.system(size: 46, weight: .light))
-                        .foregroundStyle(YuriTheme.textTertiary)
+                    ZStack {
+                        Circle()
+                            .fill(YuriTheme.accentSoft)
+                            .frame(width: 72, height: 72)
+                        Image(systemName: "book.closed")
+                            .font(.system(size: 32, weight: .light))
+                            .foregroundStyle(YuriTheme.accent)
+                    }
 
                     Text("書架還是空的")
                         .font(.system(size: 19, weight: .semibold))
@@ -592,6 +598,10 @@ struct BookshelfView: View {
                 }
                 .id("\(env.groupingMode.rawValue)|\(env.layoutMode.rawValue)|\(env.bookshelfDisplayOptions.coverWallColumns)")
                 .transition(.opacity)
+                .animation(
+                    reduceMotion ? nil : .easeInOut(duration: 0.2),
+                    value: "\(env.groupingMode.rawValue)|\(env.layoutMode.rawValue)|\(env.bookshelfDisplayOptions.coverWallColumns)"
+                )
                 .coordinateSpace(name: "bookshelfScrollSpace")
                 .onPreferenceChange(BatchBookFramePreferenceKey.self) { frames in
                     if env.isBatchManaging {
@@ -1297,15 +1307,16 @@ private struct BookListRowView: View {
         .padding(.vertical, 8)
         .background(
             (isBatchMode && isSelected) ? YuriTheme.accent.opacity(0.09) : YuriTheme.surface,
-            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .strokeBorder(
-                    (isBatchMode && isSelected) ? YuriTheme.accent : YuriTheme.border.opacity(0.6),
+                    (isBatchMode && isSelected) ? YuriTheme.accent : YuriTheme.border.opacity(0.65),
                     lineWidth: (isBatchMode && isSelected) ? 1.5 : 0.75
                 )
         )
+        .shadow(color: Color.black.opacity(0.06), radius: 5, x: 0, y: 2)
         .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: isSelected)
         .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: isBatchMode)
         .contentShape(Rectangle())

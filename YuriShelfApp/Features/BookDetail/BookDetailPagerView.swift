@@ -154,10 +154,11 @@ struct BookDetailPagerView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(currentIndex > 0 ? YuriTheme.textPrimary : YuriTheme.textTertiary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(.vertical, 11)
+                    .yuriCard(cornerRadius: 11)
             }
             .buttonStyle(YuriPressButtonStyle())
+            .opacity(currentIndex > 0 ? 1 : 0.45)
 
             Button {
                 stepForward()
@@ -169,10 +170,11 @@ struct BookDetailPagerView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(currentIndex < books.count - 1 ? YuriTheme.textPrimary : YuriTheme.textTertiary)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(.vertical, 11)
+                .yuriCard(cornerRadius: 11)
             }
             .buttonStyle(YuriPressButtonStyle())
+            .opacity(currentIndex < books.count - 1 ? 1 : 0.45)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -219,37 +221,75 @@ struct BookDetailPagerView: View {
 }
 
 private struct BookDetailContentView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let book: Book
     let container: AppGroupContainer
+
+    @State private var copiedISBN = false
+
+    private var metadataEntries: [(label: String, value: String, isISBN: Bool)] {
+        var rows: [(String, String, Bool)] = [("系列", book.series, false)]
+        if !book.author.isEmpty { rows.append(("作者", book.author, false)) }
+        if !book.publisher.isEmpty { rows.append(("出版社", book.publisher, false)) }
+        if !book.isbn.isEmpty { rows.append(("ISBN", book.isbn, true)) }
+        if let edition = book.edition, !edition.isEmpty { rows.append(("版本", edition, false)) }
+        if book.kind.isKnown { rows.append(("類型", book.kind.displayName, false)) }
+        if let price = book.price {
+            let note = book.priceNote.map { "（\($0)）" } ?? ""
+            rows.append(("定價", "\(PriceSummaryCalculator.formatNTD(price))\(note)", false))
+        }
+        return rows
+    }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
-                // 大封面置中展示
-                HStack {
-                    Spacer()
+                // 大封面置中展示 ＋ 雜誌級柔霧氛圍光暈
+                ZStack {
                     BookCoverView(
                         title: book.title,
                         volume: book.volume,
                         coverPath: book.coverPath,
                         coverURL: book.coverURL,
                         container: container,
-                        cornerRadius: 12,
+                        cornerRadius: 24,
+                        maxThumbnailPixelSize: 180
+                    )
+                    .frame(width: 220, height: 280)
+                    .blur(radius: 36)
+                    .opacity(colorScheme == .dark ? 0.28 : 0.22)
+                    .allowsHitTesting(false)
+
+                    BookCoverView(
+                        title: book.title,
+                        volume: book.volume,
+                        coverPath: book.coverPath,
+                        coverURL: book.coverURL,
+                        container: container,
+                        cornerRadius: 13,
                         maxThumbnailPixelSize: 900
                     )
-                    .frame(width: 176, height: 264)
-                    .shadow(color: .black.opacity(0.45), radius: 14, y: 8)
-                    Spacer()
+                    .frame(width: 178, height: 267)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.48 : 0.22), radius: 16, y: 9)
+                    .overlay(alignment: .topTrailing) {
+                        if let badge = EditionBadgeFormatter.shortLabel(for: book.edition, compact: false) {
+                            EditionCornerBadge(text: badge, compact: false)
+                                .padding(7)
+                        }
+                    }
                 }
-                .padding(.top, 6)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
 
                 // 書名 + 集數 + 標籤
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 9) {
                     Text(book.displayTitleWithVolume)
                         .font(.title3.weight(.bold))
                         .foregroundStyle(YuriTheme.textPrimary)
+                        .lineSpacing(3)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: 7) {
                         if book.kind.isKnown {
                             YuriPillTag(text: book.kind.displayName)
                         }
@@ -260,38 +300,40 @@ private struct BookDetailContentView: View {
                             let label = book.priceNote != nil
                                 ? "\(PriceSummaryCalculator.formatNTD(price))（\(book.priceNote!)）"
                                 : PriceSummaryCalculator.formatNTD(price)
-                            YuriPillTag(text: label, color: YuriTheme.textSecondary, background: YuriTheme.surface)
+                            YuriPillTag(text: label, color: YuriTheme.textSecondary, background: YuriTheme.surfaceElevated.opacity(0.75))
                         }
                     }
                 }
 
-                // 基本書目資訊卡
-                VStack(spacing: 10) {
-                    infoRow(label: "系列", value: book.series)
-                    if !book.author.isEmpty { infoRow(label: "作者", value: book.author) }
-                    if !book.publisher.isEmpty { infoRow(label: "出版社", value: book.publisher) }
-                    if !book.isbn.isEmpty { infoRow(label: "ISBN", value: book.isbn, monospaced: true) }
-                    if let edition = book.edition, !edition.isEmpty { infoRow(label: "版本", value: edition) }
-                    if book.kind.isKnown { infoRow(label: "類型", value: book.kind.displayName) }
-                    if let price = book.price {
-                        let note = book.priceNote.map { "（\($0)）" } ?? ""
-                        infoRow(label: "定價", value: "\(PriceSummaryCalculator.formatNTD(price))\(note)")
+                // 基本書目資訊卡（極細分隔線 ＋ ISBN 一鍵複製）
+                VStack(spacing: 0) {
+                    ForEach(Array(metadataEntries.enumerated()), id: \.offset) { idx, entry in
+                        if idx > 0 {
+                            Divider()
+                                .overlay(YuriTheme.border.opacity(0.45))
+                                .padding(.vertical, 9)
+                        }
+                        infoRow(label: entry.label, value: entry.value, isISBN: entry.isISBN)
                     }
                 }
-                .padding(14)
-                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.6), lineWidth: 0.75))
+                .padding(15)
+                .yuriCard(cornerRadius: 14)
 
                 // 內容簡介與來源
                 if let desc = book.description, !desc.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 9) {
                         HStack {
-                            Text("內容簡介")
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(YuriTheme.textPrimary)
+                            HStack(spacing: 6) {
+                                Capsule()
+                                    .fill(YuriTheme.accent)
+                                    .frame(width: 3, height: 13)
+                                Text("內容簡介")
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(YuriTheme.textPrimary)
+                            }
                             Spacer()
                             if let src = book.descriptionSource, !src.isEmpty {
-                                Text("簡介來源：\(src)")
+                                Text("來源：\(src)")
                                     .font(.caption2)
                                     .foregroundStyle(YuriTheme.textTertiary)
                             }
@@ -299,46 +341,80 @@ private struct BookDetailContentView: View {
                         Text(desc)
                             .font(.subheadline)
                             .foregroundStyle(YuriTheme.textSecondary)
-                            .lineSpacing(5)
+                            .lineSpacing(6)
                     }
-                    .padding(14)
-                    .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.6), lineWidth: 0.75))
+                    .padding(15)
+                    .yuriCard(cornerRadius: 14)
                 }
 
                 // 使用者備註
                 if let notes = book.notes, !notes.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("備註")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(YuriTheme.textPrimary)
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 6) {
+                            Capsule()
+                                .fill(YuriTheme.accent.opacity(0.75))
+                                .frame(width: 3, height: 13)
+                            Text("備註")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(YuriTheme.textPrimary)
+                        }
                         Text(notes)
                             .font(.subheadline)
                             .foregroundStyle(YuriTheme.textSecondary)
-                            .lineSpacing(4)
+                            .lineSpacing(5)
                     }
-                    .padding(14)
+                    .padding(15)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.6), lineWidth: 0.75))
+                    .yuriCard(cornerRadius: 14)
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 24)
+            .padding(.bottom, 28)
         }
     }
 
-    private func infoRow(label: String, value: String, monospaced: Bool = false) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+    private func infoRow(label: String, value: String, isISBN: Bool = false) -> some View {
+        HStack(alignment: .center, spacing: 12) {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(YuriTheme.textTertiary)
-                .frame(width: 56, alignment: .leading)
+                .frame(width: 54, alignment: .leading)
             Text(value)
-                .font(monospaced ? .caption.monospaced() : .caption.weight(.medium))
+                .font(isISBN ? .caption.monospaced() : .caption.weight(.medium))
                 .foregroundStyle(YuriTheme.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
+
+            if isISBN {
+                Button {
+                    UIPasteboard.general.string = value
+                    YuriHaptics.impact(.light)
+                    withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                        copiedISBN = true
+                    }
+                    Task {
+                        try? await Task.sleep(nanoseconds: 1_800_000_000)
+                        withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
+                            copiedISBN = false
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: copiedISBN ? "checkmark" : "doc.on.doc")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(copiedISBN ? "已複製" : "複製")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundStyle(copiedISBN ? YuriTheme.success : YuriTheme.accent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        (copiedISBN ? YuriTheme.success.opacity(0.15) : YuriTheme.accentSoft),
+                        in: Capsule()
+                    )
+                }
+                .buttonStyle(YuriPressButtonStyle(scale: 0.94))
+            }
         }
     }
 }

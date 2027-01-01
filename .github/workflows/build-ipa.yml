@@ -5,7 +5,21 @@ on:
     branches: [ main, master ]
     paths-ignore:
       - 'source.json'
+      - 'README*.md'
+      - 'CHANGELOG.md'
+      - 'INSTALL_IPA.md'
+      - 'LICENSE'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
   pull_request:
+    paths-ignore:
+      - 'source.json'
+      - 'README*.md'
+      - 'CHANGELOG.md'
+      - 'INSTALL_IPA.md'
+      - 'LICENSE'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
   workflow_dispatch:
 
 permissions:

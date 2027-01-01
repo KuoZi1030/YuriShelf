@@ -295,8 +295,7 @@ struct PurchaseCheckView: View {
                             .padding(.horizontal, 22)
                             .padding(.vertical, 32)
                             .frame(maxWidth: .infinity)
-                            .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.65), lineWidth: 0.75))
+                            .yuriCard(cornerRadius: 16)
                             .padding(.top, 8)
                         }
 
@@ -512,10 +511,10 @@ struct PurchaseCheckView: View {
             }
         }
         .padding(14)
-        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(isOwned ? YuriTheme.success.opacity(0.5) : YuriTheme.accentBorder, lineWidth: 1)
+        .yuriCard(
+            cornerRadius: 15,
+            highlighted: true,
+            highlightColor: isOwned ? YuriTheme.success.opacity(0.55) : YuriTheme.accentBorder
         )
     }
 
@@ -603,10 +602,10 @@ struct PurchaseCheckView: View {
             }
         }
         .padding(10)
-        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(isCurrentInspected ? YuriTheme.accentBorder : Color.clear, lineWidth: 1.2)
+        .yuriCard(
+            cornerRadius: 12,
+            highlighted: isCurrentInspected,
+            highlightColor: YuriTheme.accentBorder
         )
         .contentShape(Rectangle())
         .onTapGesture {

@@ -19,6 +19,7 @@ struct PriceSummaryView: View {
     @State private var showAllTopBooks = false
     @State private var expandUnpricedSection = true
     @State private var showAllUnpriced = false
+    @State private var animateBars = false
 
     var body: some View {
         let summary = env.priceSummary
@@ -33,9 +34,15 @@ struct PriceSummaryView: View {
                         countText: "\(summary.seriesSubtotals.count) 系列",
                         isExpanded: $expandSeriesSection
                     ) {
+                        let maxSeriesPrice = max(summary.seriesSubtotals.first?.totalPrice ?? 1, 1)
                         let visible = showAllSeries ? summary.seriesSubtotals : Array(summary.seriesSubtotals.prefix(5))
                         ForEach(visible) { item in
-                            subtotalRow(name: item.name, subtitle: "\(item.bookCount) 本", amount: item.totalPrice)
+                            subtotalRow(
+                                name: item.name,
+                                subtitle: "\(item.bookCount) 本",
+                                amount: item.totalPrice,
+                                barRatio: Double(item.totalPrice) / Double(maxSeriesPrice)
+                            )
                         }
                         if summary.seriesSubtotals.count > 5 {
                             expandToggleButton(isShowingAll: $showAllSeries, totalCount: summary.seriesSubtotals.count)
@@ -47,9 +54,15 @@ struct PriceSummaryView: View {
                         countText: "\(summary.publisherSubtotals.count) 家",
                         isExpanded: $expandPublisherSection
                     ) {
+                        let maxPubPrice = max(summary.publisherSubtotals.first?.totalPrice ?? 1, 1)
                         let visible = showAllPublishers ? summary.publisherSubtotals : Array(summary.publisherSubtotals.prefix(5))
                         ForEach(visible) { item in
-                            subtotalRow(name: item.name, subtitle: "\(item.bookCount) 本", amount: item.totalPrice)
+                            subtotalRow(
+                                name: item.name,
+                                subtitle: "\(item.bookCount) 本",
+                                amount: item.totalPrice,
+                                barRatio: Double(item.totalPrice) / Double(maxPubPrice)
+                            )
                         }
                         if summary.publisherSubtotals.count > 5 {
                             expandToggleButton(isShowingAll: $showAllPublishers, totalCount: summary.publisherSubtotals.count)
@@ -135,6 +148,12 @@ struct PriceSummaryView: View {
                 BookFormView(mode: .edit(book))
                     .environmentObject(env)
             }
+            .onAppear {
+                guard !animateBars else { return }
+                withAnimation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.86)) {
+                    animateBars = true
+                }
+            }
         }
         .preferredColorScheme(env.appearanceMode.colorScheme)
         .tint(YuriTheme.accent)
@@ -162,27 +181,28 @@ struct PriceSummaryView: View {
                 }
             }
 
-            // 小說／漫畫占比視覺條
+            // 小說／漫畫占比視覺條（進場平滑展開動畫）
             VStack(spacing: 8) {
                 GeometryReader { geo in
-                    HStack(spacing: 2) {
+                    HStack(spacing: 3) {
                         if summary.mangaRatio > 0 {
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            Capsule()
                                 .fill(YuriTheme.accent)
-                                .frame(width: max(4, geo.size.width * summary.mangaRatio))
+                                .frame(width: animateBars ? max(6, geo.size.width * summary.mangaRatio) : 0)
                         }
                         if summary.novelRatio > 0 {
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .fill(YuriTheme.textPrimary.opacity(0.65))
-                                .frame(maxWidth: .infinity)
+                            Capsule()
+                                .fill(YuriTheme.textPrimary.opacity(0.62))
+                                .frame(maxWidth: animateBars ? .infinity : 0)
                         }
                         if summary.mangaRatio == 0 && summary.novelRatio == 0 {
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            Capsule()
                                 .fill(YuriTheme.surfaceElevated)
                         }
                     }
                 }
-                .frame(height: 8)
+                .frame(height: 8.5)
+                .background(YuriTheme.surfaceElevated, in: Capsule())
 
                 HStack {
                     HStack(spacing: 6) {
@@ -193,7 +213,7 @@ struct PriceSummaryView: View {
                     }
                     Spacer()
                     HStack(spacing: 6) {
-                        Circle().fill(YuriTheme.textPrimary.opacity(0.65)).frame(width: 7, height: 7)
+                        Circle().fill(YuriTheme.textPrimary.opacity(0.62)).frame(width: 7, height: 7)
                         Text("小說 \(PriceSummaryCalculator.formatNTD(summary.novelTotalPrice))（\(summary.novelCount) 本）")
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(YuriTheme.textSecondary)
@@ -206,8 +226,7 @@ struct PriceSummaryView: View {
                 .foregroundStyle(YuriTheme.textTertiary)
         }
         .padding(16)
-        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.7), lineWidth: 0.75))
+        .yuriCard(cornerRadius: 16)
     }
 
     private func collapsibleSection<Content: View>(
@@ -216,13 +235,17 @@ struct PriceSummaryView: View {
         isExpanded: Binding<Bool>,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                YuriHaptics.impact(.light)
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
                     isExpanded.wrappedValue.toggle()
                 }
             } label: {
-                HStack {
+                HStack(spacing: 7) {
+                    Capsule()
+                        .fill(YuriTheme.accent.opacity(isExpanded.wrappedValue ? 0.85 : 0.45))
+                        .frame(width: 3, height: 13)
                     Text(title)
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(YuriTheme.textPrimary)
@@ -230,43 +253,64 @@ struct PriceSummaryView: View {
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(YuriTheme.textTertiary)
                     Spacer()
-                    Image(systemName: isExpanded.wrappedValue ? "chevron.up" : "chevron.down")
+                    Image(systemName: "chevron.down")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(YuriTheme.textSecondary)
+                        .rotationEffect(.degrees(isExpanded.wrappedValue ? 0 : -90))
                 }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
 
             if isExpanded.wrappedValue {
-                VStack(spacing: 6) {
+                VStack(spacing: 8) {
                     content()
                 }
+                .padding(.top, 12)
+                .compositingGroup()
+                .transition(.opacity)
             }
         }
-        .padding(14)
-        .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(YuriTheme.border.opacity(0.6), lineWidth: 0.75))
+        .padding(15)
+        .clipped()
+        .yuriCard(cornerRadius: 15)
     }
 
-    private func subtotalRow(name: String, subtitle: String, amount: Int) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(YuriTheme.textPrimary)
-                    .lineLimit(1)
-                if !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.caption2)
-                        .foregroundStyle(YuriTheme.textTertiary)
+    private func subtotalRow(name: String, subtitle: String, amount: Int, barRatio: Double? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(YuriTheme.textPrimary)
                         .lineLimit(1)
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.caption2)
+                            .foregroundStyle(YuriTheme.textTertiary)
+                            .lineLimit(1)
+                    }
                 }
+                Spacer()
+                Text(PriceSummaryCalculator.formatNTD(amount))
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(YuriTheme.textPrimary)
             }
-            Spacer()
-            Text(PriceSummaryCalculator.formatNTD(amount))
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(YuriTheme.textPrimary)
+
+            if let barRatio, barRatio > 0 {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(YuriTheme.surfaceElevated)
+                        Capsule()
+                            .fill(YuriTheme.accent.opacity(0.65))
+                            .frame(width: animateBars ? max(6, geo.size.width * min(max(barRatio, 0), 1)) : 0)
+                    }
+                }
+                .frame(height: 3.5)
+            }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
     }
 
     private func expandToggleButton(isShowingAll: Binding<Bool>, totalCount: Int) -> some View {
