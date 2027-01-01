@@ -81,21 +81,21 @@ struct ToBuyView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
-        .alert("確定要移除這本待買書籍？", isPresented: Binding(
+        .alert(L("確定要移除這本待買書籍？"), isPresented: Binding(
             get: { deletingToBuyItem != nil },
             set: { if !$0 { deletingToBuyItem = nil } }
         ), presenting: deletingToBuyItem) { item in
-            Button("取消", role: .cancel) {
+            Button(L("取消"), role: .cancel) {
                 deletingToBuyItem = nil
             }
-            Button("刪除", role: .destructive) {
+            Button(L("刪除"), role: .destructive) {
                 withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
                     env.deleteToBuyItem(item)
                 }
                 deletingToBuyItem = nil
             }
         } message: { item in
-            Text("將從待買清單移除《\(item.displayTitleWithVolume)》。")
+            Text(Lf("將從待買清單移除《%@》。", item.displayTitleWithVolume))
         }
     }
 
@@ -104,18 +104,18 @@ struct ToBuyView: View {
     private var personalToBuySection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("我的待買清單")
-                    .font(.headline.weight(.bold))
+                Text(L("我的待買清單"))
+                    .font(YuriTheme.font(size: 17, weight: .bold))
                     .foregroundStyle(YuriTheme.textPrimary)
                 if !env.toBuyItems.isEmpty {
-                    Text("\(env.toBuyItems.count) 本")
+                    Text(Lf("%d 本", env.toBuyItems.count))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(YuriTheme.textSecondary)
                         .contentTransition(.numericText())
                 }
                 Spacer()
                 if estimatedToBuyTotal > 0 {
-                    Text("預估 \(PriceSummaryCalculator.formatNTD(estimatedToBuyTotal))")
+                    Text(Lf("預估 %@", PriceSummaryCalculator.formatNTD(estimatedToBuyTotal)))
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(YuriTheme.accent)
                         .contentTransition(.numericText())
@@ -135,10 +135,10 @@ struct ToBuyView: View {
                             .font(.system(size: 26, weight: .light))
                             .foregroundStyle(YuriTheme.accent)
                     }
-                    Text("待買清單還是空的")
+                    Text(L("待買清單還是空的"))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(YuriTheme.textPrimary)
-                    Text("點右下角「＋」用批次掃描、單獨掃描或手動加入紀錄想買的書，買到後點左側圓點即可一鍵勾選移入書架")
+                    Text(L("點右下角「＋」用批次掃描、單獨掃描或手動加入紀錄想買的書，買到後點左側圓點即可一鍵勾選移入書架"))
                         .font(.caption)
                         .foregroundStyle(YuriTheme.textSecondary)
                         .multilineTextAlignment(.center)
@@ -157,7 +157,7 @@ struct ToBuyView: View {
                             isDisabled: completingIDs.contains(item.id),
                             reduceMotion: reduceMotion,
                             leadingAction: YuriSwipeAction(
-                                title: "移入書架",
+                                title: L("移入書架"),
                                 systemImage: "checkmark.circle.fill",
                                 tint: YuriTheme.accent,
                                 foreground: YuriTheme.onAccent
@@ -166,7 +166,7 @@ struct ToBuyView: View {
                             },
                             trailingActions: [
                                 YuriSwipeAction(
-                                    title: "編輯",
+                                    title: L("編輯"),
                                     systemImage: "pencil",
                                     tint: YuriTheme.surfaceElevated,
                                     foreground: YuriTheme.textPrimary
@@ -174,7 +174,7 @@ struct ToBuyView: View {
                                     editingToBuyItem = item
                                 },
                                 YuriSwipeAction(
-                                    title: "刪除",
+                                    title: L("刪除"),
                                     systemImage: "trash",
                                     tint: YuriTheme.danger,
                                     foreground: Color.white
@@ -188,24 +188,24 @@ struct ToBuyView: View {
                                     Button {
                                         completeAndMoveToBookshelf(item)
                                     } label: {
-                                        Label("已買到，移入書架", systemImage: "checkmark.circle")
+                                        Label(L("已買到，移入書架"), systemImage: "checkmark.circle")
                                     }
 
                                     Button {
                                         UIPasteboard.general.string = item.displayTitleWithVolume
                                         YuriHaptics.impact(.light)
-                                        env.showToast("已複製書名")
+                                        env.showToast(L("已複製書名"))
                                     } label: {
-                                        Label("複製書名", systemImage: "doc.on.doc")
+                                        Label(L("複製書名"), systemImage: "doc.on.doc")
                                     }
 
                                     if !item.isbn.isEmpty {
                                         Button {
                                             UIPasteboard.general.string = item.isbn
                                             YuriHaptics.impact(.light)
-                                            env.showToast("已複製 ISBN：\(item.isbn)")
+                                            env.showToast(Lf("已複製 ISBN：%@", item.isbn))
                                         } label: {
-                                            Label("複製 ISBN", systemImage: "barcode")
+                                            Label(L("複製 ISBN"), systemImage: "barcode")
                                         }
                                     }
 
@@ -214,13 +214,13 @@ struct ToBuyView: View {
                                     Button {
                                         editingToBuyItem = item
                                     } label: {
-                                        Label("編輯", systemImage: "pencil")
+                                        Label(L("編輯"), systemImage: "pencil")
                                     }
 
                                     Button(role: .destructive) {
                                         deletingToBuyItem = item
                                     } label: {
-                                        Label("刪除", systemImage: "trash")
+                                        Label(L("刪除"), systemImage: "trash")
                                     }
                                 } preview: {
                                     BookContextMenuPreview(book: item, container: env.container, showPrice: true)
@@ -291,7 +291,7 @@ struct ToBuyView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {
                     Text(item.displayTitleWithVolume)
-                        .font(.subheadline.weight(.semibold))
+                        .font(YuriTheme.font(size: 15, weight: .semibold))
                         .foregroundStyle(isCompleting ? YuriTheme.textSecondary : YuriTheme.textPrimary)
                         .strikethrough(isCompleting, color: YuriTheme.accent)
                         .lineLimit(2)
@@ -301,17 +301,17 @@ struct ToBuyView: View {
                         Button {
                             completeAndMoveToBookshelf(item)
                         } label: {
-                            Label("已買到，移入書架", systemImage: "checkmark.circle")
+                            Label(L("已買到，移入書架"), systemImage: "checkmark.circle")
                         }
                         Button {
                             editingToBuyItem = item
                         } label: {
-                            Label("編輯", systemImage: "pencil")
+                            Label(L("編輯"), systemImage: "pencil")
                         }
                         Button(role: .destructive) {
                             deletingToBuyItem = item
                         } label: {
-                            Label("刪除", systemImage: "trash")
+                            Label(L("刪除"), systemImage: "trash")
                         }
                     } label: {
                         Image(systemName: "ellipsis")
@@ -320,7 +320,7 @@ struct ToBuyView: View {
                             .frame(width: 26, height: 24)
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel("更多操作")
+                    .accessibilityLabel(L("更多操作"))
                 }
 
                 if !item.subtitleLine.isEmpty {
@@ -332,7 +332,7 @@ struct ToBuyView: View {
 
                 HStack(spacing: 8) {
                     if item.kind.isKnown {
-                        YuriPillTag(text: item.kind.displayName)
+                        YuriPillTag(text: item.kind.localizedDisplayName)
                     }
                     if let price = item.price {
                         Text(PriceSummaryCalculator.formatNTD(price))
@@ -412,12 +412,12 @@ struct ToBuyView: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.subheadline)
                 .foregroundStyle(YuriTheme.success)
-            Text("已將《\(moved.displayTitleWithVolume)》移入書架")
+            Text(Lf("已將《%@》移入書架", moved.displayTitleWithVolume))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(YuriTheme.textPrimary)
                 .lineLimit(1)
             Spacer(minLength: 4)
-            Button("復原") {
+            Button(L("復原")) {
                 YuriHaptics.impact(.light)
                 withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
                     env.undoLastMoveToBookshelf()
@@ -557,12 +557,12 @@ private struct ShopeeBuySheetView: View {
                     if let desc = resolvedDescription, !desc.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text("內容簡介")
+                                Text(L("內容簡介"))
                                     .font(.caption.weight(.bold))
                                     .foregroundStyle(YuriTheme.textPrimary)
                                 Spacer()
                                 if let src = resolvedDescriptionSource, !src.isEmpty {
-                                    Text("簡介來源：\(src)")
+                                    Text(Lf("簡介來源：%@", src))
                                         .font(.caption2)
                                         .foregroundStyle(YuriTheme.textTertiary)
                                 }
@@ -578,7 +578,7 @@ private struct ShopeeBuySheetView: View {
                     } else if isLoadingDetail {
                         HStack(spacing: 8) {
                             ProgressView().scaleEffect(0.8).tint(YuriTheme.accent)
-                            Text("載入內容簡介中…")
+                            Text(L("載入內容簡介中…"))
                                 .font(.caption)
                                 .foregroundStyle(YuriTheme.textSecondary)
                         }
@@ -586,7 +586,7 @@ private struct ShopeeBuySheetView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     } else {
-                        Text("台灣書店暫無此書內容簡介")
+                        Text(L("台灣書店暫無此書內容簡介"))
                             .font(.caption)
                             .foregroundStyle(YuriTheme.textTertiary)
                             .padding(12)
@@ -596,7 +596,7 @@ private struct ShopeeBuySheetView: View {
 
                     // 關鍵字模式切換（書名＋集數 / ISBN）
                     VStack(alignment: .leading, spacing: 8) {
-                        Picker("搜尋方式", selection: $searchMode) {
+                        Picker(L("搜尋方式"), selection: $searchMode) {
                             Text(ShopeeSearchURLBuilder.SearchMode.titleAndVolume.rawValue)
                                 .tag(ShopeeSearchURLBuilder.SearchMode.titleAndVolume)
                             if hasValidISBN {
@@ -606,7 +606,7 @@ private struct ShopeeBuySheetView: View {
                         }
                         .pickerStyle(.segmented)
 
-                        Text("搜尋關鍵字：\(currentKeyword)")
+                        Text(Lf("搜尋關鍵字：%@", currentKeyword))
                             .font(.caption2)
                             .foregroundStyle(YuriTheme.textTertiary)
                             .lineLimit(2)
@@ -622,7 +622,7 @@ private struct ShopeeBuySheetView: View {
                                 openURL(url)
                             }
                         } label: {
-                            Label("蝦皮找書", systemImage: "safari")
+                            Label(L("蝦皮找書"), systemImage: "safari")
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(YuriTheme.onAccent)
                                 .frame(maxWidth: .infinity)
@@ -640,11 +640,11 @@ private struct ShopeeBuySheetView: View {
                 .padding(16)
             }
             .background(YuriTheme.background)
-            .navigationTitle("購買管道")
+            .navigationTitle(L("購買管道"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("關閉") { dismiss() }
+                    Button(L("關閉")) { dismiss() }
                         .foregroundStyle(YuriTheme.textSecondary)
                 }
             }

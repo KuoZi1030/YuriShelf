@@ -136,21 +136,21 @@ struct BookshelfView: View {
             )
             .environmentObject(env)
         }
-        .alert("確定要刪除這本書？", isPresented: Binding(
+        .alert(L("確定要刪除這本書？"), isPresented: Binding(
             get: { deletingBook != nil },
             set: { if !$0 { deletingBook = nil } }
         ), presenting: deletingBook) { book in
-            Button("取消", role: .cancel) {
+            Button(L("取消"), role: .cancel) {
                 deletingBook = nil
             }
-            Button("刪除", role: .destructive) {
+            Button(L("刪除"), role: .destructive) {
                 withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
                     env.deleteBook(book)
                 }
                 deletingBook = nil
             }
         } message: { book in
-            Text("將從書架移除《\(book.displayTitleWithVolume)》。")
+            Text(Lf("將從書架移除《%@》。", book.displayTitleWithVolume))
         }
     }
 
@@ -165,7 +165,7 @@ struct BookshelfView: View {
                     isSelected: env.groupingMode == .all,
                     namespace: groupingNamespace,
                     effectID: "groupingActive",
-                    accessibilityLabel: "全部書籍"
+                    accessibilityLabel: L("全部書籍")
                 ) {
                     withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                         env.groupingMode = .all
@@ -176,7 +176,7 @@ struct BookshelfView: View {
                     isSelected: env.groupingMode == .series,
                     namespace: groupingNamespace,
                     effectID: "groupingActive",
-                    accessibilityLabel: "系列分組"
+                    accessibilityLabel: L("系列分組")
                 ) {
                     withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                         env.groupingMode = .series
@@ -194,7 +194,7 @@ struct BookshelfView: View {
                     isSelected: env.layoutMode == .list,
                     namespace: layoutNamespace,
                     effectID: "layoutActive",
-                    accessibilityLabel: "清單模式"
+                    accessibilityLabel: L("清單模式")
                 ) {
                     withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                         env.layoutMode = .list
@@ -205,7 +205,7 @@ struct BookshelfView: View {
                     isSelected: env.layoutMode == .coverWall,
                     namespace: layoutNamespace,
                     effectID: "layoutActive",
-                    accessibilityLabel: "封面牆模式"
+                    accessibilityLabel: L("封面牆模式")
                 ) {
                     withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
                         env.layoutMode = .coverWall
@@ -243,16 +243,16 @@ struct BookshelfView: View {
             .buttonStyle(YuriPressButtonStyle())
             .disabled(env.books.isEmpty)
             .opacity(env.books.isEmpty ? 0.45 : 1)
-            .accessibilityLabel("批量管理書籍")
+            .accessibilityLabel(L("批量管理書籍"))
 
             // 顯示設定、工具選單（封面欄數、欄位開關、特裝角標、系列折疊、曬書架分享圖、備份與還原）
             Menu {
-                Section("封面牆欄數") {
+                Section(L("封面牆欄數")) {
                     ForEach([2, 3, 4], id: \.self) { cols in
                         let label: String = switch cols {
-                        case 2: "2 欄（大封面）"
-                        case 4: "4 欄（精簡）"
-                        default: "3 欄（標準）"
+                        case 2: L("2 欄（大封面）")
+                        case 4: L("4 欄（精簡）")
+                        default: L("3 欄（標準）")
                         }
                         displayOptionToggle(label, isOn: env.bookshelfDisplayOptions.coverWallColumns == cols) {
                             env.bookshelfDisplayOptions.coverWallColumns = cols
@@ -260,26 +260,26 @@ struct BookshelfView: View {
                     }
                 }
 
-                Section("書架卡片顯示欄位") {
-                    displayOptionToggle("類型標籤（小說／漫畫）", isOn: env.bookshelfDisplayOptions.showKindTag) {
+                Section(L("書架卡片顯示欄位")) {
+                    displayOptionToggle(L("類型標籤（小說／漫畫）"), isOn: env.bookshelfDisplayOptions.showKindTag) {
                         env.bookshelfDisplayOptions.showKindTag.toggle()
                     }
-                    displayOptionToggle("作者", isOn: env.bookshelfDisplayOptions.showAuthor) {
+                    displayOptionToggle(L("作者"), isOn: env.bookshelfDisplayOptions.showAuthor) {
                         env.bookshelfDisplayOptions.showAuthor.toggle()
                     }
-                    displayOptionToggle("出版社", isOn: env.bookshelfDisplayOptions.showPublisher) {
+                    displayOptionToggle(L("出版社"), isOn: env.bookshelfDisplayOptions.showPublisher) {
                         env.bookshelfDisplayOptions.showPublisher.toggle()
                     }
-                    displayOptionToggle("版本文字", isOn: env.bookshelfDisplayOptions.showEdition) {
+                    displayOptionToggle(L("版本文字"), isOn: env.bookshelfDisplayOptions.showEdition) {
                         env.bookshelfDisplayOptions.showEdition.toggle()
                     }
-                    displayOptionToggle("特裝／首刷封面角標", isOn: env.bookshelfDisplayOptions.showEditionBadge) {
+                    displayOptionToggle(L("特裝／首刷封面角標"), isOn: env.bookshelfDisplayOptions.showEditionBadge) {
                         env.bookshelfDisplayOptions.showEditionBadge.toggle()
                     }
                     displayOptionToggle("ISBN", isOn: env.bookshelfDisplayOptions.showISBN) {
                         env.bookshelfDisplayOptions.showISBN.toggle()
                     }
-                    displayOptionToggle("定價（NT$）", isOn: env.bookshelfDisplayOptions.showPrice) {
+                    displayOptionToggle(L("定價（NT$）"), isOn: env.bookshelfDisplayOptions.showPrice) {
                         env.bookshelfDisplayOptions.showPrice.toggle()
                     }
                 }
@@ -287,7 +287,7 @@ struct BookshelfView: View {
                 if env.groupingMode == .series && !env.groupedFilteredBooks.isEmpty {
                     let allIDs = env.groupedFilteredBooks.map(\.id)
                     let allCollapsed = allIDs.allSatisfy { env.collapsedSeriesKeys.contains($0) }
-                    Section("系列折疊") {
+                    Section(L("系列折疊")) {
                         Button {
                             withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
                                 if allCollapsed {
@@ -298,7 +298,7 @@ struct BookshelfView: View {
                             }
                         } label: {
                             Label(
-                                allCollapsed ? "全部展開系列" : "全部收合系列",
+                                allCollapsed ? L("全部展開系列") : L("全部收合系列"),
                                 systemImage: allCollapsed ? "rectangle.expand.vertical" : "rectangle.compress.vertical"
                             )
                         }
@@ -307,7 +307,7 @@ struct BookshelfView: View {
 
                 if env.bookshelfDisplayOptions.isCustomized {
                     Section {
-                        Button("恢復預設顯示") {
+                        Button(L("恢復預設顯示")) {
                             withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
                                 env.bookshelfDisplayOptions = AppEnvironment.BookshelfDisplayOptions()
                             }
@@ -328,7 +328,7 @@ struct BookshelfView: View {
                         lineWidth: 1
                     ))
             }
-            .accessibilityLabel("書架顯示設定")
+            .accessibilityLabel(L("書架顯示設定"))
 
             // 篩選圖示（漏斗樣式，啟用時顯示數字徽章）
             Button {
@@ -360,7 +360,7 @@ struct BookshelfView: View {
                 }
             }
             .buttonStyle(YuriPressButtonStyle())
-            .accessibilityLabel("篩選書籍")
+            .accessibilityLabel(L("篩選書籍"))
 
             // 圓形搜尋圖示（點擊展開搜尋框）
             Button {
@@ -389,7 +389,7 @@ struct BookshelfView: View {
                     ))
             }
             .buttonStyle(YuriPressButtonStyle())
-            .accessibilityLabel(env.isSearchExpanded ? "關閉搜尋" : "搜尋書架")
+            .accessibilityLabel(env.isSearchExpanded ? L("關閉搜尋") : L("搜尋書架"))
         }
     }
 
@@ -442,7 +442,7 @@ struct BookshelfView: View {
                 .font(.system(size: 14))
                 .foregroundStyle(YuriTheme.textTertiary)
 
-            TextField("搜尋書名、系列、作者或 ISBN", text: $env.filterCriteria.searchQuery)
+            TextField(L("搜尋書名、系列、作者或 ISBN"), text: $env.filterCriteria.searchQuery)
                 .font(.subheadline)
                 .foregroundStyle(YuriTheme.textPrimary)
                 .textInputAutocapitalization(.never)
@@ -459,7 +459,7 @@ struct BookshelfView: View {
                         .font(.system(size: 15))
                         .foregroundStyle(YuriTheme.textTertiary)
                 }
-                .accessibilityLabel("清除搜尋")
+                .accessibilityLabel(L("清除搜尋"))
             }
         }
         .padding(.horizontal, 12)
@@ -487,8 +487,8 @@ struct BookshelfView: View {
                             .foregroundStyle(YuriTheme.accent)
                     }
 
-                    Text("書架還是空的")
-                        .font(.system(size: 19, weight: .semibold))
+                    Text(L("書架還是空的"))
+                        .font(YuriTheme.font(size: 19, weight: .semibold))
                         .foregroundStyle(YuriTheme.textPrimary)
                 }
 
@@ -506,10 +506,10 @@ struct BookshelfView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 28))
                     .foregroundStyle(YuriTheme.textTertiary)
-                Text("沒有符合條件的書籍")
+                Text(L("沒有符合條件的書籍"))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(YuriTheme.textSecondary)
-                Button("清除搜尋與篩選") {
+                Button(L("清除搜尋與篩選")) {
                     withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
                         env.filterCriteria = LibraryFilterCriteria()
                     }
@@ -553,10 +553,10 @@ struct BookshelfView: View {
                                                     .foregroundStyle(isCollapsed ? YuriTheme.textTertiary : YuriTheme.textSecondary)
                                                     .rotationEffect(.degrees(isCollapsed ? -90 : 0))
                                                 Text(group.displayTitle)
-                                                    .font(.subheadline.weight(.bold))
+                                                    .font(YuriTheme.font(size: 15, weight: .bold))
                                                     .foregroundStyle(YuriTheme.textPrimary)
                                                     .lineLimit(1)
-                                                Text("\(group.count) 本")
+                                                Text(Lf("%d 本", group.count))
                                                     .font(.caption2.weight(.medium).monospacedDigit())
                                                     .foregroundStyle(YuriTheme.textSecondary)
                                                     .padding(.horizontal, 7)
@@ -645,7 +645,7 @@ struct BookshelfView: View {
                     let deleteActions: [YuriSwipeAction] = canSwipeDelete
                         ? [
                             YuriSwipeAction(
-                                title: "移除",
+                                title: L("移除"),
                                 systemImage: "trash",
                                 tint: YuriTheme.danger,
                                 foreground: Color.white
@@ -664,7 +664,7 @@ struct BookshelfView: View {
                         isDisabled: env.isBatchManaging,
                         reduceMotion: reduceMotion,
                         leadingAction: YuriSwipeAction(
-                            title: "編輯",
+                            title: L("編輯"),
                             systemImage: "pencil",
                             tint: YuriTheme.accent,
                             foreground: YuriTheme.onAccent
@@ -763,18 +763,18 @@ struct BookshelfView: View {
         Button {
             UIPasteboard.general.string = book.displayTitleWithVolume
             YuriHaptics.impact(.light)
-            env.showToast("已複製書名")
+            env.showToast(L("已複製書名"))
         } label: {
-            Label("複製書名", systemImage: "doc.on.doc")
+            Label(L("複製書名"), systemImage: "doc.on.doc")
         }
 
         if !book.isbn.isEmpty {
             Button {
                 UIPasteboard.general.string = book.isbn
                 YuriHaptics.impact(.light)
-                env.showToast("已複製 ISBN：\(book.isbn)")
+                env.showToast(Lf("已複製 ISBN：%@", book.isbn))
             } label: {
-                Label("複製 ISBN", systemImage: "barcode")
+                Label(L("複製 ISBN"), systemImage: "barcode")
             }
         }
 
@@ -784,7 +784,7 @@ struct BookshelfView: View {
                     await env.addNextVolumeToBuy(from: book)
                 }
             } label: {
-                Label("將第 \(nextVol) 集加入待買", systemImage: "bag.badge.plus")
+                Label(Lf("將第 %d 集加入待買", nextVol), systemImage: "bag.badge.plus")
             }
         }
 
@@ -793,13 +793,13 @@ struct BookshelfView: View {
         Button {
             editingBook = book
         } label: {
-            Label("編輯書籍", systemImage: "pencil")
+            Label(L("編輯書籍"), systemImage: "pencil")
         }
 
         Button(role: .destructive) {
             deletingBook = book
         } label: {
-            Label("刪除書籍", systemImage: "trash")
+            Label(L("刪除書籍"), systemImage: "trash")
         }
     }
 
@@ -918,12 +918,12 @@ struct BookshelfView: View {
             Image(systemName: "trash.circle.fill")
                 .font(.subheadline)
                 .foregroundStyle(YuriTheme.danger)
-            Text("已移除《\(book.displayTitleWithVolume)》")
+            Text(Lf("已移除《%@》", book.displayTitleWithVolume))
                 .font(.caption.weight(.medium))
                 .foregroundStyle(YuriTheme.textPrimary)
                 .lineLimit(1)
             Spacer(minLength: 6)
-            Button("復原") {
+            Button(L("復原")) {
                 YuriHaptics.impact(.light)
                 withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
                     env.undoQuickDeleteBook()
@@ -949,19 +949,19 @@ struct BookshelfView: View {
 
         switch state {
         case .none:
-            title = "整組勾選"
+            title = L("整組勾選")
             icon = "circle"
             foreground = YuriTheme.textSecondary
             background = YuriTheme.surface
             border = YuriTheme.border
         case .partial(let selected, let total):
-            title = "已選 \(selected)/\(total)"
+            title = Lf("已選 %d/%d", selected, total)
             icon = "minus.circle.fill"
             foreground = YuriTheme.accent
             background = YuriTheme.accentSoft
             border = YuriTheme.accentBorder
         case .all:
-            title = "已全選"
+            title = L("已全選")
             icon = "checkmark.circle.fill"
             foreground = YuriTheme.onAccent
             background = YuriTheme.accent
@@ -1034,7 +1034,7 @@ struct BookshelfView: View {
                     .foregroundStyle(YuriTheme.textTertiary)
                     .padding(4)
             }
-            .accessibilityLabel("關閉提示")
+            .accessibilityLabel(L("關閉提示"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -1054,8 +1054,8 @@ struct BookshelfView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "pencil")
                         .font(.system(size: 14, weight: .semibold))
-                    Text("批量編輯")
-                        .font(.system(size: 14, weight: .semibold))
+                    Text(L("批量編輯"))
+                        .font(YuriTheme.font(size: 14, weight: .semibold))
                 }
                 .foregroundStyle(hasSelection ? YuriTheme.textPrimary : YuriTheme.textTertiary)
                 .lineLimit(1)
@@ -1076,8 +1076,8 @@ struct BookshelfView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "trash")
                         .font(.system(size: 14, weight: .semibold))
-                    Text("批量刪除")
-                        .font(.system(size: 14, weight: .semibold))
+                    Text(L("批量刪除"))
+                        .font(YuriTheme.font(size: 14, weight: .semibold))
                 }
                 .foregroundStyle(hasSelection ? Color.white : YuriTheme.textTertiary)
                 .lineLimit(1)
@@ -1109,8 +1109,8 @@ struct BookshelfView: View {
             Button {
                 showManualAdd = true
             } label: {
-                Text("手動添加")
-                    .font(.system(size: 14, weight: .medium))
+                Text(L("手動添加"))
+                    .font(YuriTheme.font(size: 14, weight: .medium))
                     .foregroundStyle(YuriTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -1128,8 +1128,8 @@ struct BookshelfView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "barcode.viewfinder")
                         .font(.system(size: 14, weight: .medium))
-                    Text("掃描")
-                        .font(.system(size: 14, weight: .medium))
+                    Text(L("掃描"))
+                        .font(YuriTheme.font(size: 14, weight: .medium))
                 }
                 .foregroundStyle(YuriTheme.textPrimary)
                 .lineLimit(1)
@@ -1148,8 +1148,8 @@ struct BookshelfView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "square.2.layers.3d")
                         .font(.system(size: 14, weight: .semibold))
-                    Text("批次掃描")
-                        .font(.system(size: 14, weight: .semibold))
+                    Text(L("批次掃描"))
+                        .font(YuriTheme.font(size: 14, weight: .semibold))
                 }
                 .foregroundStyle(YuriTheme.onAccent)
                 .lineLimit(1)
@@ -1244,7 +1244,7 @@ private struct BookListRowView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {
                     Text(book.displayTitleWithVolume)
-                        .font(.subheadline.weight(.semibold))
+                        .font(YuriTheme.font(size: 15, weight: .semibold))
                         .foregroundStyle(YuriTheme.textPrimary)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1255,12 +1255,12 @@ private struct BookListRowView: View {
                             Button {
                                 onEdit()
                             } label: {
-                                Label("編輯", systemImage: "pencil")
+                                Label(L("編輯"), systemImage: "pencil")
                             }
                             Button(role: .destructive) {
                                 onDelete()
                             } label: {
-                                Label("刪除", systemImage: "trash")
+                                Label(L("刪除"), systemImage: "trash")
                             }
                         } label: {
                             Image(systemName: "ellipsis")
@@ -1269,7 +1269,7 @@ private struct BookListRowView: View {
                                 .frame(width: 28, height: 24)
                                 .contentShape(Rectangle())
                         }
-                        .accessibilityLabel("更多操作")
+                        .accessibilityLabel(L("更多操作"))
                     }
                 }
 
@@ -1289,7 +1289,7 @@ private struct BookListRowView: View {
                                 .lineLimit(1)
                         }
                         if displayOptions.showKindTag && book.kind.isKnown {
-                            YuriPillTag(text: book.kind.displayName)
+                            YuriPillTag(text: book.kind.localizedDisplayName)
                         }
                         Spacer(minLength: 0)
                         if displayOptions.showPrice, let price = book.price {
@@ -1380,14 +1380,14 @@ private struct BookCoverWallCardView: View {
             }
 
             Text(book.displayTitleWithVolume)
-                .font(isCompactGrid ? .system(size: 11, weight: .semibold) : .caption.weight(.semibold))
+                .font(YuriTheme.font(size: isCompactGrid ? 11 : 12, weight: .semibold))
                 .foregroundStyle(YuriTheme.textPrimary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, minHeight: isCompactGrid ? 27 : 30, alignment: .topLeading)
 
             HStack(alignment: .center, spacing: 2) {
                 Text(wallPrimaryMeta.isEmpty ? " " : wallPrimaryMeta)
-                    .font(isCompactGrid ? .system(size: 9.5) : .caption2)
+                    .font(YuriTheme.font(size: isCompactGrid ? 9.5 : 11, weight: .regular))
                     .foregroundStyle(YuriTheme.textTertiary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1397,12 +1397,12 @@ private struct BookCoverWallCardView: View {
                     Button {
                         onEdit()
                     } label: {
-                        Label("編輯", systemImage: "pencil")
+                        Label(L("編輯"), systemImage: "pencil")
                     }
                     Button(role: .destructive) {
                         onDelete()
                     } label: {
-                        Label("刪除", systemImage: "trash")
+                        Label(L("刪除"), systemImage: "trash")
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -1413,13 +1413,13 @@ private struct BookCoverWallCardView: View {
                 }
                 .opacity(isBatchMode ? 0 : 1)
                 .allowsHitTesting(!isBatchMode)
-                .accessibilityLabel("更多操作")
+                .accessibilityLabel(L("更多操作"))
             }
 
             if shouldShowWallBadgeRow {
                 HStack(spacing: 4) {
                     if displayOptions.showKindTag && book.kind.isKnown {
-                        Text(book.kind.displayName)
+                        Text(book.kind.localizedDisplayName)
                             .font(.system(size: isCompactGrid ? 8.5 : 9.5, weight: .medium))
                             .foregroundStyle(YuriTheme.accent)
                             .padding(.horizontal, isCompactGrid ? 4 : 5)

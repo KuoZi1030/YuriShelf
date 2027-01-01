@@ -12,17 +12,17 @@ public enum YuriAppearanceMode: String, CaseIterable, Identifiable, Codable {
 
     public var displayName: String {
         switch self {
-        case .dark: return "深色"
-        case .light: return "淺色"
-        case .system: return "自動"
+        case .dark: return L("深色")
+        case .light: return L("淺色")
+        case .system: return L("自動")
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .dark: return "經典深暖炭灰"
-        case .light: return "溫潤奶油書房"
-        case .system: return "跟隨 iOS 外觀"
+        case .dark: return L("經典深暖炭灰")
+        case .light: return L("溫潤奶油書房")
+        case .system: return L("跟隨 iOS 外觀")
         }
     }
 
@@ -46,10 +46,10 @@ public enum YuriAccentTheme: String, CaseIterable, Identifiable, Codable {
 
     public var displayName: String {
         switch self {
-        case .rose: return "玫瑰粉"
-        case .lavender: return "霧紫薰衣草"
-        case .sage: return "鼠尾草綠"
-        case .milkTea: return "暖奶茶金"
+        case .rose: return L("玫瑰粉")
+        case .lavender: return L("霧紫薰衣草")
+        case .sage: return L("鼠尾草綠")
+        case .milkTea: return L("暖奶茶金")
         }
     }
 
@@ -90,6 +90,22 @@ public enum YuriTheme {
         }
         return .rose
     }()
+
+    /// 目前啟用的介面語言與字體（由 `AppEnvironment` 同步維護）。
+    public static var activeLanguage: YuriAppLanguage = {
+        if let raw = UserDefaults.standard.string(forKey: "yuri.appLanguage"),
+           let saved = YuriAppLanguage(rawValue: raw) {
+            return saved
+        }
+        return .zhHant
+    }()
+
+    public static var activeFont: YuriLanguageFont = .pingfangTC
+
+    /// 依使用者為目前語言挑選的字體動態產生對應字級與粗細的 SwiftUI Font。
+    public static func font(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        activeFont.font(size: size, weight: weight)
+    }
 
     // 背景色階（自適應深色暖炭灰 / 淺色溫潤奶油書房）
     public static let background = Color.adaptive(darkHex: 0x141211, lightHex: 0xF7F2EB)

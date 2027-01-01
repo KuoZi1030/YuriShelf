@@ -13,7 +13,7 @@ struct FilterSheetView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if !options.kinds.isEmpty {
-                        filterSection(title: "類型") {
+                        filterSection(title: L("類型")) {
                             chipGrid(options: options.kinds, selection: env.filterCriteria.selectedKinds) { kind in
                                 toggle(kind, in: &env.filterCriteria.selectedKinds)
                             }
@@ -21,7 +21,7 @@ struct FilterSheetView: View {
                     }
 
                     if !options.series.isEmpty {
-                        filterSection(title: "系列") {
+                        filterSection(title: L("系列")) {
                             chipGrid(options: options.series, selection: env.filterCriteria.selectedSeriesKeys) { key in
                                 toggle(key, in: &env.filterCriteria.selectedSeriesKeys)
                             }
@@ -29,7 +29,7 @@ struct FilterSheetView: View {
                     }
 
                     if !options.authors.isEmpty {
-                        filterSection(title: "作者") {
+                        filterSection(title: L("作者")) {
                             chipGrid(options: options.authors, selection: env.filterCriteria.selectedAuthors) { author in
                                 toggle(author, in: &env.filterCriteria.selectedAuthors)
                             }
@@ -37,7 +37,7 @@ struct FilterSheetView: View {
                     }
 
                     if !options.publishers.isEmpty {
-                        filterSection(title: "出版社") {
+                        filterSection(title: L("出版社")) {
                             chipGrid(options: options.publishers, selection: env.filterCriteria.selectedPublishers) { pub in
                                 toggle(pub, in: &env.filterCriteria.selectedPublishers)
                             }
@@ -47,12 +47,12 @@ struct FilterSheetView: View {
                 .padding(16)
             }
             .background(YuriTheme.background)
-            .navigationTitle("篩選（符合 \(env.filteredBooks.count) 本）")
+            .navigationTitle(Lf("篩選（符合 %d 本）", env.filteredBooks.count))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if env.filterCriteria.hasActiveFilters {
-                        Button("清除全部") {
+                        Button(L("清除全部")) {
                             withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
                                 env.filterCriteria.clearFilters()
                             }
@@ -61,7 +61,7 @@ struct FilterSheetView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") {
+                    Button(L("完成")) {
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -69,8 +69,7 @@ struct FilterSheetView: View {
                 }
             }
         }
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
     }
 
     private func filterSection<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -96,7 +95,7 @@ struct FilterSheetView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(option.label)
+                        Text(L(option.label))
                             .font(.caption.weight(.medium))
                             .lineLimit(1)
                         Spacer(minLength: 2)

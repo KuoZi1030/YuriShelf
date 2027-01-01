@@ -140,12 +140,17 @@ struct ShelfShowcaseSheetView: View {
                 bottomActionBar
             }
             .background(YuriTheme.background)
-            .navigationTitle("曬書架分享圖")
+            .navigationTitle(L("曬書架分享圖"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button(L("完成")) { dismiss() }
                         .foregroundStyle(YuriTheme.accent)
+                }
+            }
+            .onAppear {
+                if posterTitle == "我的百合書架" {
+                    posterTitle = L("我的百合書架")
                 }
             }
             .task(id: selectedScope) {
@@ -158,8 +163,7 @@ struct ShelfShowcaseSheetView: View {
                 }
             }
         }
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
     }
 
     // MARK: - Live Poster Preview
@@ -219,10 +223,10 @@ struct ShelfShowcaseSheetView: View {
         VStack(alignment: .leading, spacing: 14) {
             // 標題輸入
             VStack(alignment: .leading, spacing: 6) {
-                Text("分享圖標題")
+                Text(L("分享圖標題"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(YuriTheme.textSecondary)
-                TextField("我的百合書架", text: $posterTitle)
+                TextField(L("我的百合書架"), text: $posterTitle)
                     .font(.subheadline)
                     .foregroundStyle(YuriTheme.textPrimary)
                     .padding(.horizontal, 12)
@@ -232,14 +236,14 @@ struct ShelfShowcaseSheetView: View {
 
             // 範圍挑選
             VStack(alignment: .leading, spacing: 6) {
-                Text("展示範圍（\(scopedBooks.count) 本）")
+                Text(Lf("展示範圍（%d 本）", scopedBooks.count))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(YuriTheme.textSecondary)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        scopeChip(label: "全部書架", scope: .all)
-                        scopeChip(label: "僅漫畫", scope: .mangaOnly)
-                        scopeChip(label: "僅小說", scope: .novelOnly)
+                        scopeChip(label: L("全部書架"), scope: .all)
+                        scopeChip(label: L("僅漫畫"), scope: .mangaOnly)
+                        scopeChip(label: L("僅小說"), scope: .novelOnly)
                         ForEach(seriesGroups) { group in
                             scopeChip(label: "\(group.displayTitle) (\(group.count))", scope: .series(group.id))
                         }
@@ -249,7 +253,7 @@ struct ShelfShowcaseSheetView: View {
 
             // 主題風格
             VStack(alignment: .leading, spacing: 6) {
-                Text("海報配色風格")
+                Text(L("海報配色風格"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(YuriTheme.textSecondary)
                 HStack(spacing: 8) {
@@ -265,8 +269,10 @@ struct ShelfShowcaseSheetView: View {
                                     .fill(theme.backgroundTop)
                                     .frame(width: 12, height: 12)
                                     .overlay(Circle().strokeBorder(theme.accent, lineWidth: 1.5))
-                                Text(theme.rawValue)
+                                Text(L(theme.rawValue))
                                     .font(.caption.weight(.semibold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
                             }
                             .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.textPrimary)
                             .frame(maxWidth: .infinity)
@@ -280,7 +286,7 @@ struct ShelfShowcaseSheetView: View {
 
             // 欄數切換
             VStack(alignment: .leading, spacing: 6) {
-                Text("每列封面數")
+                Text(L("每列封面數"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(YuriTheme.textSecondary)
                 HStack(spacing: 8) {
@@ -291,7 +297,7 @@ struct ShelfShowcaseSheetView: View {
                                 columnCount = cols
                             }
                         } label: {
-                            Text("\(cols) 欄")
+                            Text(Lf("%d 欄", cols))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.textPrimary)
                                 .frame(maxWidth: .infinity)
@@ -305,9 +311,9 @@ struct ShelfShowcaseSheetView: View {
 
             // 顯示細節開關
             VStack(spacing: 10) {
-                Toggle("顯示書名與集數", isOn: $showTitles)
-                Toggle("顯示特裝／首刷角標", isOn: $showEditionBadges)
-                Toggle("顯示總本數與系列統計", isOn: $showStats)
+                Toggle(L("顯示書名與集數"), isOn: $showTitles)
+                Toggle(L("顯示特裝／首刷角標"), isOn: $showEditionBadges)
+                Toggle(L("顯示總本數與系列統計"), isOn: $showStats)
             }
             .font(.subheadline)
             .foregroundStyle(YuriTheme.textPrimary)
@@ -370,7 +376,7 @@ struct ShelfShowcaseSheetView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "square.and.arrow.down")
                             .font(.system(size: 14, weight: .semibold))
-                        Text("儲存到相簿")
+                        Text(L("儲存到相簿"))
                             .font(.subheadline.weight(.semibold))
                     }
                     .foregroundStyle(YuriTheme.textPrimary)
@@ -391,7 +397,7 @@ struct ShelfShowcaseSheetView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 14, weight: .semibold))
-                        Text("分享圖片")
+                        Text(L("分享圖片"))
                             .font(.subheadline.weight(.semibold))
                     }
                     .foregroundStyle(YuriTheme.onAccent)
@@ -580,11 +586,11 @@ private struct ShowcasePosterView: View {
                             Text("\(books.count)")
                                 .font(.system(size: 24, weight: .bold, design: .serif).monospacedDigit())
                                 .foregroundStyle(theme.primaryText)
-                            Text("本")
+                            Text(L("本"))
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(theme.secondaryText)
                         }
-                        Text("\(seriesCount) 套系列")
+                        Text(Lf("%d 套系列", seriesCount))
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(theme.accent)
                     }

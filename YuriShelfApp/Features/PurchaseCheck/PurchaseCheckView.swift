@@ -49,19 +49,18 @@ struct PurchaseCheckView: View {
             } else {
                 NavigationStack {
                     mainContent
-                        .navigationTitle("購買檢查")
+                        .navigationTitle(L("購買檢查"))
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .topBarLeading) {
-                                Button("關閉") { dismiss() }
+                                Button(L("關閉")) { dismiss() }
                                     .foregroundStyle(YuriTheme.textPrimary)
                             }
                         }
                 }
             }
         }
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
     }
 
     private var mainContent: some View {
@@ -77,7 +76,7 @@ struct PurchaseCheckView: View {
                                 inputMode = mode
                             }
                         } label: {
-                            Text(mode.rawValue)
+                            Text(L(mode.rawValue))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(selected ? YuriTheme.onAccent : YuriTheme.textPrimary)
                                 .frame(maxWidth: .infinity)
@@ -89,7 +88,7 @@ struct PurchaseCheckView: View {
                     Button {
                         showPhotoPicker = true
                     } label: {
-                        Label("拍照", systemImage: "camera")
+                        Label(L("拍照"), systemImage: "camera")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(YuriTheme.accent)
                             .padding(.horizontal, 12)
@@ -126,7 +125,7 @@ struct PurchaseCheckView: View {
                         } else {
                             VStack(spacing: 8) {
                                 Image(systemName: "camera.fill").foregroundStyle(YuriTheme.textTertiary)
-                                Text("目前無法啟用相機，請改用文字搜尋或拍照掃描")
+                                Text(L("目前無法啟用相機，請改用文字搜尋或拍照掃描"))
                                     .font(.caption)
                                     .foregroundStyle(YuriTheme.textSecondary)
                             }
@@ -158,7 +157,7 @@ struct PurchaseCheckView: View {
 
             // 書名或 ISBN 搜尋欄
             HStack(spacing: 8) {
-                TextField("輸入書名或 13 碼 ISBN 檢查", text: $query)
+                TextField(L("輸入書名或 13 碼 ISBN 檢查"), text: $query)
                     .font(.subheadline)
                     .foregroundStyle(YuriTheme.textPrimary)
                     .focused($isQueryFocused)
@@ -169,7 +168,7 @@ struct PurchaseCheckView: View {
                     .padding(10)
                     .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-                Button("檢查") {
+                Button(L("檢查")) {
                     isQueryFocused = false
                     Task { await runCheck(rawQuery: query) }
                 }
@@ -229,7 +228,7 @@ struct PurchaseCheckView: View {
                         }
 
                         if env.recentPurchaseQueries.count >= 2 {
-                            Button("清除") {
+                            Button(L("清除")) {
                                 withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
                                     env.clearPurchaseQueries()
                                 }
@@ -252,7 +251,7 @@ struct PurchaseCheckView: View {
                             HStack {
                                 Spacer()
                                 ProgressView().tint(YuriTheme.accent)
-                                Text("查詢書庫與台灣書目中…")
+                                Text(L("查詢書庫與台灣書目中…"))
                                     .font(.caption)
                                     .foregroundStyle(YuriTheme.textSecondary)
                                 Spacer()
@@ -283,10 +282,10 @@ struct PurchaseCheckView: View {
                                         .font(.system(size: 26, weight: .light))
                                         .foregroundStyle(YuriTheme.accent)
                                 }
-                                Text("買書前先查一下，不怕重複買")
+                                Text(L("買書前先查一下，不怕重複買"))
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(YuriTheme.textPrimary)
-                                Text("輸入書名或 ISBN 查詢，或點右下角「＋」切換即時掃描、拍照掃描")
+                                Text(L("輸入書名或 ISBN 查詢，或點右下角「＋」切換即時掃描、拍照掃描"))
                                     .font(.caption)
                                     .foregroundStyle(YuriTheme.textSecondary)
                                     .multilineTextAlignment(.center)
@@ -303,11 +302,11 @@ struct PurchaseCheckView: View {
                         if !catalogResults.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack(alignment: .firstTextBaseline) {
-                                    Text("台灣書目搜尋結果（\(catalogResults.count)）")
+                                    Text(Lf("台灣書目搜尋結果（%d）", catalogResults.count))
                                         .font(.caption.weight(.bold))
                                         .foregroundStyle(YuriTheme.textSecondary)
                                     Spacer()
-                                    Text("右滑快速加入待買")
+                                    Text(L("右滑快速加入待買"))
                                         .font(.caption2)
                                         .foregroundStyle(YuriTheme.textTertiary)
                                 }
@@ -344,7 +343,7 @@ struct PurchaseCheckView: View {
                             query = found
                             await runCheck(rawQuery: found)
                         } else {
-                            noticeMessage = "照片中未偵測到有效 ISBN，請重試或輸入書名。"
+                            noticeMessage = L("照片中未偵測到有效 ISBN，請重試或輸入書名。")
                         }
                     }
                 }
@@ -399,12 +398,12 @@ struct PurchaseCheckView: View {
                 Image(systemName: isOwned ? "checkmark.seal.fill" : "sparkles")
                     .font(.headline)
                     .foregroundStyle(isOwned ? YuriTheme.success : YuriTheme.accent)
-                Text(isOwned ? "已經有了" : "還沒有這本")
+                Text(isOwned ? L("已經有了") : L("還沒有這本"))
                     .font(.headline.weight(.bold))
                     .foregroundStyle(isOwned ? YuriTheme.success : YuriTheme.accent)
                 Spacer()
                 if item.kind.isKnown {
-                    YuriPillTag(text: item.kind.displayName)
+                    YuriPillTag(text: item.kind.localizedDisplayName)
                 }
             }
 
@@ -465,7 +464,7 @@ struct PurchaseCheckView: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(YuriTheme.accent)
                     } else {
-                        Text("同系列目前無中間缺集")
+                        Text(L("同系列目前無中間缺集"))
                             .font(.caption)
                             .foregroundStyle(YuriTheme.textTertiary)
                     }
@@ -489,7 +488,7 @@ struct PurchaseCheckView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(YuriTheme.accent)
-                        Text("已在待買清單中")
+                        Text(L("已在待買清單中"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(YuriTheme.accent)
                     }
@@ -500,7 +499,7 @@ struct PurchaseCheckView: View {
                     Button {
                         addFormPrefill = item
                     } label: {
-                        Label("加入待買清單", systemImage: "bag.badge.plus")
+                        Label(L("加入待買清單"), systemImage: "bag.badge.plus")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(YuriTheme.onAccent)
                             .frame(maxWidth: .infinity)
@@ -535,7 +534,7 @@ struct PurchaseCheckView: View {
             reduceMotion: reduceMotion,
             leadingAction: canQuickAdd
                 ? YuriSwipeAction(
-                    title: "加入待買",
+                    title: L("加入待買"),
                     systemImage: "bag.badge.plus",
                     tint: YuriTheme.accent,
                     foreground: YuriTheme.background
@@ -570,9 +569,9 @@ struct PurchaseCheckView: View {
                         .lineLimit(2)
                     Spacer(minLength: 4)
                     if isOwned {
-                        YuriPillTag(text: "已有", color: YuriTheme.success, background: YuriTheme.success.opacity(0.16))
+                        YuriPillTag(text: L("已有"), color: YuriTheme.success, background: YuriTheme.success.opacity(0.16))
                     } else if isInToBuy {
-                        YuriPillTag(text: "待買中", color: YuriTheme.accent, background: YuriTheme.accentSoft)
+                        YuriPillTag(text: L("待買中"), color: YuriTheme.accent, background: YuriTheme.accentSoft)
                     }
                 }
 
@@ -658,12 +657,12 @@ struct PurchaseCheckView: View {
             Image(systemName: "bag.fill.badge.plus")
                 .font(.subheadline)
                 .foregroundStyle(YuriTheme.accent)
-            Text("已加入待買：《\(book.displayTitleWithVolume)》")
+            Text(Lf("已加入待買：《%@》", book.displayTitleWithVolume))
                 .font(.caption.weight(.medium))
                 .foregroundStyle(YuriTheme.textPrimary)
                 .lineLimit(1)
             Spacer(minLength: 6)
-            Button("復原") {
+            Button(L("復原")) {
                 YuriHaptics.impact(.light)
                 quickAddedToastToken = nil
                 withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
@@ -736,7 +735,7 @@ struct PurchaseCheckView: View {
                 inspectedItem = item
             } else {
                 inspectedItem = BookLookupResult.notFound(isbn: digits)
-                noticeMessage = "線上查無此 ISBN 書目，書庫中也沒有這本。"
+                noticeMessage = L("線上查無此 ISBN 書目，書庫中也沒有這本。")
             }
         } else {
             // 書名搜尋：記錄最近搜尋（B5），並以 PurchaseCheckMatcher 精準比對集數與相關度
@@ -751,7 +750,7 @@ struct PurchaseCheckView: View {
             inspectedItem = selection.inspectedItem
             matchedOwnedBook = selection.matchedOwnedBook
             if selection.inspectedItem == nil && selection.orderedCatalogResults.isEmpty {
-                noticeMessage = "查無相關台灣書目，書庫中亦無相符書籍。"
+                noticeMessage = L("查無相關台灣書目，書庫中亦無相符書籍。")
             }
         }
     }

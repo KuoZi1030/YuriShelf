@@ -30,8 +30,8 @@ struct PriceSummaryView: View {
                     summaryCard(summary)
 
                     collapsibleSection(
-                        title: "各系列小計",
-                        countText: "\(summary.seriesSubtotals.count) 系列",
+                        title: L("各系列小計"),
+                        countText: Lf("%d 系列", summary.seriesSubtotals.count),
                         isExpanded: $expandSeriesSection
                     ) {
                         let maxSeriesPrice = max(summary.seriesSubtotals.first?.totalPrice ?? 1, 1)
@@ -39,7 +39,7 @@ struct PriceSummaryView: View {
                         ForEach(visible) { item in
                             subtotalRow(
                                 name: item.name,
-                                subtitle: "\(item.bookCount) 本",
+                                subtitle: Lf("%d 本", item.bookCount),
                                 amount: item.totalPrice,
                                 barRatio: Double(item.totalPrice) / Double(maxSeriesPrice)
                             )
@@ -50,8 +50,8 @@ struct PriceSummaryView: View {
                     }
 
                     collapsibleSection(
-                        title: "各出版社小計",
-                        countText: "\(summary.publisherSubtotals.count) 家",
+                        title: L("各出版社小計"),
+                        countText: Lf("%d 家", summary.publisherSubtotals.count),
                         isExpanded: $expandPublisherSection
                     ) {
                         let maxPubPrice = max(summary.publisherSubtotals.first?.totalPrice ?? 1, 1)
@@ -59,7 +59,7 @@ struct PriceSummaryView: View {
                         ForEach(visible) { item in
                             subtotalRow(
                                 name: item.name,
-                                subtitle: "\(item.bookCount) 本",
+                                subtitle: Lf("%d 本", item.bookCount),
                                 amount: item.totalPrice,
                                 barRatio: Double(item.totalPrice) / Double(maxPubPrice)
                             )
@@ -70,8 +70,8 @@ struct PriceSummaryView: View {
                     }
 
                     collapsibleSection(
-                        title: "定價最高書籍",
-                        countText: "\(summary.topPricedBooks.count) 本",
+                        title: L("定價最高書籍"),
+                        countText: Lf("%d 本", summary.topPricedBooks.count),
                         isExpanded: $expandTopBooksSection
                     ) {
                         let visible = showAllTopBooks ? summary.topPricedBooks : Array(summary.topPricedBooks.prefix(5))
@@ -88,12 +88,12 @@ struct PriceSummaryView: View {
                     }
 
                     collapsibleSection(
-                        title: "無定價清單",
-                        countText: "\(summary.unpricedBooks.count) 本",
+                        title: L("無定價清單"),
+                        countText: Lf("%d 本", summary.unpricedBooks.count),
                         isExpanded: $expandUnpricedSection
                     ) {
                         if summary.unpricedBooks.isEmpty {
-                            Text("所有書籍皆已填寫定價")
+                            Text(L("所有書籍皆已填寫定價"))
                                 .font(.caption)
                                 .foregroundStyle(YuriTheme.textTertiary)
                                 .padding(.vertical, 6)
@@ -117,7 +117,7 @@ struct PriceSummaryView: View {
                                             }
                                         }
                                         Spacer()
-                                        Text("補填定價")
+                                        Text(L("補填定價"))
                                             .font(.caption2.weight(.semibold))
                                             .foregroundStyle(YuriTheme.accent)
                                         Image(systemName: "chevron.right")
@@ -136,11 +136,11 @@ struct PriceSummaryView: View {
                 .padding(16)
             }
             .background(YuriTheme.background)
-            .navigationTitle("價格整理")
+            .navigationTitle(L("價格整理"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("關閉") { dismiss() }
+                    Button(L("關閉")) { dismiss() }
                         .foregroundStyle(YuriTheme.textPrimary)
                 }
             }
@@ -155,15 +155,14 @@ struct PriceSummaryView: View {
                 }
             }
         }
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
     }
 
     private func summaryCard(_ summary: PriceSummary) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("書庫總定價")
+                    Text(L("書庫總定價"))
                         .font(.caption)
                         .foregroundStyle(YuriTheme.textSecondary)
                     Text(PriceSummaryCalculator.formatNTD(summary.totalPrice))
@@ -172,7 +171,7 @@ struct PriceSummaryView: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text("平均每本")
+                    Text(L("平均每本"))
                         .font(.caption)
                         .foregroundStyle(YuriTheme.textSecondary)
                     Text(PriceSummaryCalculator.formatNTD(summary.averagePrice))
@@ -207,21 +206,25 @@ struct PriceSummaryView: View {
                 HStack {
                     HStack(spacing: 6) {
                         Circle().fill(YuriTheme.accent).frame(width: 7, height: 7)
-                        Text("漫畫 \(PriceSummaryCalculator.formatNTD(summary.mangaTotalPrice))（\(summary.mangaCount) 本）")
+                        Text("\(L("漫畫")) \(PriceSummaryCalculator.formatNTD(summary.mangaTotalPrice)) (\(summary.mangaCount))")
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(YuriTheme.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                     Spacer()
                     HStack(spacing: 6) {
                         Circle().fill(YuriTheme.textPrimary.opacity(0.62)).frame(width: 7, height: 7)
-                        Text("小說 \(PriceSummaryCalculator.formatNTD(summary.novelTotalPrice))（\(summary.novelCount) 本）")
+                        Text("\(L("小說")) \(PriceSummaryCalculator.formatNTD(summary.novelTotalPrice)) (\(summary.novelCount))")
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(YuriTheme.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                 }
             }
 
-            Text("已計價 \(summary.pricedBooksCount) / \(summary.totalBooks) 本")
+            Text(Lf("已計價 %d / %d 本", summary.pricedBooksCount, summary.totalBooks))
                 .font(.caption2)
                 .foregroundStyle(YuriTheme.textTertiary)
         }
@@ -319,7 +322,7 @@ struct PriceSummaryView: View {
                 isShowingAll.wrappedValue.toggle()
             }
         } label: {
-            Text(isShowingAll.wrappedValue ? "收合顯示" : "展開全部（共 \(totalCount) 項）")
+            Text(isShowingAll.wrappedValue ? L("收合顯示") : Lf("展開全部（共 %d 項）", totalCount))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(YuriTheme.accent)
                 .frame(maxWidth: .infinity)

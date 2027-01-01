@@ -133,16 +133,16 @@ struct BookFormView: View {
 
     private var navigationTitleText: String {
         switch (destination, isEditing) {
-        case (.bookshelf, false): return "新增書籍"
-        case (.bookshelf, true): return "編輯書籍"
-        case (.toBuy, false): return "加入待買清單"
-        case (.toBuy, true): return "編輯待買書籍"
+        case (.bookshelf, false): return L("新增書籍")
+        case (.bookshelf, true): return L("編輯書籍")
+        case (.toBuy, false): return L("加入待買清單")
+        case (.toBuy, true): return L("編輯待買書籍")
         }
     }
 
     private var submitButtonText: String {
-        if isEditing { return "儲存變更" }
-        return destination == .toBuy ? "加入待買清單" : "加入書庫"
+        if isEditing { return L("儲存變更") }
+        return destination == .toBuy ? L("加入待買清單") : L("加入書庫")
     }
 
     private var canSave: Bool {
@@ -208,7 +208,7 @@ struct BookFormView: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(YuriTheme.textSecondary)
                             HStack(spacing: 8) {
-                                TextField("輸入 13 碼 ISBN", text: $isbn)
+                                TextField(L("輸入 13 碼 ISBN"), text: $isbn)
                                     .keyboardType(.numberPad)
                                     .font(.subheadline.monospaced())
                                     .foregroundStyle(YuriTheme.textPrimary)
@@ -223,7 +223,7 @@ struct BookFormView: View {
                                             .tint(YuriTheme.background)
                                             .frame(width: 64, height: 40)
                                     } else {
-                                        Text("查詢")
+                                        Text(L("查詢"))
                                             .font(.caption.weight(.semibold))
                                             .foregroundStyle(YuriTheme.onAccent)
                                             .frame(width: 64, height: 40)
@@ -234,17 +234,17 @@ struct BookFormView: View {
                             }
                         }
 
-                        formField("書名（不含集數與版本）", text: $title, placeholder: "例：上伊那牡丹，醉姿如百合")
-                        formField("系列名", text: $series, placeholder: "留空將自動與書名相同")
+                        formField(L("書名（不含集數與版本）"), text: $title, placeholder: "例：上伊那牡丹，醉姿如百合")
+                        formField(L("系列名"), text: $series, placeholder: L("留空將自動與書名相同"))
 
                         HStack(spacing: 10) {
-                            formField("集數", text: $volume, placeholder: "例：1 或 上")
-                            formField("定價 (NT$)", text: $priceText, placeholder: "原價", keyboard: .numberPad)
+                            formField(L("集數"), text: $volume, placeholder: "1")
+                            formField(L("定價 (NT$)"), text: $priceText, placeholder: L("原價"), keyboard: .numberPad)
                         }
 
                         // 類型（小說／漫畫／未填）
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("類型")
+                            Text(L("類型"))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(YuriTheme.textSecondary)
                             HStack(spacing: 8) {
@@ -253,7 +253,7 @@ struct BookFormView: View {
                                     Button {
                                         kind = option
                                     } label: {
-                                        Text(option.isKnown ? option.displayName : "留空")
+                                        Text(option.isKnown ? option.localizedDisplayName : L("留空"))
                                             .font(.caption.weight(.semibold))
                                             .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.textPrimary)
                                             .frame(maxWidth: .infinity)
@@ -265,21 +265,21 @@ struct BookFormView: View {
                         }
 
                         HStack(spacing: 10) {
-                            formField("作者", text: $author, placeholder: "例：塀")
-                            formField("出版社", text: $publisher, placeholder: "例：東立")
+                            formField(L("作者"), text: $author, placeholder: L("選填"))
+                            formField(L("出版社"), text: $publisher, placeholder: L("選填"))
                         }
 
-                        formField("版本", text: $edition, placeholder: "例：首刷限定版、首刷附錄版、特裝版")
+                        formField(L("版本"), text: $edition, placeholder: L("選填"))
 
                         // 內容簡介
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text("內容簡介")
+                                Text(L("內容簡介"))
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(YuriTheme.textSecondary)
                                 Spacer()
                                 if let ds = descriptionSource, !ds.isEmpty {
-                                    Text("簡介來源：\(ds)")
+                                    Text(Lf("簡介來源：%@", ds))
                                         .font(.caption2)
                                         .foregroundStyle(YuriTheme.textTertiary)
                                 }
@@ -294,7 +294,7 @@ struct BookFormView: View {
                         }
 
                         // 備註
-                        formField("備註", text: $notes, placeholder: "選填")
+                        formField(L("備註"), text: $notes, placeholder: L("選填"))
                     }
                     .padding(16)
                 }
@@ -323,7 +323,7 @@ struct BookFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") { dismiss() }
+                    Button(L("取消")) { dismiss() }
                         .foregroundStyle(YuriTheme.textSecondary)
                 }
             }
@@ -337,8 +337,7 @@ struct BookFormView: View {
                 }
             }
         }
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
     }
 
     private var coverEditorSection: some View {
@@ -365,7 +364,7 @@ struct BookFormView: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                    Label(hasAnyCover ? "更換封面" : "上傳封面", systemImage: "photo")
+                    Label(hasAnyCover ? L("更換封面") : L("上傳封面"), systemImage: "photo")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(YuriTheme.textPrimary)
                         .padding(.horizontal, 12)
@@ -379,7 +378,7 @@ struct BookFormView: View {
                         shouldRemoveCover = true
                         coverURL = nil
                     } label: {
-                        Label("移除封面", systemImage: "trash")
+                        Label(L("移除封面"), systemImage: "trash")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(YuriTheme.danger)
                     }

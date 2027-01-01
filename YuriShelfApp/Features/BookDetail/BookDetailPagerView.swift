@@ -83,8 +83,7 @@ struct BookDetailPagerView: View {
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
         .focusable()
         .onKeyPress(.leftArrow) {
             stepBackward()
@@ -107,7 +106,7 @@ struct BookDetailPagerView: View {
                     .frame(width: 34, height: 34)
                     .background(YuriTheme.surface, in: Circle())
             }
-            .accessibilityLabel("關閉")
+            .accessibilityLabel(L("關閉"))
 
             Spacer()
 
@@ -125,12 +124,12 @@ struct BookDetailPagerView: View {
                 Button {
                     onEdit(book)
                 } label: {
-                    Label("編輯書籍", systemImage: "pencil")
+                    Label(L("編輯書籍"), systemImage: "pencil")
                 }
                 Button(role: .destructive) {
                     onDelete(book)
                 } label: {
-                    Label("刪除書籍", systemImage: "trash")
+                    Label(L("刪除書籍"), systemImage: "trash")
                 }
             } label: {
                 Image(systemName: "ellipsis")
@@ -139,7 +138,7 @@ struct BookDetailPagerView: View {
                     .frame(width: 34, height: 34)
                     .background(YuriTheme.surface, in: Circle())
             }
-            .accessibilityLabel("書籍操作")
+            .accessibilityLabel(L("書籍操作"))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -150,7 +149,7 @@ struct BookDetailPagerView: View {
             Button {
                 stepBackward()
             } label: {
-                Label("上一本", systemImage: "chevron.left")
+                Label(L("上一本"), systemImage: "chevron.left")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(currentIndex > 0 ? YuriTheme.textPrimary : YuriTheme.textTertiary)
                     .frame(maxWidth: .infinity)
@@ -164,7 +163,7 @@ struct BookDetailPagerView: View {
                 stepForward()
             } label: {
                 HStack(spacing: 4) {
-                    Text("下一本")
+                    Text(L("下一本"))
                     Image(systemName: "chevron.right")
                 }
                 .font(.caption.weight(.semibold))
@@ -187,7 +186,7 @@ struct BookDetailPagerView: View {
 
     private func stepBackward() {
         guard currentIndex > 0 else {
-            showBoundaryMessage("已經是第一本")
+            showBoundaryMessage(L("已經是第一本"))
             return
         }
         withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
@@ -197,7 +196,7 @@ struct BookDetailPagerView: View {
 
     private func stepForward() {
         guard currentIndex < books.count - 1 else {
-            showBoundaryMessage("已經是最後一本")
+            showBoundaryMessage(L("已經是最後一本"))
             return
         }
         withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
@@ -229,15 +228,15 @@ private struct BookDetailContentView: View {
     @State private var copiedISBN = false
 
     private var metadataEntries: [(label: String, value: String, isISBN: Bool)] {
-        var rows: [(String, String, Bool)] = [("系列", book.series, false)]
-        if !book.author.isEmpty { rows.append(("作者", book.author, false)) }
-        if !book.publisher.isEmpty { rows.append(("出版社", book.publisher, false)) }
+        var rows: [(String, String, Bool)] = [(L("系列"), book.series, false)]
+        if !book.author.isEmpty { rows.append((L("作者"), book.author, false)) }
+        if !book.publisher.isEmpty { rows.append((L("出版社"), book.publisher, false)) }
         if !book.isbn.isEmpty { rows.append(("ISBN", book.isbn, true)) }
-        if let edition = book.edition, !edition.isEmpty { rows.append(("版本", edition, false)) }
-        if book.kind.isKnown { rows.append(("類型", book.kind.displayName, false)) }
+        if let edition = book.edition, !edition.isEmpty { rows.append((L("版本"), edition, false)) }
+        if book.kind.isKnown { rows.append((L("類型"), book.kind.localizedDisplayName, false)) }
         if let price = book.price {
             let note = book.priceNote.map { "（\($0)）" } ?? ""
-            rows.append(("定價", "\(PriceSummaryCalculator.formatNTD(price))\(note)", false))
+            rows.append((L("定價"), "\(PriceSummaryCalculator.formatNTD(price))\(note)", false))
         }
         return rows
     }
@@ -285,13 +284,13 @@ private struct BookDetailContentView: View {
                 // 書名 + 集數 + 標籤
                 VStack(alignment: .leading, spacing: 9) {
                     Text(book.displayTitleWithVolume)
-                        .font(.title3.weight(.bold))
+                        .font(YuriTheme.font(size: 20, weight: .bold))
                         .foregroundStyle(YuriTheme.textPrimary)
                         .lineSpacing(3)
 
                     HStack(spacing: 7) {
                         if book.kind.isKnown {
-                            YuriPillTag(text: book.kind.displayName)
+                            YuriPillTag(text: book.kind.localizedDisplayName)
                         }
                         if let edition = book.edition, !edition.isEmpty {
                             YuriPillTag(text: edition, color: YuriTheme.textPrimary, background: YuriTheme.surfaceElevated)
@@ -327,13 +326,13 @@ private struct BookDetailContentView: View {
                                 Capsule()
                                     .fill(YuriTheme.accent)
                                     .frame(width: 3, height: 13)
-                                Text("內容簡介")
+                                Text(L("內容簡介"))
                                     .font(.subheadline.weight(.bold))
                                     .foregroundStyle(YuriTheme.textPrimary)
                             }
                             Spacer()
                             if let src = book.descriptionSource, !src.isEmpty {
-                                Text("來源：\(src)")
+                                Text(Lf("來源：%@", src))
                                     .font(.caption2)
                                     .foregroundStyle(YuriTheme.textTertiary)
                             }
@@ -354,7 +353,7 @@ private struct BookDetailContentView: View {
                             Capsule()
                                 .fill(YuriTheme.accent.opacity(0.75))
                                 .frame(width: 3, height: 13)
-                            Text("備註")
+                            Text(L("備註"))
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(YuriTheme.textPrimary)
                         }
@@ -402,8 +401,8 @@ private struct BookDetailContentView: View {
                     HStack(spacing: 3) {
                         Image(systemName: copiedISBN ? "checkmark" : "doc.on.doc")
                             .font(.system(size: 10, weight: .semibold))
-                        Text(copiedISBN ? "已複製" : "複製")
-                            .font(.system(size: 10.5, weight: .semibold))
+                        Text(copiedISBN ? L("已複製") : L("複製"))
+                            .font(YuriTheme.font(size: 10.5, weight: .semibold))
                     }
                     .foregroundStyle(copiedISBN ? YuriTheme.success : YuriTheme.accent)
                     .padding(.horizontal, 8)

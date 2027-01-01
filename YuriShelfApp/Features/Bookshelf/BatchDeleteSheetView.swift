@@ -28,7 +28,7 @@ struct BatchDeleteSheetView: View {
                                 .foregroundStyle(YuriTheme.danger)
                                 .padding(.top, 1)
 
-                            Text("確定要從書架刪除以下 \(targets.count) 本書？此操作無法復原。")
+                            Text(Lf("確定要從書架刪除以下 %d 本書？此操作無法復原。", targets.count))
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(YuriTheme.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -50,7 +50,7 @@ struct BatchDeleteSheetView: View {
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                         .fixedSize(horizontal: false, vertical: true)
 
-                                    Text("\(line.bookCount) 本")
+                                    Text(Lf("%d 本", line.bookCount))
                                         .font(.caption2.weight(.semibold).monospacedDigit())
                                         .foregroundStyle(YuriTheme.textSecondary)
                                         .padding(.horizontal, 8)
@@ -76,7 +76,7 @@ struct BatchDeleteSheetView: View {
                         Button {
                             dismiss()
                         } label: {
-                            Text("取消")
+                            Text(L("取消"))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(YuriTheme.textPrimary)
                                 .frame(maxWidth: .infinity)
@@ -95,7 +95,7 @@ struct BatchDeleteSheetView: View {
                             }
                             dismiss()
                         } label: {
-                            Text("確認刪除（\(targets.count) 本）")
+                            Text(Lf("確認刪除（%d 本）", targets.count))
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(Color.white)
                                 .lineLimit(1)
@@ -114,10 +114,9 @@ struct BatchDeleteSheetView: View {
                 .background(YuriTheme.background)
             }
             .background(YuriTheme.background)
-            .navigationTitle("批量刪除確認")
+            .navigationTitle(L("批量刪除確認"))
             .navigationBarTitleDisplayMode(.inline)
         }
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
     }
 }

@@ -11,6 +11,10 @@ final class AppEnvironment: ObservableObject {
         case bookshelf = "書架"
         case toBuy = "待買清單"
         case purchaseCheck = "購買檢查"
+
+        var localizedTitle: String {
+            L(rawValue)
+        }
     }
 
     enum ShelfGroupingMode: String {
@@ -109,7 +113,46 @@ final class AppEnvironment: ObservableObject {
     private var lastDeletedCoverData: Data?
     private var lastDeletedToastToken: UUID?
 
-    // 系統設定（外觀、強調色、手勢、觸覺、掃碼音效、啟動預設分頁）
+    // 系統設定（外觀、強調色、四語切換與各語言字體、手勢、觸覺、掃碼音效、啟動預設分頁）
+    @Published var appLanguage: YuriAppLanguage {
+        didSet {
+            YuriTheme.activeLanguage = appLanguage
+            let resolvedFont = font(for: appLanguage)
+            YuriTheme.activeFont = resolvedFont
+            resolvedFont.applyNavigationBarTypography()
+            UserDefaults.standard.set(appLanguage.rawValue, forKey: "yuri.appLanguage")
+        }
+    }
+    @Published var fontsByLanguage: [String: String] {
+        didSet {
+            let resolvedFont = font(for: appLanguage)
+            YuriTheme.activeFont = resolvedFont
+            resolvedFont.applyNavigationBarTypography()
+            if let data = try? JSONEncoder().encode(fontsByLanguage) {
+                UserDefaults.standard.set(data, forKey: "yuri.fontsByLanguage")
+            }
+        }
+    }
+
+    var activeFont: YuriLanguageFont {
+        font(for: appLanguage)
+    }
+
+    func font(for language: YuriAppLanguage) -> YuriLanguageFont {
+        if let raw = fontsByLanguage[language.rawValue],
+           let saved = YuriLanguageFont(rawValue: raw),
+           language.availableFonts.contains(saved) {
+            return saved
+        }
+        return language.defaultFont
+    }
+
+    func setFont(_ font: YuriLanguageFont, for language: YuriAppLanguage) {
+        var updated = fontsByLanguage
+        updated[language.rawValue] = font.rawValue
+        fontsByLanguage = updated
+    }
+
     @Published var appearanceMode: YuriAppearanceMode {
         didSet { UserDefaults.standard.set(appearanceMode.rawValue, forKey: "yuri.appearanceMode") }
     }
@@ -209,6 +252,18 @@ final class AppEnvironment: ObservableObject {
         self.lookupService = TaiwanBookLookupService()
 
         if isUITesting {
+            let langArg = launchArgs.first(where: { $0.hasPrefix("--uitesting-lang=") })
+                .map { String($0.dropFirst("--uitesting-lang=".count)) }
+            let resolvedLang = langArg.flatMap(YuriAppLanguage.init(rawValue:)) ?? .zhHant
+            let fontArg = launchArgs.first(where: { $0.hasPrefix("--uitesting-font=") })
+                .map { String($0.dropFirst("--uitesting-font=".count)) }
+            let resolvedFont = fontArg.flatMap(YuriLanguageFont.init(rawValue:)) ?? resolvedLang.defaultFont
+            YuriTheme.activeLanguage = resolvedLang
+            YuriTheme.activeFont = resolvedFont
+            resolvedFont.applyNavigationBarTypography()
+            self.appLanguage = resolvedLang
+            self.fontsByLanguage = [resolvedLang.rawValue: resolvedFont.rawValue]
+
             self.groupingMode = .all
             self.layoutMode = .list
             self.bookshelfDisplayOptions = BookshelfDisplayOptions()
@@ -234,6 +289,29 @@ final class AppEnvironment: ObservableObject {
             reloadFromDisk()
             return
         }
+
+        let savedLangRaw = UserDefaults.standard.string(forKey: "yuri.appLanguage") ?? YuriAppLanguage.zhHant.rawValue
+        let resolvedLang = YuriAppLanguage(rawValue: savedLangRaw) ?? .zhHant
+        let savedFontMap: [String: String] = {
+            if let data = UserDefaults.standard.data(forKey: "yuri.fontsByLanguage"),
+               let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
+                return decoded
+            }
+            return [:]
+        }()
+        let resolvedFont: YuriLanguageFont = {
+            if let raw = savedFontMap[resolvedLang.rawValue],
+               let saved = YuriLanguageFont(rawValue: raw),
+               resolvedLang.availableFonts.contains(saved) {
+                return saved
+            }
+            return resolvedLang.defaultFont
+        }()
+        YuriTheme.activeLanguage = resolvedLang
+        YuriTheme.activeFont = resolvedFont
+        resolvedFont.applyNavigationBarTypography()
+        self.appLanguage = resolvedLang
+        self.fontsByLanguage = savedFontMap
 
         let savedGrouping = UserDefaults.standard.string(forKey: "yuri.groupingMode") ?? ShelfGroupingMode.all.rawValue
         let savedLayout = UserDefaults.standard.string(forKey: "yuri.layoutMode") ?? ShelfLayoutMode.list.rawValue

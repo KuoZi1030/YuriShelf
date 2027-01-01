@@ -130,8 +130,7 @@ struct RootView: View {
             }
         }
         .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: env.statusToast)
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
         .onChange(of: env.selectedTab) { _, _ in
             if showAddOptionsSheet {
                 withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
@@ -171,23 +170,23 @@ struct RootView: View {
                 env.requestScrollToTop()
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("我的書架")
-                        .font(.system(size: 15, weight: .medium))
+                    Text(L("我的書架"))
+                        .font(YuriTheme.font(size: 15, weight: .medium))
                         .foregroundStyle(YuriTheme.textSecondary)
                     Text("\(env.books.count)")
                         .font(.system(size: 28, weight: .bold, design: .serif))
                         .monospacedDigit()
                         .foregroundStyle(YuriTheme.textPrimary)
                         .contentTransition(.numericText())
-                    Text("本")
-                        .font(.system(size: 14, weight: .regular))
+                    Text(L("本"))
+                        .font(YuriTheme.font(size: 14, weight: .regular))
                         .foregroundStyle(YuriTheme.textSecondary)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
-            .accessibilityLabel("我的書架共 \(env.books.count) 本，點一下回到頂部")
+            .accessibilityLabel(Lf("我的書架共 %d 本，點一下回到頂部", env.books.count))
 
             Spacer(minLength: 4)
 
@@ -201,8 +200,8 @@ struct RootView: View {
                             Image(systemName: "chart.pie")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(YuriTheme.accent)
-                            Text("價格整理")
-                                .font(.system(size: 13.5, weight: .medium))
+                            Text(L("價格整理"))
+                                .font(YuriTheme.font(size: 13.5, weight: .medium))
                                 .foregroundStyle(YuriTheme.textPrimary)
                         }
                         .padding(.horizontal, 13)
@@ -228,7 +227,7 @@ struct RootView: View {
                         .shadow(color: Color.black.opacity(0.06), radius: 4, y: 1.5)
                 }
                 .buttonStyle(YuriPressButtonStyle())
-                .accessibilityLabel("系統設定")
+                .accessibilityLabel(L("系統設定"))
             }
             .opacity(env.isBatchManaging && env.selectedTab == .bookshelf ? 0 : 1)
             .allowsHitTesting(!(env.isBatchManaging && env.selectedTab == .bookshelf))
@@ -247,19 +246,19 @@ struct RootView: View {
             HStack(spacing: 2) {
                 dockTabButton(
                     tab: .bookshelf,
-                    title: "書架",
+                    title: L("書架"),
                     icon: "books.vertical",
                     badgeCount: 0
                 )
                 dockTabButton(
                     tab: .toBuy,
-                    title: "待買清單",
+                    title: L("待買清單"),
                     icon: "bag",
                     badgeCount: env.toBuyItems.count
                 )
                 dockTabButton(
                     tab: .purchaseCheck,
-                    title: "購買檢查",
+                    title: L("購買檢查"),
                     icon: "checkmark.shield",
                     badgeCount: 0
                 )
@@ -299,7 +298,7 @@ struct RootView: View {
                     .shadow(color: Color.black.opacity(0.28), radius: 10, x: 0, y: 6)
             }
             .buttonStyle(YuriPressButtonStyle(scale: 0.92))
-            .accessibilityLabel(showAddOptionsSheet ? "關閉新增選單" : (env.selectedTab == .toBuy ? "加入待買清單" : "新增書籍到書架"))
+            .accessibilityLabel(showAddOptionsSheet ? L("關閉新增選單") : (env.selectedTab == .toBuy ? L("加入待買清單") : L("新增書籍到書架")))
         }
     }
 
@@ -311,8 +310,8 @@ struct RootView: View {
         let isPurchaseCheck = (env.selectedTab == .purchaseCheck)
         let isToBuy = (addDestination == .toBuy)
         return VStack(alignment: .leading, spacing: 2) {
-            Text(isPurchaseCheck ? "購買檢查方式" : (isToBuy ? "加入待買清單" : "加入我的書架"))
-                .font(.system(size: 11, weight: .semibold))
+            Text(isPurchaseCheck ? L("購買檢查方式") : (isToBuy ? L("加入待買清單") : L("加入我的書架")))
+                .font(YuriTheme.font(size: 11, weight: .semibold))
                 .foregroundStyle(YuriTheme.textTertiary)
                 .padding(.horizontal, 14)
                 .padding(.top, 10)
@@ -320,7 +319,7 @@ struct RootView: View {
 
             if isPurchaseCheck {
                 popupOptionRow(
-                    title: "即時掃描",
+                    title: L("即時掃描"),
                     icon: "barcode.viewfinder",
                     iconColor: YuriTheme.accent
                 ) {
@@ -334,7 +333,7 @@ struct RootView: View {
                     .padding(.horizontal, 12)
 
                 popupOptionRow(
-                    title: "拍照掃描",
+                    title: L("拍照掃描"),
                     icon: "camera",
                     iconColor: YuriTheme.accent
                 ) {
@@ -348,7 +347,7 @@ struct RootView: View {
                     .padding(.horizontal, 12)
 
                 popupOptionRow(
-                    title: "手動搜尋",
+                    title: L("手動搜尋"),
                     icon: "magnifyingglass",
                     iconColor: YuriTheme.textPrimary
                 ) {
@@ -358,7 +357,7 @@ struct RootView: View {
                 }
             } else {
                 popupOptionRow(
-                    title: "批次掃描",
+                    title: L("批次掃描"),
                     icon: "square.2.layers.3d",
                     iconColor: YuriTheme.accent
                 ) {
@@ -371,7 +370,7 @@ struct RootView: View {
                     .padding(.horizontal, 12)
 
                 popupOptionRow(
-                    title: "單獨掃描",
+                    title: L("單獨掃描"),
                     icon: "barcode.viewfinder",
                     iconColor: YuriTheme.accent
                 ) {
@@ -384,7 +383,7 @@ struct RootView: View {
                     .padding(.horizontal, 12)
 
                 popupOptionRow(
-                    title: "手動添加",
+                    title: L("手動添加"),
                     icon: "square.and.pencil",
                     iconColor: YuriTheme.textPrimary
                 ) {
@@ -426,8 +425,10 @@ struct RootView: View {
                     .foregroundStyle(iconColor)
                     .frame(width: 22)
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(YuriTheme.font(size: 14, weight: .semibold))
                     .foregroundStyle(YuriTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14)
@@ -468,9 +469,10 @@ struct RootView: View {
                 }
 
                 Text(title)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .font(YuriTheme.font(size: 11, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? YuriTheme.textPrimary : YuriTheme.textSecondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.82)
 
                 // 選中短橫線指示器（貼合毛玻璃膠囊風格）
                 Capsule()
@@ -510,8 +512,8 @@ struct RootView: View {
                     env.exitBatchMode()
                 }
             } label: {
-                Text("取消")
-                    .font(.system(size: 14, weight: .medium))
+                Text(L("取消"))
+                    .font(YuriTheme.font(size: 14, weight: .medium))
                     .foregroundStyle(YuriTheme.textSecondary)
                     .padding(.vertical, 8)
                     .padding(.horizontal, 4)
@@ -520,14 +522,14 @@ struct RootView: View {
             .fixedSize()
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("已選 \(env.selectedBookIDs.count) 本")
-                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                Text(Lf("已選 %d 本", env.selectedBookIDs.count))
+                    .font(YuriTheme.font(size: 14, weight: .semibold).monospacedDigit())
                     .foregroundStyle(env.selectedBookIDs.isEmpty ? YuriTheme.textSecondary : YuriTheme.accent)
                     .contentTransition(.numericText())
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
-                Text("滑動左側可連選")
-                    .font(.system(size: 10))
+                Text(L("滑動左側可連選"))
+                    .font(YuriTheme.font(size: 10, weight: .regular))
                     .foregroundStyle(YuriTheme.textTertiary)
                     .lineLimit(1)
             }
@@ -539,8 +541,8 @@ struct RootView: View {
                     env.toggleSelectAllVisible()
                 }
             } label: {
-                Text(env.areAllVisibleSelected ? "取消全選" : "全選")
-                    .font(.system(size: 13, weight: .medium))
+                Text(env.areAllVisibleSelected ? L("取消全選") : L("全選"))
+                    .font(YuriTheme.font(size: 13, weight: .medium))
                     .foregroundStyle(env.filteredBooks.isEmpty ? YuriTheme.textTertiary : YuriTheme.textPrimary)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
@@ -557,8 +559,8 @@ struct RootView: View {
                     env.exitBatchMode()
                 }
             } label: {
-                Text("完成")
-                    .font(.system(size: 13, weight: .semibold))
+                Text(L("完成"))
+                    .font(YuriTheme.font(size: 13, weight: .semibold))
                     .foregroundStyle(YuriTheme.background)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)

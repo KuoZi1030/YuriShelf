@@ -35,18 +35,18 @@ struct SingleScanView: View {
                     bottomControls
                 }
             }
-            .navigationTitle(destination == .toBuy ? "掃描加入待買" : "掃描 ISBN")
+            .navigationTitle(destination == .toBuy ? L("掃描加入待買") : L("掃描 ISBN"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("關閉") { dismiss() }
+                    Button(L("關閉")) { dismiss() }
                         .foregroundStyle(YuriTheme.textPrimary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showPhotoPicker = true
                     } label: {
-                        Label("拍照掃描", systemImage: "camera")
+                        Label(L("拍照掃描"), systemImage: "camera")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(YuriTheme.accent)
                     }
@@ -73,8 +73,7 @@ struct SingleScanView: View {
                     .environmentObject(env)
             }
         }
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
     }
 
     @ViewBuilder
@@ -104,10 +103,10 @@ struct SingleScanView: View {
                     Image(systemName: "camera.fill")
                         .font(.system(size: 32))
                         .foregroundStyle(YuriTheme.textTertiary)
-                    Text(cameraAvailability == .denied ? "未授權相機權限" : "此裝置無法使用相機")
+                    Text(cameraAvailability == .denied ? L("未授權相機權限") : L("此裝置無法使用相機"))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(YuriTheme.textPrimary)
-                    Text("可使用下方手動輸入 ISBN 或拍照／相簿辨識條碼")
+                    Text(L("可使用下方手動輸入 ISBN 或拍照／相簿辨識條碼"))
                         .font(.caption)
                         .foregroundStyle(YuriTheme.textSecondary)
                         .multilineTextAlignment(.center)
@@ -135,7 +134,7 @@ struct SingleScanView: View {
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "camera.viewfinder")
-                            Text("掃不太到嗎？改用拍照掃描")
+                            Text(L("掃不太到嗎？改用拍照掃描"))
                         }
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(YuriTheme.onAccent)
@@ -152,7 +151,7 @@ struct SingleScanView: View {
                 if isLookingUp {
                     HStack(spacing: 8) {
                         ProgressView().tint(YuriTheme.accent)
-                        Text("查詢台灣書目中…")
+                        Text(L("查詢台灣書目中…"))
                             .font(.caption.weight(.medium))
                             .foregroundStyle(YuriTheme.textPrimary)
                     }
@@ -177,14 +176,14 @@ struct SingleScanView: View {
     private var bottomControls: some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                TextField("手動輸入 13 碼 ISBN", text: $manualISBN)
+                TextField(L("手動輸入 13 碼 ISBN"), text: $manualISBN)
                     .keyboardType(.numberPad)
                     .font(.subheadline.monospaced())
                     .foregroundStyle(YuriTheme.textPrimary)
                     .padding(11)
                     .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-                Button("查詢") {
+                Button(L("查詢")) {
                     let digits = ISBNUtility.digitsOnly(manualISBN)
                     guard !digits.isEmpty else { return }
                     handleDetectedISBN(digits)

@@ -99,7 +99,7 @@ struct BatchScanView: View {
                         VStack(spacing: 6) {
                             Image(systemName: "camera.fill")
                                 .foregroundStyle(YuriTheme.textTertiary)
-                            Text("無相機環境：請改用下方手動輸入連續加入")
+                            Text(L("無相機環境：請改用下方手動輸入連續加入"))
                                 .font(.caption)
                                 .foregroundStyle(YuriTheme.textSecondary)
                         }
@@ -123,13 +123,13 @@ struct BatchScanView: View {
 
                 // 手動快速加入 ISBN 列
                 HStack(spacing: 8) {
-                    TextField("輸入 ISBN 加入批次清單", text: $manualISBN)
+                    TextField(L("輸入 ISBN 加入批次清單"), text: $manualISBN)
                         .keyboardType(.numberPad)
                         .font(.caption.monospaced())
                         .foregroundStyle(YuriTheme.textPrimary)
                         .padding(9)
                         .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    Button("加入") {
+                    Button(L("加入")) {
                         let digits = ISBNUtility.digitsOnly(manualISBN)
                         guard !digits.isEmpty else { return }
                         manualISBN = ""
@@ -148,7 +148,7 @@ struct BatchScanView: View {
                 if pendingItems.isEmpty {
                     VStack(spacing: 8) {
                         Spacer()
-                        Text("連續對準條碼即可自動加入待入庫清單")
+                        Text(L("連續對準條碼即可自動加入待入庫清單"))
                             .font(.caption)
                             .foregroundStyle(YuriTheme.textSecondary)
                         Spacer()
@@ -173,8 +173,8 @@ struct BatchScanView: View {
                         Task { await importAll() }
                     } label: {
                         let ctaText = destination == .toBuy
-                            ? (isImporting ? "加入中…" : "全部加入待買（\(importableCount) 本）")
-                            : (isImporting ? "入庫中…" : "全部入庫（\(importableCount) 本）")
+                            ? (isImporting ? L("加入中…") : Lf("全部加入待買（%d 本）", importableCount))
+                            : (isImporting ? L("入庫中…") : Lf("全部入庫（%d 本）", importableCount))
                         Text(ctaText)
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(importableCount > 0 ? YuriTheme.onAccent : YuriTheme.textTertiary)
@@ -192,17 +192,16 @@ struct BatchScanView: View {
                 .background(YuriTheme.background)
             }
             .background(YuriTheme.background)
-            .navigationTitle(destination == .toBuy ? "批次掃描加入待買" : "批次掃描")
+            .navigationTitle(destination == .toBuy ? L("批次掃描加入待買") : L("批次掃描"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("關閉") { dismiss() }
+                    Button(L("關閉")) { dismiss() }
                         .foregroundStyle(YuriTheme.textPrimary)
                 }
             }
         }
-        .preferredColorScheme(env.appearanceMode.colorScheme)
-        .tint(YuriTheme.accent)
+        .yuriAppearance(env)
     }
 
     private func batchRow(item: Binding<PendingItem>) -> some View {
