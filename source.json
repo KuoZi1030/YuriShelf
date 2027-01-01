@@ -20,6 +20,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.6.1",
+          "buildVersion": "52",
+          "date": "2027-01-01T05:17:13Z",
+          "localizedDescription": "fix(v1.6.1): 修正切換模式捲動卡死、淺色紅底白字對比，並加入 iOS 模擬器全畫面自動化測試 (#17)",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.6.1/YuriShelf-v1.6.1.ipa",
+          "size": 2312215,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.6.0",
           "buildVersion": "49",
           "date": "2027-01-01T04:19:56Z",
