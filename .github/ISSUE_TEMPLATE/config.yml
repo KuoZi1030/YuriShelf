@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 前往 GitHub Discussions 交流與提問
+    url: https://github.com/KuoZi1030/YuriShelf/discussions
+    about: 使用問題、安裝協助、心得交流與曬書分享歡迎來 Discussions！
+  - name: 📦 下載最新版本（GitHub Releases）
+    url: https://github.com/KuoZi1030/YuriShelf/releases/latest
+    about: 查看最新版 YuriShelf .ipa 與更新摘要

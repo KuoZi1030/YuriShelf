@@ -1,0 +1,25 @@
+name: ✨ 功能許願／優化建議（Feature Request）
+description: 提出新功能想法、UI/動畫改進或書庫管理體驗建議
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        歡迎分享任何讓百合書架更好用的點子！如果只是想聊聊用法或曬書，也可以直接到 **Discussions** 交流。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的痛點或使用情境
+      description: 例如：逛實體書店時想要……、整理大量系列集數時希望能……
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的功能或設計方式
+      description: 越具體越好，也可以附上參考畫面或手繪草圖。
+    validations:
+      required: true

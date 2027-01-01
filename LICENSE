@@ -1,0 +1,44 @@
+# 授權聲明 / License (All Rights Reserved — Personal Non-Commercial Use Only)
+
+Copyright © 2026–2027 KuoZi1030. All Rights Reserved.
+
+---
+
+## 繁體中文聲明
+
+本專案 **百合書架（YuriShelf）** 之原始碼、應用程式套件（`.ipa`）、介面設計與文件內容，其著作權均歸原作者 **KuoZi1030** 所有。
+
+### 允許事項
+- **個人免費使用與自簽安裝**：您可以免費下載官方 Release 之 `.ipa`、加入官方 SideStore / AltStore 更新源，或自行透過 Xcode 編譯安裝至您的個人 iOS 裝置使用。
+- **個人學習與研究**：您可以瀏覽、下載並於本機研究本專案之原始碼，作為個人學習用途。
+- **回饋與貢獻**：歡迎透過 GitHub Issues 或 Discussions 回報問題、提出建議或提交 Pull Request。
+
+### 禁止事項
+未經原作者書面同意，您**不得**：
+1. 將本軟體、編譯產物或其修改版本用於任何**商業用途**、收費販售、付費訂閱或夾帶廣告獲利。
+2. 未經授權進行**二次打包發布**、上架至 App Store／第三方付費商店，或冒充官方來源散播。
+3. 移除或竄改本專案中的著作權聲明與原作者署名。
+
+### 免責聲明
+本軟體依「現況（AS IS）」提供，不附帶任何明示或暗示之保證（包含但不限於適售性、特定用途適用性及資料無損保證）。使用本軟體所產生之任何資料遺失或衍生風險，請定期使用內建「完整備份與還原」功能自行妥善保存，作者不負任何直接或間接賠償責任。
+
+---
+
+## English Notice
+
+Copyright © 2026–2027 KuoZi1030. All Rights Reserved.
+
+**YuriShelf** (including its source code, compiled `.ipa` packages, UI assets, and documentation) is made publicly visible for **personal, non-commercial use and educational study only**.
+
+### Permitted
+- Downloading official `.ipa` releases, subscribing to the official SideStore / AltStore `source.json`, or compiling from source for **personal, non-commercial use** on your own iOS devices.
+- Reading and studying the source code for personal learning, and submitting bug reports, discussions, or pull requests to this repository.
+
+### Prohibited
+Without prior written permission from the copyright holder, you may **NOT**:
+1. Use this software, its source code, or any derivative work for **commercial purposes**, resale, paid distribution, or monetized redistribution.
+2. Republish, repackage, or submit this app (or modified builds) to the Apple App Store or any third-party distribution store.
+3. Remove or alter copyright notices or attribution.
+
+### Disclaimer
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.

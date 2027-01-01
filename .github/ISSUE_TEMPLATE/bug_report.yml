@@ -1,0 +1,53 @@
+name: 🐛 問題回報（Bug Report）
+description: 回報 App 閃退、查書／掃碼異常、封面顯示錯誤或排版問題
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感謝你回報問題！請盡量提供版本號、操作步驟與截圖（若涉及個人隱私可先裁切），這能幫助我們更快定位並修復。
+
+  - type: input
+    id: version
+    attributes:
+      label: App 版本號與 iOS 版本
+      description: 例如：YuriShelf v1.7.0 / iPhone 15 Pro / iOS 18.2
+      placeholder: "YuriShelf v1.7.0 / iOS 18.x"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 問題發生位置
+      options:
+        - 書架（清單／封面牆／系列分組）
+        - 掃描條碼／批次掃描／台灣書目查詢
+        - 待買清單
+        - 購買檢查
+        - 批量管理
+        - 價格整理／曬書架分享圖
+        - 備份與還原
+        - 系統設定／深淺主題／小工具（Widget）
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 重現步驟與問題描述
+      description: 請描述你做了什麼操作、預期看到什麼、實際發生了什麼。若是特定書籍查不到資料，歡迎附上書名或 13 碼 ISBN。
+      placeholder: |
+        1. 開啟「購買檢查」輸入 ...
+        2. 點擊 ...
+        3. 實際結果：...
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: 截圖或補充說明（選填）
+      description: 可直接把截圖拖曳進來。
