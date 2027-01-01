@@ -198,8 +198,13 @@ final class YuriShelfUITests: XCTestCase {
             showcaseBtn.tap()
             pause(1.0)
             capture("16_dark_showcase")
-            let doneBtn = app.buttons["完成"].firstMatch
-            if doneBtn.exists { doneBtn.tap(); pause(0.5) }
+            let doneButtons = app.buttons.matching(NSPredicate(format: "label == '完成'")).allElementsBoundByIndex
+            if let topDone = doneButtons.reversed().first(where: { $0.isHittable }) {
+                topDone.tap()
+            } else {
+                app.swipeDown()
+            }
+            pause(0.55)
         }
 
         let backupBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS '完整備份與還原'")).firstMatch
@@ -207,8 +212,13 @@ final class YuriShelfUITests: XCTestCase {
             backupBtn.tap()
             pause(0.6)
             capture("17_dark_backup")
-            let doneBtn = app.buttons["完成"].firstMatch
-            if doneBtn.exists { doneBtn.tap(); pause(0.45) }
+            let doneButtons = app.buttons.matching(NSPredicate(format: "label == '完成'")).allElementsBoundByIndex
+            if let topDone = doneButtons.reversed().first(where: { $0.isHittable }) {
+                topDone.tap()
+            } else {
+                app.swipeDown()
+            }
+            pause(0.45)
         }
     }
 
