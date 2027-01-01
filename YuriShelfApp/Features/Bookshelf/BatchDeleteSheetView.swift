@@ -97,7 +97,7 @@ struct BatchDeleteSheetView: View {
                         } label: {
                             Text("確認刪除（\(targets.count) 本）")
                                 .font(.subheadline.weight(.bold))
-                                .foregroundStyle(YuriTheme.textPrimary)
+                                .foregroundStyle(Color.white)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
                                 .frame(maxWidth: .infinity)

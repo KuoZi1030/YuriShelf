@@ -14,8 +14,8 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-    MARKETING_VERSION: "1.6.0"
-    CURRENT_PROJECT_VERSION: "31"
+    MARKETING_VERSION: "1.6.1"
+    CURRENT_PROJECT_VERSION: "32"
     DEVELOPMENT_LANGUAGE: zh-Hant
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     APP_GROUP_ID: group.com.yurishelf.app
@@ -67,13 +67,33 @@ targets:
     dependencies:
       - package: YuriShelfCore
 
+  YuriShelfUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: YuriShelfUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yurishelf.app.uitests
+        TEST_TARGET_NAME: YuriShelfApp
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+    dependencies:
+      - target: YuriShelfApp
+
 schemes:
   YuriShelf:
     build:
       targets:
         YuriShelfApp: all
         YuriShelfWidget: all
+        YuriShelfUITests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - YuriShelfUITests
     archive:
       config: Release

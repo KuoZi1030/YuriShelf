@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 import WidgetKit
 import YuriShelfCore
 
@@ -189,13 +190,50 @@ final class AppEnvironment: ObservableObject {
     @Published var statusToast: String?
 
     init() {
-        let container = AppGroupContainer()
+        let launchArgs = ProcessInfo.processInfo.arguments
+        let isUITesting = launchArgs.contains("--uitesting")
+
+        let container: AppGroupContainer
+        if isUITesting {
+            let testDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("YuriShelfUITest-\(UUID().uuidString)", isDirectory: true)
+            container = AppGroupContainer(customRootURL: testDir)
+        } else {
+            container = AppGroupContainer()
+        }
         self.container = container
         self.repository = (try? BookRepository(container: container)) ?? {
             let fallback = AppGroupContainer(customRootURL: FileManager.default.temporaryDirectory.appendingPathComponent("YuriShelfFallback", isDirectory: true))
             return try! BookRepository(container: fallback)
         }()
         self.lookupService = TaiwanBookLookupService()
+
+        if isUITesting {
+            self.groupingMode = .all
+            self.layoutMode = .list
+            self.bookshelfDisplayOptions = BookshelfDisplayOptions()
+            self.collapsedSeriesKeys = []
+            self.appearanceMode = launchArgs.contains("--uitesting-light") ? .light : .dark
+
+            let accentArg = launchArgs.first(where: { $0.hasPrefix("--uitesting-accent=") })
+                .map { String($0.dropFirst("--uitesting-accent=".count)) }
+            let resolvedAccent = accentArg.flatMap(YuriAccentTheme.init(rawValue:)) ?? .rose
+            YuriTheme.activeAccentTheme = resolvedAccent
+            self.accentTheme = resolvedAccent
+
+            self.isSwipeDeleteEnabled = true
+            self.isHapticsEnabled = false
+            self.isScanSoundEnabled = false
+            self.defaultLaunchTab = .bookshelf
+            self.selectedTab = .bookshelf
+            self.recentPurchaseQueries = launchArgs.contains("--uitesting-seed") ? ["安達與島村 8", "姊姊的摯友"] : []
+
+            if launchArgs.contains("--uitesting-seed") {
+                Self.seedUITestLibrary(into: self.repository)
+            }
+            reloadFromDisk()
+            return
+        }
 
         let savedGrouping = UserDefaults.standard.string(forKey: "yuri.groupingMode") ?? ShelfGroupingMode.all.rawValue
         let savedLayout = UserDefaults.standard.string(forKey: "yuri.layoutMode") ?? ShelfLayoutMode.list.rawValue
@@ -980,5 +1018,108 @@ final class AppEnvironment: ObservableObject {
         }
         WidgetCenter.shared.reloadAllTimelines()
         return report
+    }
+
+    // MARK: - Isolated UI Testing Seed (Only Active With --uitesting --uitesting-seed)
+
+    private static func seedUITestLibrary(into repository: BookRepository) {
+        let samples: [(title: String, series: String, vol: String, author: String, pub: String, edition: String?, isbn: String, kind: BookKind, price: Int?, topHex: UInt32, bottomHex: UInt32)] = [
+            ("安達與島村", "安達與島村", "1", "入間人間", "台灣角川", nil, "9789863661818", .novel, 240, 0x3D4C6E, 0x8BA0C2),
+            ("安達與島村", "安達與島村", "2", "入間人間", "台灣角川", nil, "9789863663416", .novel, 240, 0x4E466E, 0x9C8FBF),
+            ("安達與島村", "安達與島村", "3", "入間人間", "台灣角川", "首刷限定版", "9789863666998", .novel, 250, 0x6B4B5F, 0xC490A4),
+            ("安達與島村", "安達與島村", "1", "入間人間・柚原もけ", "台灣角川", nil, "9789577438232", .manga, 140, 0x3A5E56, 0x7BA89C),
+            ("安達與島村", "安達與島村", "2", "入間人間・柚原もけ", "台灣角川", nil, "9786263210226", .manga, 140, 0x48695B, 0x8EB8A5),
+            ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "1", "塀", "東立", nil, "9786260251444", .manga, 140, 0x5B6E4E, 0xA8BF8A),
+            ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "2", "塀", "東立", "特裝版", "9786260269081", .manga, 290, 0x7A5745, 0xD4A68A),
+            ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "3", "塀", "東立", "首刷限定版", "9786260280369", .manga, nil, 0x694A5A, 0xC98C9B)
+        ]
+
+        var seededBooks: [Book] = []
+        for item in samples {
+            let bookID = UUID()
+            let coverData = renderSampleCoverJPEG(
+                title: item.title,
+                volume: item.vol,
+                topHex: item.topHex,
+                bottomHex: item.bottomHex
+            )
+            let coverPath = try? repository.saveCoverData(coverData, for: bookID)
+            let book = Book(
+                id: bookID,
+                title: item.title,
+                series: item.series,
+                volume: item.vol,
+                author: item.author,
+                publisher: item.pub,
+                edition: item.edition,
+                isbn: item.isbn,
+                kind: item.kind,
+                coverPath: coverPath,
+                description: "這是《\(item.title)》第 \(item.vol) 集的離線自動化測試內容簡介，用於驗證詳情頁排版、行距與翻頁體驗。",
+                descriptionSource: "測試書庫",
+                price: item.price
+            )
+            seededBooks.append(book)
+        }
+        _ = try? repository.addBooksBatch(seededBooks)
+
+        let toBuySamples: [(title: String, vol: String, author: String, pub: String, edition: String?, isbn: String, kind: BookKind, price: Int, topHex: UInt32, bottomHex: UInt32)] = [
+            ("終將成為妳", "1", "仲谷鳰", "台灣角川", "首刷限定版", "9789864734528", .manga, 140, 0x6E3D52, 0xD99AB0),
+            ("我買下了與她的每週密會", "6", "羽田宇佐", "台灣角川", nil, "9786264357807", .novel, 280, 0x3D526E, 0x8AAFD9)
+        ]
+        for item in toBuySamples {
+            let id = UUID()
+            let coverData = renderSampleCoverJPEG(title: item.title, volume: item.vol, topHex: item.topHex, bottomHex: item.bottomHex)
+            let coverPath = try? repository.saveCoverData(coverData, for: id)
+            let book = Book(
+                id: id,
+                title: item.title,
+                series: item.title,
+                volume: item.vol,
+                author: item.author,
+                publisher: item.pub,
+                edition: item.edition,
+                isbn: item.isbn,
+                kind: item.kind,
+                coverPath: coverPath,
+                price: item.price
+            )
+            _ = try? repository.addToBuyItem(book)
+        }
+    }
+
+    private static func renderSampleCoverJPEG(title: String, volume: String, topHex: UInt32, bottomHex: UInt32) -> Data {
+        let size = CGSize(width: 240, height: 360)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        let img = renderer.image { ctx in
+            let colors = [
+                UIColor(
+                    red: CGFloat((topHex >> 16) & 0xFF) / 255,
+                    green: CGFloat((topHex >> 8) & 0xFF) / 255,
+                    blue: CGFloat(topHex & 0xFF) / 255,
+                    alpha: 1
+                ).cgColor,
+                UIColor(
+                    red: CGFloat((bottomHex >> 16) & 0xFF) / 255,
+                    green: CGFloat((bottomHex >> 8) & 0xFF) / 255,
+                    blue: CGFloat(bottomHex & 0xFF) / 255,
+                    alpha: 1
+                ).cgColor
+            ] as CFArray
+            if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
+                ctx.cgContext.drawLinearGradient(grad, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+            }
+            let titleAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.boldSystemFont(ofSize: 22),
+                .foregroundColor: UIColor.white
+            ]
+            let volAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 38, weight: .heavy),
+                .foregroundColor: UIColor.white.withAlphaComponent(0.92)
+            ]
+            (title as NSString).draw(in: CGRect(x: 20, y: 42, width: 200, height: 140), withAttributes: titleAttrs)
+            ("Vol.\(volume)" as NSString).draw(in: CGRect(x: 20, y: 270, width: 200, height: 60), withAttributes: volAttrs)
+        }
+        return img.jpegData(compressionQuality: 0.82) ?? Data()
     }
 }

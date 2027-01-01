@@ -1,0 +1,265 @@
+import XCTest
+
+/// 真實 iOS 模擬器全流程 UI 自動化測試 ＋ 深淺色全畫面截圖巡檢。
+/// - 透過 `--uitesting` 啟動隔離暫存書庫，絕不影響正式使用者資料。
+/// - 每個主要畫面皆儲存高解析 PNG 截圖（寫入 `UITEST_SCREENSHOT_DIR` 並同時附加於 XCTAttachment），
+///   供 CI 上傳 Artifact 進行逐張畫面檢查。
+final class YuriShelfUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private func capture(_ name: String) {
+        let screenshot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        if let dirPath = ProcessInfo.processInfo.environment["UITEST_SCREENSHOT_DIR"], !dirPath.isEmpty {
+            let dirURL = URL(fileURLWithPath: dirPath, isDirectory: true)
+            try? FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
+            let fileURL = dirURL.appendingPathComponent("\(name).png")
+            try? screenshot.pngRepresentation.write(to: fileURL, options: .atomic)
+        }
+    }
+
+    private func launchApp(arguments: [String]) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = arguments
+        app.launch()
+        return app
+    }
+
+    private func pause(_ seconds: TimeInterval = 0.55) {
+        Thread.sleep(forTimeInterval: seconds)
+    }
+
+    // MARK: - 1. Dark Mode Full Journey
+
+    func test01_DarkModeFullUserJourneyAndScreenshots() throws {
+        let app = launchApp(arguments: ["--uitesting", "--uitesting-seed"])
+        XCTAssertTrue(app.staticTexts["我的書架"].waitForExistence(timeout: 8))
+        pause(0.8)
+        capture("01_dark_bookshelf_list")
+
+        // 切換至系列分組
+        let seriesBtn = app.buttons["系列分組"]
+        XCTAssertTrue(seriesBtn.waitForExistence(timeout: 4))
+        seriesBtn.tap()
+        pause(0.6)
+        capture("02_dark_series_grouped")
+
+        // 折疊第一個系列驗證抽屜動畫不重疊
+        let firstSeriesHeader = app.buttons.matching(NSPredicate(format: "label CONTAINS '已展開，點一下收合'")).firstMatch
+        if firstSeriesHeader.waitForExistence(timeout: 3) {
+            firstSeriesHeader.tap()
+            pause(0.5)
+            capture("03_dark_series_collapsed")
+            // 再展開回來
+            let collapsedHeader = app.buttons.matching(NSPredicate(format: "label CONTAINS '已收合，點一下展開'")).firstMatch
+            if collapsedHeader.waitForExistence(timeout: 3) {
+                collapsedHeader.tap()
+                pause(0.45)
+            }
+        }
+
+        // 切換至封面牆（同時驗證先捲動再切換分組／版面後不會上界卡死，首本仍可回到頂部）
+        app.swipeUp()
+        pause(0.35)
+        let wallBtn = app.buttons["封面牆模式"]
+        XCTAssertTrue(wallBtn.waitForExistence(timeout: 4))
+        wallBtn.tap()
+        pause(0.65)
+        XCTAssertTrue(app.staticTexts["上伊那牡丹，醉姿如百合 1"].firstMatch.waitForExistence(timeout: 4))
+        capture("04_dark_cover_wall")
+
+        // 切回清單模式並進入批量管理
+        app.buttons["清單模式"].tap()
+        pause(0.45)
+        let batchBtn = app.buttons["批量管理書籍"]
+        XCTAssertTrue(batchBtn.waitForExistence(timeout: 4))
+        batchBtn.tap()
+        pause(0.5)
+
+        // 全選 → 檢查批量編輯面板 → 取消 → 檢查批量刪除確認面板 → 取消 → 離開批量模式
+        let selectAllBtn = app.buttons["全選"]
+        if selectAllBtn.waitForExistence(timeout: 3) {
+            selectAllBtn.tap()
+            pause(0.45)
+        }
+        capture("05_dark_batch_selected")
+
+        let batchEditBtn = app.buttons["批量編輯"]
+        if batchEditBtn.waitForExistence(timeout: 3), batchEditBtn.isHittable {
+            batchEditBtn.tap()
+            pause(0.6)
+            capture("06_dark_batch_edit_sheet")
+            let navCancel = app.navigationBars.buttons["取消"].firstMatch
+            if navCancel.waitForExistence(timeout: 3) {
+                navCancel.tap()
+                pause(0.5)
+            }
+        }
+
+        let batchDeleteBtn = app.buttons["批量刪除"]
+        if batchDeleteBtn.waitForExistence(timeout: 3), batchDeleteBtn.isHittable {
+            batchDeleteBtn.tap()
+            pause(0.6)
+            capture("07_dark_batch_delete_sheet")
+            // 批量刪除彈窗的取消鍵位於底部列（取最上層彈窗中的取消）
+            let sheetCancel = app.sheets.buttons["取消"].firstMatch
+            if sheetCancel.exists {
+                sheetCancel.tap()
+            } else {
+                app.buttons["取消"].element(boundBy: app.buttons["取消"].count - 1).tap()
+            }
+            pause(0.5)
+        }
+
+        let doneBatchBtn = app.buttons["完成"].firstMatch
+        if doneBatchBtn.waitForExistence(timeout: 3) {
+            doneBatchBtn.tap()
+            pause(0.45)
+        }
+
+        // 點開第一本書進入詳情頁 → 測試原生左滑翻頁
+        let firstBookText = app.staticTexts["上伊那牡丹，醉姿如百合 1"].firstMatch
+        if firstBookText.waitForExistence(timeout: 4) {
+            firstBookText.tap()
+            pause(0.65)
+            capture("08_dark_book_detail")
+            app.swipeLeft()
+            pause(0.6)
+            capture("09_dark_book_detail_paged")
+            let closeBtn = app.buttons["關閉"].firstMatch
+            if closeBtn.waitForExistence(timeout: 3) {
+                closeBtn.tap()
+                pause(0.5)
+            }
+        }
+
+        // 開啟價格整理
+        let priceBtn = app.buttons["價格整理"].firstMatch
+        if priceBtn.waitForExistence(timeout: 4) {
+            priceBtn.tap()
+            pause(0.6)
+            capture("10_dark_price_summary")
+            let closeBtn = app.buttons["關閉"].firstMatch
+            if closeBtn.exists { closeBtn.tap(); pause(0.45) }
+        }
+
+        // 切換至待買清單 → 勾選第一本移入書架 → 截圖復原提示條 → 點復原
+        let toBuyTab = app.buttons["待買清單"].firstMatch
+        XCTAssertTrue(toBuyTab.waitForExistence(timeout: 4))
+        toBuyTab.tap()
+        pause(0.6)
+        capture("11_dark_tobuy")
+
+        let checkCircle = app.buttons.matching(NSPredicate(format: "label CONTAINS '移入書架'")).firstMatch
+        if checkCircle.waitForExistence(timeout: 3) {
+            checkCircle.tap()
+            pause(0.75)
+            capture("12_dark_tobuy_undo_toast")
+            let undoBtn = app.buttons["復原"].firstMatch
+            if undoBtn.waitForExistence(timeout: 3) {
+                undoBtn.tap()
+                pause(0.5)
+            }
+        }
+
+        // 切換至購買檢查 → 點擊右下角＋檢視毛玻璃小彈窗
+        let checkTab = app.buttons["購買檢查"].firstMatch
+        XCTAssertTrue(checkTab.waitForExistence(timeout: 4))
+        checkTab.tap()
+        pause(0.6)
+        capture("13_dark_purchase_check")
+
+        let addFab = app.buttons.matching(NSPredicate(format: "label CONTAINS '新增' OR label CONTAINS '加入'")).firstMatch
+        if addFab.waitForExistence(timeout: 3) {
+            addFab.tap()
+            pause(0.5)
+            capture("14_dark_add_popup")
+            // 再點一次關閉小彈窗
+            let closeFab = app.buttons["關閉新增選單"].firstMatch
+            if closeFab.exists { closeFab.tap(); pause(0.4) }
+        }
+
+        // 開啟系統設定 → 檢查曬書架分享圖與備份還原
+        let settingsBtn = app.buttons["系統設定"].firstMatch
+        XCTAssertTrue(settingsBtn.waitForExistence(timeout: 4))
+        settingsBtn.tap()
+        pause(0.6)
+        capture("15_dark_settings")
+
+        // 往下捲動開啟曬書架分享圖
+        app.swipeUp()
+        pause(0.4)
+        let showcaseBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS '曬書架分享圖'")).firstMatch
+        if showcaseBtn.waitForExistence(timeout: 3) {
+            showcaseBtn.tap()
+            pause(1.0)
+            capture("16_dark_showcase")
+            let doneBtn = app.buttons["完成"].firstMatch
+            if doneBtn.exists { doneBtn.tap(); pause(0.5) }
+        }
+
+        let backupBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS '完整備份與還原'")).firstMatch
+        if backupBtn.waitForExistence(timeout: 3) {
+            backupBtn.tap()
+            pause(0.6)
+            capture("17_dark_backup")
+            let doneBtn = app.buttons["完成"].firstMatch
+            if doneBtn.exists { doneBtn.tap(); pause(0.45) }
+        }
+    }
+
+    // MARK: - 2. Light Mode + Lavender Accent Visual Audit
+
+    func test02_LightModeVisualAuditAndAccentThemes() throws {
+        let app = launchApp(arguments: [
+            "--uitesting",
+            "--uitesting-seed",
+            "--uitesting-light",
+            "--uitesting-accent=lavender"
+        ])
+        XCTAssertTrue(app.staticTexts["我的書架"].waitForExistence(timeout: 8))
+        pause(0.8)
+        capture("18_light_bookshelf_list")
+
+        app.buttons["封面牆模式"].tap()
+        pause(0.6)
+        capture("19_light_cover_wall")
+
+        app.buttons["待買清單"].firstMatch.tap()
+        pause(0.6)
+        capture("20_light_tobuy")
+
+        app.buttons["系統設定"].firstMatch.tap()
+        pause(0.6)
+        capture("21_light_settings")
+        app.buttons["完成"].firstMatch.tap()
+        pause(0.45)
+
+        app.buttons["書架"].firstMatch.tap()
+        pause(0.45)
+        app.buttons["價格整理"].firstMatch.tap()
+        pause(0.6)
+        capture("22_light_price_summary")
+    }
+
+    // MARK: - 3. Empty State & Manual Add End-to-End
+
+    func test03_EmptyStateAndManualAddFlow() throws {
+        let app = launchApp(arguments: ["--uitesting"])
+        XCTAssertTrue(app.staticTexts["書架還是空的"].waitForExistence(timeout: 8))
+        pause(0.6)
+        capture("23_dark_empty_state")
+
+        let manualAddBtn = app.buttons["手動添加"].firstMatch
+        XCTAssertTrue(manualAddBtn.waitForExistence(timeout: 4))
+        manualAddBtn.tap()
+        pause(0.6)
+        capture("24_dark_manual_add_form")
+    }
+}
