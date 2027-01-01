@@ -253,7 +253,7 @@ private struct NativeBookPageViewController<PageContent: View>: UIViewController
     let count: Int
     @Binding var currentIndex: Int
     let reduceMotion: Bool
-    let pageBuilder: (Int) -> PageContent
+    @ViewBuilder let pageBuilder: (Int) -> PageContent
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
