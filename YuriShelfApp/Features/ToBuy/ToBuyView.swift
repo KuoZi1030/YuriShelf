@@ -291,7 +291,7 @@ struct ToBuyView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {
                     Text(item.displayTitleWithVolume)
-                        .font(YuriTheme.font(size: 15, weight: .semibold))
+                        .yuriFont(size: 15, weight: .semibold)
                         .foregroundStyle(isCompleting ? YuriTheme.textSecondary : YuriTheme.textPrimary)
                         .strikethrough(isCompleting, color: YuriTheme.accent)
                         .lineLimit(2)

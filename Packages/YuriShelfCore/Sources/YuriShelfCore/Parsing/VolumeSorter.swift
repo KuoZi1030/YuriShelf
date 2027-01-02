@@ -1,5 +1,36 @@
 import Foundation
 
+/// 書架多元排序方式（預設依系列＋集數由小到大，另支援入書架時間、出版年份、價格、作者、出版社與系列本數）。
+public enum LibrarySortOrder: String, CaseIterable, Identifiable, Codable, Sendable {
+    case seriesDefault = "seriesDefault"
+    case addedNewest = "addedNewest"
+    case addedOldest = "addedOldest"
+    case publishedNewest = "publishedNewest"
+    case publishedOldest = "publishedOldest"
+    case priceHighToLow = "priceHighToLow"
+    case priceLowToHigh = "priceLowToHigh"
+    case authorAZ = "authorAZ"
+    case publisherAZ = "publisherAZ"
+    case seriesVolumeCountDesc = "seriesVolumeCountDesc"
+
+    public var id: String { rawValue }
+
+    public var defaultLabel: String {
+        switch self {
+        case .seriesDefault: return "預設（系列＋集數）"
+        case .addedNewest: return "入書架時間（最新優先）"
+        case .addedOldest: return "入書架時間（最早優先）"
+        case .publishedNewest: return "出版年份（新書優先）"
+        case .publishedOldest: return "出版年份（舊書優先）"
+        case .priceHighToLow: return "價格（由高到低）"
+        case .priceLowToHigh: return "價格（由低到高）"
+        case .authorAZ: return "作者名稱"
+        case .publisherAZ: return "出版社名稱"
+        case .seriesVolumeCountDesc: return "系列本數（最多優先）"
+        }
+    }
+}
+
 /// 規格 1.4 全域「集數最小優先」排序與系列分組工具。
 /// - 永遠固定以系列 + 類型 + 集數由小到大排序（1 → 2 → ... → 10）。
 /// - 同名小說與漫畫永遠分為不同系列。
@@ -90,25 +121,121 @@ public enum VolumeSorter {
         return resolvedMap
     }
 
-    /// 全域排序：主系列 → 類型 → 集數由小到大 → 版本 → ISBN。
+    /// 全域排序（相容舊呼叫）：主系列 → 類型 → 集數由小到大 → 版本 → ISBN。
     public static func sort(_ books: [Book]) -> [Book] {
+        sort(books, by: .seriesDefault)
+    }
+
+    /// 依指定排序方式排序書庫；同值時永遠穩定回退至系列＋集數由小到大。
+    public static func sort(_ books: [Book], by order: LibrarySortOrder) -> [Book] {
         let keyMap = canonicalSeriesKeyMap(for: books)
-        return books.sorted { lhs, rhs in
+        let defaultTieBreak: (Book, Book) -> Bool = { lhs, rhs in
             let lKey = keyMap[lhs.seriesKey] ?? lhs.seriesKey
             let rKey = keyMap[rhs.seriesKey] ?? rhs.seriesKey
-            if lKey != rKey {
-                return lKey < rKey
-            }
-            if lhs.volumeSortKey != rhs.volumeSortKey {
-                return lhs.volumeSortKey < rhs.volumeSortKey
-            }
+            if lKey != rKey { return lKey < rKey }
+            if lhs.volumeSortKey != rhs.volumeSortKey { return lhs.volumeSortKey < rhs.volumeSortKey }
             let lhsEd = lhs.edition ?? ""
             let rhsEd = rhs.edition ?? ""
-            if lhsEd != rhsEd {
-                return lhsEd.localizedStandardCompare(rhsEd) == .orderedAscending
-            }
+            if lhsEd != rhsEd { return lhsEd.localizedStandardCompare(rhsEd) == .orderedAscending }
             return lhs.isbn < rhs.isbn
         }
+
+        let sortedByOrder: [Book]
+        switch order {
+        case .seriesDefault:
+            sortedByOrder = books.sorted(by: defaultTieBreak)
+
+        case .addedNewest:
+            sortedByOrder = books.sorted { lhs, rhs in
+                if lhs.createdAt != rhs.createdAt { return lhs.createdAt > rhs.createdAt }
+                return defaultTieBreak(lhs, rhs)
+            }
+
+        case .addedOldest:
+            sortedByOrder = books.sorted { lhs, rhs in
+                if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+                return defaultTieBreak(lhs, rhs)
+            }
+
+        case .publishedNewest:
+            sortedByOrder = books.sorted { lhs, rhs in
+                switch (lhs.publishedYear, rhs.publishedYear) {
+                case let (l?, r?) where l != r: return l > r
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return defaultTieBreak(lhs, rhs)
+                }
+            }
+
+        case .publishedOldest:
+            sortedByOrder = books.sorted { lhs, rhs in
+                switch (lhs.publishedYear, rhs.publishedYear) {
+                case let (l?, r?) where l != r: return l < r
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return defaultTieBreak(lhs, rhs)
+                }
+            }
+
+        case .priceHighToLow:
+            sortedByOrder = books.sorted { lhs, rhs in
+                switch (lhs.effectivePaidPrice, rhs.effectivePaidPrice) {
+                case let (l?, r?) where l != r: return l > r
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return defaultTieBreak(lhs, rhs)
+                }
+            }
+
+        case .priceLowToHigh:
+            sortedByOrder = books.sorted { lhs, rhs in
+                switch (lhs.effectivePaidPrice, rhs.effectivePaidPrice) {
+                case let (l?, r?) where l != r: return l < r
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return defaultTieBreak(lhs, rhs)
+                }
+            }
+
+        case .authorAZ:
+            let authorMap = AuthorNormalizer.canonicalMap(for: books.map(\.author))
+            sortedByOrder = books.sorted { lhs, rhs in
+                let la = AuthorNormalizer.canonicalName(lhs.author, using: authorMap)
+                let ra = AuthorNormalizer.canonicalName(rhs.author, using: authorMap)
+                if la.isEmpty != ra.isEmpty { return !la.isEmpty }
+                if la != ra { return la.localizedStandardCompare(ra) == .orderedAscending }
+                return defaultTieBreak(lhs, rhs)
+            }
+
+        case .publisherAZ:
+            sortedByOrder = books.sorted { lhs, rhs in
+                if lhs.publisher.isEmpty != rhs.publisher.isEmpty { return !lhs.publisher.isEmpty }
+                if lhs.publisher != rhs.publisher {
+                    return lhs.publisher.localizedStandardCompare(rhs.publisher) == .orderedAscending
+                }
+                return defaultTieBreak(lhs, rhs)
+            }
+
+        case .seriesVolumeCountDesc:
+            var counts: [SeriesKey: Int] = [:]
+            for book in books {
+                let k = keyMap[book.seriesKey] ?? book.seriesKey
+                counts[k, default: 0] += 1
+            }
+            sortedByOrder = books.sorted { lhs, rhs in
+                let lk = keyMap[lhs.seriesKey] ?? lhs.seriesKey
+                let rk = keyMap[rhs.seriesKey] ?? rhs.seriesKey
+                let lc = counts[lk] ?? 0
+                let rc = counts[rk] ?? 0
+                if lc != rc { return lc > rc }
+                return defaultTieBreak(lhs, rhs)
+            }
+        }
+
+        // 置頂書籍永遠浮在最上方（維持各自的排序相對順序）
+        let pinned = sortedByOrder.filter(\.isPinned)
+        if pinned.isEmpty { return sortedByOrder }
+        return pinned + sortedByOrder.filter { !$0.isPinned }
     }
 
     public static func areInIncreasingOrder(_ lhs: Book, _ rhs: Book) -> Bool {
@@ -139,10 +266,10 @@ public enum VolumeSorter {
         }
     }
 
-    /// 依合併後之 `SeriesKey(series, kind)` 分組；同名小說與漫畫顯示如 `安達與島村(小說)`、`安達與島村(漫畫)`。
-    public static func groupBySeries(_ books: [Book]) -> [SeriesGroup] {
+    /// 依合併後之 `SeriesKey(series, kind)` 分組；組內維持集數由小到大，系列本身依 `order` 排序。
+    public static func groupBySeries(_ books: [Book], order: LibrarySortOrder = .seriesDefault) -> [SeriesGroup] {
         let keyMap = canonicalSeriesKeyMap(for: books)
-        let sorted = sort(books)
+        let sorted = sort(books, by: .seriesDefault)
         var buckets: [SeriesKey: [Book]] = [:]
         var kindsBySeriesName: [String: Set<BookKind>] = [:]
 
@@ -154,7 +281,7 @@ public enum VolumeSorter {
             }
         }
 
-        return buckets.keys.sorted().map { key in
+        let groups: [SeriesGroup] = buckets.keys.sorted().map { key in
             let siblingKinds = kindsBySeriesName[key.series] ?? []
             let hasSiblingKind = siblingKinds.count > 1
             let title = key.displayTitle(alwaysShowKind: key.kind.isKnown && hasSiblingKind, hasSiblingKind: hasSiblingKind)
@@ -164,5 +291,82 @@ public enum VolumeSorter {
                 books: buckets[key] ?? []
             )
         }
+
+        let orderedGroups: [SeriesGroup]
+        switch order {
+        case .seriesDefault:
+            orderedGroups = groups
+        case .addedNewest:
+            orderedGroups = groups.sorted { lhs, rhs in
+                let ld = lhs.books.map(\.createdAt).max() ?? .distantPast
+                let rd = rhs.books.map(\.createdAt).max() ?? .distantPast
+                return ld != rd ? ld > rd : lhs.key < rhs.key
+            }
+        case .addedOldest:
+            orderedGroups = groups.sorted { lhs, rhs in
+                let ld = lhs.books.map(\.createdAt).min() ?? .distantFuture
+                let rd = rhs.books.map(\.createdAt).min() ?? .distantFuture
+                return ld != rd ? ld < rd : lhs.key < rhs.key
+            }
+        case .publishedNewest:
+            orderedGroups = groups.sorted { lhs, rhs in
+                let ly = lhs.books.compactMap(\.publishedYear).max()
+                let ry = rhs.books.compactMap(\.publishedYear).max()
+                switch (ly, ry) {
+                case let (l?, r?) where l != r: return l > r
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return lhs.key < rhs.key
+                }
+            }
+        case .publishedOldest:
+            orderedGroups = groups.sorted { lhs, rhs in
+                let ly = lhs.books.compactMap(\.publishedYear).min()
+                let ry = rhs.books.compactMap(\.publishedYear).min()
+                switch (ly, ry) {
+                case let (l?, r?) where l != r: return l < r
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return lhs.key < rhs.key
+                }
+            }
+        case .priceHighToLow:
+            orderedGroups = groups.sorted { lhs, rhs in
+                let lp = lhs.books.compactMap(\.effectivePaidPrice).reduce(0, +)
+                let rp = rhs.books.compactMap(\.effectivePaidPrice).reduce(0, +)
+                return lp != rp ? lp > rp : lhs.key < rhs.key
+            }
+        case .priceLowToHigh:
+            orderedGroups = groups.sorted { lhs, rhs in
+                let lp = lhs.books.compactMap(\.effectivePaidPrice).reduce(0, +)
+                let rp = rhs.books.compactMap(\.effectivePaidPrice).reduce(0, +)
+                return lp != rp ? lp < rp : lhs.key < rhs.key
+            }
+        case .authorAZ:
+            orderedGroups = groups.sorted { lhs, rhs in
+                let la = lhs.books.first(where: { !$0.author.isEmpty })?.author ?? ""
+                let ra = rhs.books.first(where: { !$0.author.isEmpty })?.author ?? ""
+                if la.isEmpty != ra.isEmpty { return !la.isEmpty }
+                if la != ra { return la.localizedStandardCompare(ra) == .orderedAscending }
+                return lhs.key < rhs.key
+            }
+        case .publisherAZ:
+            orderedGroups = groups.sorted { lhs, rhs in
+                let lp = lhs.books.first(where: { !$0.publisher.isEmpty })?.publisher ?? ""
+                let rp = rhs.books.first(where: { !$0.publisher.isEmpty })?.publisher ?? ""
+                if lp.isEmpty != rp.isEmpty { return !lp.isEmpty }
+                if lp != rp { return lp.localizedStandardCompare(rp) == .orderedAscending }
+                return lhs.key < rhs.key
+            }
+        case .seriesVolumeCountDesc:
+            orderedGroups = groups.sorted { lhs, rhs in
+                lhs.count != rhs.count ? lhs.count > rhs.count : lhs.key < rhs.key
+            }
+        }
+
+        // 含有置頂書籍的系列優先置頂
+        let pinnedGroups = orderedGroups.filter { $0.books.contains(where: \.isPinned) }
+        if pinnedGroups.isEmpty { return orderedGroups }
+        return pinnedGroups + orderedGroups.filter { !$0.books.contains(where: \.isPinned) }
     }
 }

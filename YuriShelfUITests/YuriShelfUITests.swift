@@ -121,12 +121,23 @@ final class YuriShelfUITests: XCTestCase {
             pause(0.45)
         }
 
-        // 點開第一本書進入詳情頁 → 測試原生左滑翻頁
+        // 點開第一本書進入詳情頁 → 測試 U3 點擊封面全螢幕放大 → 測試原生 UIPageViewController 左滑翻頁
         let firstBookText = app.staticTexts["上伊那牡丹，醉姿如百合 1"].firstMatch
         if firstBookText.waitForExistence(timeout: 4) {
             firstBookText.tap()
             pause(0.65)
             capture("08_dark_book_detail")
+
+            let zoomCoverBtn = app.buttons["點一下封面可全螢幕高清放大"].firstMatch
+            if zoomCoverBtn.waitForExistence(timeout: 3) {
+                zoomCoverBtn.tap()
+                pause(0.55)
+                capture("08b_dark_cover_zoom")
+                let closeZoom = app.buttons.matching(NSPredicate(format: "label == '關閉'")).allElementsBoundByIndex.reversed().first(where: { $0.isHittable })
+                closeZoom?.tap()
+                pause(0.45)
+            }
+
             app.swipeLeft()
             pause(0.6)
             capture("09_dark_book_detail_paged")
@@ -183,18 +194,31 @@ final class YuriShelfUITests: XCTestCase {
             if closeFab.exists { closeFab.tap(); pause(0.4) }
         }
 
-        // 開啟系統設定 → 檢查曬書架分享圖與備份還原
+        // 開啟系統設定（v1.9.0 分層精簡主頁）→ 依序巡檢外觀8色×3底色、語言與字體、曬書架、備份還原
         let settingsBtn = app.buttons["系統設定"].firstMatch
         XCTAssertTrue(settingsBtn.waitForExistence(timeout: 4))
         settingsBtn.tap()
         pause(0.6)
         capture("15_dark_settings")
 
-        // 往下捲動開啟曬書架分享圖（因新增語言與字體設定區塊，多滑一次確保底部卡片完全露出）
-        app.swipeUp()
-        pause(0.35)
-        app.swipeUp()
-        pause(0.4)
+        let appearanceRow = app.buttons.matching(NSPredicate(format: "label CONTAINS '外觀與色彩搭配'")).firstMatch
+        if appearanceRow.waitForExistence(timeout: 3) {
+            appearanceRow.tap()
+            pause(0.55)
+            capture("15b_dark_appearance_colors")
+            let backBtn = app.navigationBars.buttons.element(boundBy: 0)
+            if backBtn.exists { backBtn.tap(); pause(0.45) }
+        }
+
+        let langFontRow = app.buttons.matching(NSPredicate(format: "label CONTAINS '語言與字體'")).firstMatch
+        if langFontRow.waitForExistence(timeout: 3) {
+            langFontRow.tap()
+            pause(0.55)
+            capture("15c_dark_language_font")
+            let backBtn = app.navigationBars.buttons.element(boundBy: 0)
+            if backBtn.exists { backBtn.tap(); pause(0.45) }
+        }
+
         let showcaseBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS '曬書架分享圖'")).firstMatch
         if showcaseBtn.waitForExistence(timeout: 3) {
             showcaseBtn.tap()
@@ -273,9 +297,33 @@ final class YuriShelfUITests: XCTestCase {
         capture("24_dark_manual_add_form")
     }
 
-    // MARK: - 4. Multi-Language (EN / JA / ZH-Hans) & Per-Language Custom Font Audit (v1.8.0)
+    // MARK: - 4. Multi-Language (ZH-Hant / EN / JA / ZH-Hans) & Real Visible Custom Font Audit (v1.9.0)
 
     func test04_MultiLanguageAndCustomFontAudit() throws {
+        // Traditional Chinese + Ming/Songti Serif (HiraMinProN-W3/W6) — 視覺驗證繁中真明朝切換效果
+        let tcSongtiApp = launchApp(arguments: [
+            "--uitesting",
+            "--uitesting-seed",
+            "--uitesting-lang=zh-Hant",
+            "--uitesting-font=songtiTC",
+            "--uitesting-accent=camellia"
+        ])
+        XCTAssertTrue(tcSongtiApp.staticTexts["我的書架"].waitForExistence(timeout: 8))
+        pause(0.65)
+        capture("24b_zh_hant_songti_shelf")
+
+        // Traditional Chinese + True Rounded CJK (HiraMaruProN-W4) — 視覺驗證繁中真圓體切換效果
+        let tcRoundedApp = launchApp(arguments: [
+            "--uitesting",
+            "--uitesting-seed",
+            "--uitesting-lang=zh-Hant",
+            "--uitesting-font=roundedTC",
+            "--uitesting-accent=slateBlue"
+        ])
+        XCTAssertTrue(tcRoundedApp.staticTexts["我的書架"].waitForExistence(timeout: 8))
+        pause(0.65)
+        capture("24c_zh_hant_rounded_shelf")
+
         // English + New York Serif (Dark Rose)
         let enApp = launchApp(arguments: [
             "--uitesting",
@@ -289,9 +337,12 @@ final class YuriShelfUITests: XCTestCase {
         let enSettings = enApp.buttons["Settings"].firstMatch
         XCTAssertTrue(enSettings.waitForExistence(timeout: 4))
         enSettings.tap()
-        pause(0.6)
-        enApp.swipeUp()
-        pause(0.4)
+        pause(0.55)
+        let enLangRow = enApp.buttons.matching(NSPredicate(format: "label CONTAINS 'Language'")).firstMatch
+        if enLangRow.waitForExistence(timeout: 3) {
+            enLangRow.tap()
+            pause(0.5)
+        }
         capture("26_en_newyork_settings")
 
         // Japanese + Hiragino Mincho (Light Sage)
@@ -309,26 +360,33 @@ final class YuriShelfUITests: XCTestCase {
         let jaSettings = jaApp.buttons["システム設定"].firstMatch
         XCTAssertTrue(jaSettings.waitForExistence(timeout: 4))
         jaSettings.tap()
-        pause(0.6)
-        jaApp.swipeUp()
-        pause(0.4)
+        pause(0.55)
+        let jaLangRow = jaApp.buttons.matching(NSPredicate(format: "label CONTAINS '言語'")).firstMatch
+        if jaLangRow.waitForExistence(timeout: 3) {
+            jaLangRow.tap()
+            pause(0.5)
+        }
         capture("28_ja_mincho_settings")
 
-        // Simplified Chinese + Songti SC (Dark Rose)
+        // Simplified Chinese + Songti SC (Dark Terracotta)
         let scApp = launchApp(arguments: [
             "--uitesting",
             "--uitesting-seed",
             "--uitesting-lang=zh-Hans",
-            "--uitesting-font=songtiSC"
+            "--uitesting-font=songtiSC",
+            "--uitesting-accent=terracotta"
         ])
         XCTAssertTrue(scApp.staticTexts["我的书架"].waitForExistence(timeout: 8))
         pause(0.6)
         let scSettings = scApp.buttons["系统设置"].firstMatch
         XCTAssertTrue(scSettings.waitForExistence(timeout: 4))
         scSettings.tap()
-        pause(0.6)
-        scApp.swipeUp()
-        pause(0.4)
+        pause(0.55)
+        let scLangRow = scApp.buttons.matching(NSPredicate(format: "label CONTAINS '语言'")).firstMatch
+        if scLangRow.waitForExistence(timeout: 3) {
+            scLangRow.tap()
+            pause(0.5)
+        }
         capture("29_zh_hans_songti_settings")
     }
 }

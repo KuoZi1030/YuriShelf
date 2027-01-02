@@ -34,7 +34,14 @@ struct BookFormView: View {
     @State private var isbn: String
     @State private var kind: BookKind
     @State private var priceText: String
+    @State private var paidPriceText: String
     @State private var priceNote: String?
+    @State private var publishedYearText: String
+    @State private var purchaseChannel: String
+    @State private var hasPurchaseDate: Bool
+    @State private var purchaseDate: Date
+    @State private var tags: [String]
+    @State private var customTagInput = ""
     @State private var descriptionText: String
     @State private var descriptionSource: String?
     @State private var notes: String
@@ -74,7 +81,13 @@ struct BookFormView: View {
             _isbn = State(initialValue: prefill?.isbn ?? "")
             _kind = State(initialValue: prefill?.kind ?? .unknown)
             _priceText = State(initialValue: prefill?.price.map(String.init) ?? "")
+            _paidPriceText = State(initialValue: "")
             _priceNote = State(initialValue: prefill?.priceNote)
+            _publishedYearText = State(initialValue: prefill?.publishedYear.map(String.init) ?? "")
+            _purchaseChannel = State(initialValue: "")
+            _hasPurchaseDate = State(initialValue: false)
+            _purchaseDate = State(initialValue: Date())
+            _tags = State(initialValue: [])
             _descriptionText = State(initialValue: prefill?.description ?? "")
             _descriptionSource = State(initialValue: prefill?.descriptionSource)
             _notes = State(initialValue: "")
@@ -96,7 +109,13 @@ struct BookFormView: View {
             _isbn = State(initialValue: book.isbn)
             _kind = State(initialValue: book.kind)
             _priceText = State(initialValue: book.price.map(String.init) ?? "")
+            _paidPriceText = State(initialValue: book.paidPrice.map(String.init) ?? "")
             _priceNote = State(initialValue: book.priceNote)
+            _publishedYearText = State(initialValue: book.publishedYear.map(String.init) ?? "")
+            _purchaseChannel = State(initialValue: book.purchaseChannel ?? "")
+            _hasPurchaseDate = State(initialValue: book.purchaseDate != nil)
+            _purchaseDate = State(initialValue: book.purchaseDate ?? Date())
+            _tags = State(initialValue: book.tags)
             _descriptionText = State(initialValue: book.description ?? "")
             _descriptionSource = State(initialValue: book.descriptionSource)
             _notes = State(initialValue: book.notes ?? "")
@@ -239,7 +258,28 @@ struct BookFormView: View {
 
                         HStack(spacing: 10) {
                             formField(L("集數"), text: $volume, placeholder: "1")
-                            formField(L("定價 (NT$)"), text: $priceText, placeholder: L("原價"), keyboard: .numberPad)
+                            formField(L("出版年份"), text: $publishedYearText, placeholder: "2024", keyboard: .numberPad)
+                        }
+
+                        // 定價 × 實付價雙軌（支援折扣快捷鍵）
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 10) {
+                                formField(L("定價 (NT$)"), text: $priceText, placeholder: L("原價"), keyboard: .numberPad)
+                                formField(L("實付價 (NT$)"), text: $paidPriceText, placeholder: L("未填則同定價"), keyboard: .numberPad)
+                            }
+
+                            if let listVal = Int(priceText.filter(\.isNumber)), listVal > 0 {
+                                HStack(spacing: 6) {
+                                    Text(L("快速折扣"))
+                                        .yuriFont(.caption2, weight: .medium)
+                                        .foregroundStyle(YuriTheme.textTertiary)
+                                    discountPill(label: L("79 折"), listPrice: listVal, factor: 0.79)
+                                    discountPill(label: L("85 折"), listPrice: listVal, factor: 0.85)
+                                    discountPill(label: L("9 折"), listPrice: listVal, factor: 0.90)
+                                    discountPill(label: L("同定價"), listPrice: listVal, factor: 1.0)
+                                    Spacer(minLength: 0)
+                                }
+                            }
                         }
 
                         // 類型（小說／漫畫／未填）
@@ -270,6 +310,131 @@ struct BookFormView: View {
                         }
 
                         formField(L("版本"), text: $edition, placeholder: L("選填"))
+
+                        // F2：自訂標籤（預設快選 ＋ 自訂輸入）
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(L("自訂標籤"))
+                                .yuriFont(.caption, weight: .semibold)
+                                .foregroundStyle(YuriTheme.textSecondary)
+
+                            let presetTags = ["已完結", "絕版", "簽名本", "神作", "待拆封", "借出中"]
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    ForEach(presetTags, id: \.self) { preset in
+                                        let active = tags.contains(preset)
+                                        Button {
+                                            YuriHaptics.selection()
+                                            if active {
+                                                tags.removeAll { $0 == preset }
+                                            } else {
+                                                tags = Book.normalizeTags(tags + [preset])
+                                            }
+                                        } label: {
+                                            Text("#\(preset)")
+                                                .yuriFont(.caption2, weight: .semibold)
+                                                .foregroundStyle(active ? YuriTheme.onAccent : YuriTheme.textSecondary)
+                                                .padding(.horizontal, 10)
+                                                .padding(.vertical, 6)
+                                                .background(active ? YuriTheme.accent : YuriTheme.surface, in: Capsule())
+                                                .overlay(Capsule().strokeBorder(active ? YuriTheme.accent : YuriTheme.border, lineWidth: 0.75))
+                                        }
+                                        .buttonStyle(YuriPressButtonStyle())
+                                    }
+                                }
+                            }
+
+                            HStack(spacing: 8) {
+                                TextField(L("輸入自訂標籤後按新增"), text: $customTagInput)
+                                    .yuriFont(.subheadline)
+                                    .foregroundStyle(YuriTheme.textPrimary)
+                                    .padding(10)
+                                    .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .onSubmit { appendCustomTag() }
+                                Button(L("加入")) {
+                                    appendCustomTag()
+                                }
+                                .yuriFont(.caption, weight: .semibold)
+                                .foregroundStyle(YuriTheme.onAccent)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .background(YuriTheme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .disabled(customTagInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }
+
+                            if !tags.isEmpty {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        ForEach(tags, id: \.self) { tag in
+                                            HStack(spacing: 4) {
+                                                Text("#\(tag)")
+                                                    .yuriFont(.caption2, weight: .semibold)
+                                                Button {
+                                                    tags.removeAll { $0 == tag }
+                                                } label: {
+                                                    Image(systemName: "xmark")
+                                                        .font(.system(size: 8.5, weight: .bold))
+                                                }
+                                            }
+                                            .foregroundStyle(YuriTheme.accent)
+                                            .padding(.horizontal, 9)
+                                            .padding(.vertical, 5)
+                                            .background(YuriTheme.accentSoft, in: Capsule())
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // F4：購入紀錄（購入通路 ＋ 選填購入日期）
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(L("購入通路"))
+                                .yuriFont(.caption, weight: .semibold)
+                                .foregroundStyle(YuriTheme.textSecondary)
+
+                            let channels = ["博客來", "誠品", "墊腳石", "蝦皮", "安利美特", "二手"]
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    ForEach(channels, id: \.self) { ch in
+                                        let active = (purchaseChannel == ch)
+                                        Button {
+                                            YuriHaptics.selection()
+                                            purchaseChannel = active ? "" : ch
+                                        } label: {
+                                            Text(ch)
+                                                .yuriFont(.caption2, weight: .semibold)
+                                                .foregroundStyle(active ? YuriTheme.onAccent : YuriTheme.textSecondary)
+                                                .padding(.horizontal, 10)
+                                                .padding(.vertical, 6)
+                                                .background(active ? YuriTheme.accent : YuriTheme.surface, in: Capsule())
+                                                .overlay(Capsule().strokeBorder(active ? YuriTheme.accent : YuriTheme.border, lineWidth: 0.75))
+                                        }
+                                        .buttonStyle(YuriPressButtonStyle())
+                                    }
+                                }
+                            }
+
+                            TextField(L("選填"), text: $purchaseChannel)
+                                .yuriFont(.subheadline)
+                                .foregroundStyle(YuriTheme.textPrimary)
+                                .padding(10)
+                                .background(YuriTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                            Toggle(L("紀錄購入日期"), isOn: $hasPurchaseDate)
+                                .yuriFont(.caption, weight: .medium)
+                                .foregroundStyle(YuriTheme.textSecondary)
+                                .tint(YuriTheme.accent)
+
+                            if hasPurchaseDate {
+                                DatePicker(
+                                    L("購入日期"),
+                                    selection: $purchaseDate,
+                                    displayedComponents: [.date]
+                                )
+                                .datePickerStyle(.compact)
+                                .yuriFont(.caption)
+                                .foregroundStyle(YuriTheme.textPrimary)
+                            }
+                        }
 
                         // 內容簡介
                         VStack(alignment: .leading, spacing: 6) {
@@ -427,6 +592,7 @@ struct BookFormView: View {
             kind = result.kind
             if let p = result.price { priceText = String(p) }
             priceNote = result.priceNote
+            if let y = result.publishedYear { publishedYearText = String(y) }
             if let d = result.description {
                 descriptionText = d
                 descriptionSource = result.descriptionSource
@@ -442,6 +608,29 @@ struct BookFormView: View {
         }
     }
 
+    private func discountPill(label: String, listPrice: Int, factor: Double) -> some View {
+        let computed = Int((Double(listPrice) * factor).rounded())
+        let isSelected = (paidPriceText == String(computed))
+        return Button {
+            YuriHaptics.selection()
+            paidPriceText = String(computed)
+        } label: {
+            Text(label)
+                .yuriFont(size: 10.5, weight: .semibold)
+                .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.accent)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(isSelected ? YuriTheme.accent : YuriTheme.accentSoft, in: Capsule())
+        }
+        .buttonStyle(YuriPressButtonStyle())
+    }
+
+    private func appendCustomTag() {
+        let parts = customTagInput.split(whereSeparator: { $0 == "," || $0 == "、" || $0 == " " }).map(String.init)
+        tags = Book.normalizeTags(tags + parts)
+        customTagInput = ""
+    }
+
     private func saveBook() async {
         isSaving = true
         defer { isSaving = false }
@@ -449,6 +638,12 @@ struct BookFormView: View {
         let cleanTitle = EbookCleaner.clean(title)
         let cleanSeries = EbookCleaner.clean(series.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? cleanTitle : series)
         let parsedPrice = Int(priceText.trimmingCharacters(in: .whitespacesAndNewlines))
+        let paidDigits = paidPriceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parsedPaidPrice = paidDigits.isEmpty ? nil : Int(paidDigits)
+        let parsedYear = Int(publishedYearText.filter(\.isNumber))
+        let cleanChannel = purchaseChannel.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedPurchaseDate = hasPurchaseDate ? purchaseDate : nil
+        let normalizedTags = Book.normalizeTags(tags)
 
         switch mode {
         case .create:
@@ -466,7 +661,12 @@ struct BookFormView: View {
                 description: descriptionText.isEmpty ? nil : descriptionText,
                 descriptionSource: descriptionSource,
                 price: (parsedPrice ?? 0) > 0 ? parsedPrice : nil,
+                paidPrice: (parsedPaidPrice ?? -1) >= 0 ? parsedPaidPrice : nil,
                 priceNote: priceNote,
+                publishedYear: parsedYear,
+                purchaseChannel: cleanChannel.isEmpty ? nil : cleanChannel,
+                purchaseDate: resolvedPurchaseDate,
+                tags: normalizedTags,
                 notes: notes.isEmpty ? nil : notes
             )
             if destination == .toBuy {
@@ -484,7 +684,12 @@ struct BookFormView: View {
             existing.isbn = ISBNUtility.digitsOnly(isbn)
             existing.kind = kind
             existing.price = (parsedPrice ?? 0) > 0 ? parsedPrice : nil
+            existing.paidPrice = (parsedPaidPrice ?? -1) >= 0 ? parsedPaidPrice : nil
             existing.priceNote = priceNote
+            existing.publishedYear = (parsedYear.map { (1950...2100).contains($0) ? $0 : nil }) ?? nil
+            existing.purchaseChannel = cleanChannel.isEmpty ? nil : cleanChannel
+            existing.purchaseDate = resolvedPurchaseDate
+            existing.tags = normalizedTags
             existing.description = descriptionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : descriptionText
             existing.descriptionSource = descriptionSource
             existing.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notes

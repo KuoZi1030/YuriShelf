@@ -20,6 +20,10 @@ public struct BatchEditPatch: Equatable, Sendable {
     public var series: BatchFieldPatch<String>
     public var edition: BatchFieldPatch<String>
     public var price: BatchFieldPatch<Int>
+    public var paidPrice: BatchFieldPatch<Int>
+    public var publishedYear: BatchFieldPatch<Int>
+    public var purchaseChannel: BatchFieldPatch<String>
+    public var addTags: [String]
 
     public init(
         kind: BatchFieldPatch<BookKind> = .unchanged,
@@ -27,7 +31,11 @@ public struct BatchEditPatch: Equatable, Sendable {
         author: BatchFieldPatch<String> = .unchanged,
         series: BatchFieldPatch<String> = .unchanged,
         edition: BatchFieldPatch<String> = .unchanged,
-        price: BatchFieldPatch<Int> = .unchanged
+        price: BatchFieldPatch<Int> = .unchanged,
+        paidPrice: BatchFieldPatch<Int> = .unchanged,
+        publishedYear: BatchFieldPatch<Int> = .unchanged,
+        purchaseChannel: BatchFieldPatch<String> = .unchanged,
+        addTags: [String] = []
     ) {
         self.kind = kind
         self.publisher = publisher
@@ -35,6 +43,10 @@ public struct BatchEditPatch: Equatable, Sendable {
         self.series = series
         self.edition = edition
         self.price = price
+        self.paidPrice = paidPrice
+        self.publishedYear = publishedYear
+        self.purchaseChannel = purchaseChannel
+        self.addTags = Book.normalizeTags(addTags)
     }
 
     public var hasAnyChange: Bool {
@@ -44,6 +56,10 @@ public struct BatchEditPatch: Equatable, Sendable {
             || series.isModified
             || edition.isModified
             || price.isModified
+            || paidPrice.isModified
+            || publishedYear.isModified
+            || purchaseChannel.isModified
+            || !addTags.isEmpty
     }
 
     /// 僅套用有設定或明確清除的欄位，其餘欄位保持原值不變。
@@ -105,6 +121,38 @@ public struct BatchEditPatch: Equatable, Sendable {
         case .clear:
             updated.price = nil
             updated.priceNote = nil
+        }
+
+        switch paidPrice {
+        case .unchanged:
+            break
+        case .set(let value):
+            updated.paidPrice = value >= 0 ? value : nil
+        case .clear:
+            updated.paidPrice = nil
+        }
+
+        switch publishedYear {
+        case .unchanged:
+            break
+        case .set(let year):
+            updated.publishedYear = (1950...2100).contains(year) ? year : nil
+        case .clear:
+            updated.publishedYear = nil
+        }
+
+        switch purchaseChannel {
+        case .unchanged:
+            break
+        case .set(let value):
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            updated.purchaseChannel = trimmed.isEmpty ? nil : trimmed
+        case .clear:
+            updated.purchaseChannel = nil
+        }
+
+        if !addTags.isEmpty {
+            updated.tags = Book.normalizeTags(updated.tags + addTags)
         }
 
         updated.updatedAt = now

@@ -20,6 +20,14 @@ struct FilterSheetView: View {
                         }
                     }
 
+                    if !options.tags.isEmpty {
+                        filterSection(title: L("自訂標籤")) {
+                            chipGrid(options: options.tags, selection: env.filterCriteria.selectedTags) { tag in
+                                toggle(tag, in: &env.filterCriteria.selectedTags)
+                            }
+                        }
+                    }
+
                     if !options.series.isEmpty {
                         filterSection(title: L("系列")) {
                             chipGrid(options: options.series, selection: env.filterCriteria.selectedSeriesKeys) { key in

@@ -35,12 +35,105 @@ public enum YuriAppearanceMode: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-/// 4 款低飽和文青強調色主題（深淺雙色模式皆精心調校對比度）。
+/// 3 款底色氛圍（同時提供深／淺雙模式協調底色）。
+public enum YuriSurfaceMood: String, CaseIterable, Identifiable, Codable {
+    case warm = "warm"
+    case pure = "pure"
+    case midnight = "midnight"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .warm: return L("溫潤書房")
+        case .pure: return L("極簡純粹")
+        case .midnight: return L("靜謐暮色")
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .warm: return L("暖炭灰／奶油紙")
+        case .pure: return L("純黑 OLED／純白")
+        case .midnight: return L("午夜藍黑／冷霧紙")
+        }
+    }
+
+    public var darkBackgroundHex: UInt32 {
+        switch self {
+        case .warm: return 0x141211
+        case .pure: return 0x000000
+        case .midnight: return 0x10141D
+        }
+    }
+
+    public var darkSurfaceHex: UInt32 {
+        switch self {
+        case .warm: return 0x1E1B19
+        case .pure: return 0x141416
+        case .midnight: return 0x181E2B
+        }
+    }
+
+    public var darkElevatedHex: UInt32 {
+        switch self {
+        case .warm: return 0x292522
+        case .pure: return 0x202024
+        case .midnight: return 0x22293A
+        }
+    }
+
+    public var darkBorderHex: UInt32 {
+        switch self {
+        case .warm: return 0x36302C
+        case .pure: return 0x2C2C30
+        case .midnight: return 0x2E374B
+        }
+    }
+
+    public var lightBackgroundHex: UInt32 {
+        switch self {
+        case .warm: return 0xF7F2EB
+        case .pure: return 0xF8F8FA
+        case .midnight: return 0xEFF3F8
+        }
+    }
+
+    public var lightSurfaceHex: UInt32 {
+        switch self {
+        case .warm: return 0xFFFFFF
+        case .pure: return 0xFFFFFF
+        case .midnight: return 0xFCFDFE
+        }
+    }
+
+    public var lightElevatedHex: UInt32 {
+        switch self {
+        case .warm: return 0xEFE8DE
+        case .pure: return 0xEEEEF2
+        case .midnight: return 0xE3E9F1
+        }
+    }
+
+    public var lightBorderHex: UInt32 {
+        switch self {
+        case .warm: return 0xE2D8CC
+        case .pure: return 0xE1E1E7
+        case .midnight: return 0xD2DBE7
+        }
+    }
+}
+
+/// 8 款低飽和文青強調色主題（深淺雙色模式皆精心調校對比度）。
 public enum YuriAccentTheme: String, CaseIterable, Identifiable, Codable {
     case rose = "rose"
     case lavender = "lavender"
     case sage = "sage"
     case milkTea = "milkTea"
+    case slateBlue = "slateBlue"
+    case terracotta = "terracotta"
+    case camellia = "camellia"
+    case graphite = "graphite"
 
     public var id: String { rawValue }
 
@@ -50,6 +143,10 @@ public enum YuriAccentTheme: String, CaseIterable, Identifiable, Codable {
         case .lavender: return L("霧紫薰衣草")
         case .sage: return L("鼠尾草綠")
         case .milkTea: return L("暖奶茶金")
+        case .slateBlue: return L("海霧藍")
+        case .terracotta: return L("赤陶琥珀")
+        case .camellia: return L("山茶梅紅")
+        case .graphite: return L("暮影銀灰")
         }
     }
 
@@ -59,6 +156,10 @@ public enum YuriAccentTheme: String, CaseIterable, Identifiable, Codable {
         case .lavender: return 0xA99AC9
         case .sage: return 0x8EB39D
         case .milkTea: return 0xC9A682
+        case .slateBlue: return 0x89A7C2
+        case .terracotta: return 0xD18E78
+        case .camellia: return 0xC87A8E
+        case .graphite: return 0xABA9B2
         }
     }
 
@@ -68,6 +169,10 @@ public enum YuriAccentTheme: String, CaseIterable, Identifiable, Codable {
         case .lavender: return 0x7E6EA8
         case .sage: return 0x5A886D
         case .milkTea: return 0xA67B51
+        case .slateBlue: return 0x52789A
+        case .terracotta: return 0xB5684F
+        case .camellia: return 0xA84E68
+        case .graphite: return 0x62606B
         }
     }
 
@@ -80,9 +185,39 @@ public enum YuriAccentTheme: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-/// 全域視覺設計系統：支援深暖炭灰／溫潤奶油書房雙外觀與 4 款低飽和強調色。
+/// 語意字級規格（統一走使用者所選字體，確保全 App 切換字體有明顯變化）。
+public enum YuriTextStyle {
+    case title
+    case title3
+    case headline
+    case subheadline
+    case body
+    case caption
+    case caption2
+
+    public var pointSize: CGFloat {
+        switch self {
+        case .title: return 26
+        case .title3: return 20
+        case .headline: return 17
+        case .subheadline: return 15
+        case .body: return 16
+        case .caption: return 12.5
+        case .caption2: return 11
+        }
+    }
+
+    public var defaultWeight: Font.Weight {
+        switch self {
+        case .title, .title3: return .bold
+        case .headline: return .semibold
+        default: return .regular
+        }
+    }
+}
+
+/// 全域視覺設計系統：支援深暖炭灰／純黑 OLED／午夜藍黑 × 奶油書房／純白 × 8 款低飽和強調色與真自訂字體。
 public enum YuriTheme {
-    /// 供即時同步更新目前強調色（由 `AppEnvironment` 啟動與變更時同步寫入）。
     public static var activeAccentTheme: YuriAccentTheme = {
         if let raw = UserDefaults.standard.string(forKey: "yuri.accentTheme"),
            let saved = YuriAccentTheme(rawValue: raw) {
@@ -91,7 +226,14 @@ public enum YuriTheme {
         return .rose
     }()
 
-    /// 目前啟用的介面語言與字體（由 `AppEnvironment` 同步維護）。
+    public static var activeSurfaceMood: YuriSurfaceMood = {
+        if let raw = UserDefaults.standard.string(forKey: "yuri.surfaceMood"),
+           let saved = YuriSurfaceMood(rawValue: raw) {
+            return saved
+        }
+        return .warm
+    }()
+
     public static var activeLanguage: YuriAppLanguage = {
         if let raw = UserDefaults.standard.string(forKey: "yuri.appLanguage"),
            let saved = YuriAppLanguage(rawValue: raw) {
@@ -107,15 +249,31 @@ public enum YuriTheme {
         activeFont.font(size: size, weight: weight)
     }
 
-    // 背景色階（自適應深色暖炭灰 / 淺色溫潤奶油書房）
-    public static let background = Color.adaptive(darkHex: 0x141211, lightHex: 0xF7F2EB)
-    public static let surface = Color.adaptive(darkHex: 0x1E1B19, lightHex: 0xFFFFFF)
-    public static let surfaceElevated = Color.adaptive(darkHex: 0x292522, lightHex: 0xEFE8DE)
-    public static let border = Color.adaptive(darkHex: 0x36302C, lightHex: 0xE2D8CC)
+    public static func font(_ style: YuriTextStyle, weight: Font.Weight? = nil) -> Font {
+        activeFont.font(size: style.pointSize, weight: weight ?? style.defaultWeight)
+    }
+
+    // 背景色階（依底色氛圍動態切換）
+    public static var background: Color {
+        Color.adaptive(darkHex: activeSurfaceMood.darkBackgroundHex, lightHex: activeSurfaceMood.lightBackgroundHex)
+    }
+    public static var surface: Color {
+        Color.adaptive(darkHex: activeSurfaceMood.darkSurfaceHex, lightHex: activeSurfaceMood.lightSurfaceHex)
+    }
+    public static var surfaceElevated: Color {
+        Color.adaptive(darkHex: activeSurfaceMood.darkElevatedHex, lightHex: activeSurfaceMood.lightElevatedHex)
+    }
+    public static var border: Color {
+        Color.adaptive(darkHex: activeSurfaceMood.darkBorderHex, lightHex: activeSurfaceMood.lightBorderHex)
+    }
 
     // 浮動毛玻璃與彈窗專用層次色
-    public static let dockGlassTint = Color.adaptive(darkHex: 0x1A1715, darkAlpha: 0.72, lightHex: 0xFFFDF9, lightAlpha: 0.82)
-    public static let popupGlassTint = Color.adaptive(darkHex: 0x1E1B19, darkAlpha: 0.88, lightHex: 0xFFFFFF, lightAlpha: 0.92)
+    public static var dockGlassTint: Color {
+        Color.adaptive(darkHex: activeSurfaceMood.darkSurfaceHex, darkAlpha: 0.74, lightHex: activeSurfaceMood.lightSurfaceHex, lightAlpha: 0.84)
+    }
+    public static var popupGlassTint: Color {
+        Color.adaptive(darkHex: activeSurfaceMood.darkSurfaceHex, darkAlpha: 0.90, lightHex: activeSurfaceMood.lightSurfaceHex, lightAlpha: 0.94)
+    }
     public static let glassBorder = Color.adaptive(darkHex: 0xFFFFFF, darkAlpha: 0.12, lightHex: 0x241E1B, lightAlpha: 0.09)
 
     // 文字色階
@@ -127,10 +285,9 @@ public enum YuriTheme {
     public static var accent: Color { activeAccentTheme.adaptiveColor }
     public static var accentSoft: Color { activeAccentTheme.adaptiveColor.opacity(0.15) }
     public static var accentBorder: Color { activeAccentTheme.adaptiveColor.opacity(0.45) }
-    /// 強調色實心按鈕上的高對比前景色（深色模式為深炭字、淺色模式為純白字）。
     public static let onAccent = Color.adaptive(darkHex: 0x141211, lightHex: 0xFFFFFF)
 
-    // 語意色（深淺雙模式和諧融入）
+    // 語意色
     public static let success = Color.adaptive(darkHex: 0x7EB890, lightHex: 0x4E8E63)
     public static let warning = Color.adaptive(darkHex: 0xD9A86C, lightHex: 0xBE843C)
     public static let danger = Color.adaptive(darkHex: 0xD46B70, lightHex: 0xC65359)
@@ -153,14 +310,38 @@ public enum YuriTheme {
     }
 }
 
+private struct YuriAppearanceTokenKey: EnvironmentKey {
+    static let defaultValue: String = ""
+}
+
+extension EnvironmentValues {
+    var yuriAppearanceToken: String {
+        get { self[YuriAppearanceTokenKey.self] }
+        set { self[YuriAppearanceTokenKey.self] = newValue }
+    }
+}
+
+private struct YuriFontModifier: ViewModifier {
+    @Environment(\.yuriAppearanceToken) private var appearanceToken
+    let size: CGFloat
+    let weight: Font.Weight
+
+    func body(content: Content) -> some View {
+        let _ = appearanceToken
+        content.font(YuriTheme.font(size: size, weight: weight))
+    }
+}
+
 /// 統一的高質感卡片修飾器：深淺模式自適應底色、細緻描邊與柔和立體陰影。
 struct YuriCardSurfaceModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.yuriAppearanceToken) private var appearanceToken
     var cornerRadius: CGFloat = 14
     var isHighlighted: Bool = false
     var highlightColor: Color? = nil
 
     func body(content: Content) -> some View {
+        let _ = appearanceToken
         let strokeColor: Color = isHighlighted
             ? (highlightColor ?? YuriTheme.accent)
             : YuriTheme.border.opacity(colorScheme == .dark ? 0.65 : 0.8)
@@ -182,6 +363,14 @@ struct YuriCardSurfaceModifier: ViewModifier {
 extension View {
     func yuriCard(cornerRadius: CGFloat = 14, highlighted: Bool = false, highlightColor: Color? = nil) -> some View {
         modifier(YuriCardSurfaceModifier(cornerRadius: cornerRadius, isHighlighted: highlighted, highlightColor: highlightColor))
+    }
+
+    func yuriFont(_ style: YuriTextStyle, weight: Font.Weight? = nil) -> some View {
+        modifier(YuriFontModifier(size: style.pointSize, weight: weight ?? style.defaultWeight))
+    }
+
+    func yuriFont(size: CGFloat, weight: Font.Weight = .regular) -> some View {
+        modifier(YuriFontModifier(size: size, weight: weight))
     }
 }
 
@@ -214,7 +403,6 @@ public enum YuriHaptics {
         UINotificationFeedbackGenerator().notificationOccurred(type)
     }
 
-    /// 條碼掃描成功回饋：依設定決定震動與書店靜音／提示音。
     public static func scanSuccess() {
         if isEnabled {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -251,7 +439,7 @@ public extension Color {
     }
 }
 
-/// 統一的次要標籤膠囊樣式（不溢出、簡潔）。
+/// 統一的次要標籤膠囊樣式（自動套用目前語言自訂字體）。
 struct YuriPillTag: View {
     let text: String
     var color: Color? = nil
@@ -259,7 +447,7 @@ struct YuriPillTag: View {
 
     var body: some View {
         Text(text)
-            .font(.caption2.weight(.medium))
+            .yuriFont(.caption2, weight: .medium)
             .foregroundStyle(color ?? YuriTheme.accent)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)

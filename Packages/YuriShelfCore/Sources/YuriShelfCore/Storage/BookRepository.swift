@@ -13,37 +13,69 @@ public final class BookRepository: @unchecked Sendable {
         self.db = try SQLiteDatabase(path: container.databaseURL.path)
     }
 
+    private static let bookSelectColumns = """
+        id, title, series, volume, author, publisher, edition, isbn, kind,
+        cover_path, cover_url, description, description_source, price, price_note,
+        notes, created_at, updated_at,
+        paid_price, published_year, purchase_channel, purchase_date, tags, is_pinned
+    """
+
+    private static func decodeTags(_ raw: String?) -> [String] {
+        guard let raw, !raw.isEmpty else { return [] }
+        if raw.hasPrefix("["),
+           let data = raw.data(using: .utf8),
+           let parsed = try? JSONDecoder().decode([String].self, from: data) {
+            return Book.normalizeTags(parsed)
+        }
+        return Book.normalizeTags(raw.split(separator: ",").map(String.init))
+    }
+
+    private static func encodeTags(_ tags: [String]) -> String {
+        let normalized = Book.normalizeTags(tags)
+        guard !normalized.isEmpty,
+              let data = try? JSONEncoder().encode(normalized),
+              let str = String(data: data, encoding: .utf8) else {
+            return ""
+        }
+        return str
+    }
+
+    private static func mapBook(from row: SQLiteRow, overrideUpdatedAt: Date? = nil) -> Book {
+        Book(
+            id: UUID(uuidString: row.text(0)) ?? UUID(),
+            title: row.text(1),
+            series: row.text(2),
+            volume: row.text(3),
+            author: row.text(4),
+            publisher: row.text(5),
+            edition: row.optionalText(6),
+            isbn: row.text(7),
+            kind: BookKind(rawValue: row.text(8)) ?? .unknown,
+            coverPath: row.optionalText(9),
+            coverURL: row.optionalText(10),
+            description: row.optionalText(11),
+            descriptionSource: row.optionalText(12),
+            price: row.optionalInt(13),
+            paidPrice: row.optionalInt(18),
+            priceNote: row.optionalText(14),
+            publishedYear: row.optionalInt(19),
+            purchaseChannel: row.optionalText(20),
+            purchaseDate: row.optionalDouble(21).map { Date(timeIntervalSince1970: $0) },
+            tags: decodeTags(row.optionalText(22)),
+            isPinned: (row.optionalInt(23) ?? 0) != 0,
+            notes: row.optionalText(15),
+            createdAt: Date(timeIntervalSince1970: row.double(16)),
+            updatedAt: overrideUpdatedAt ?? Date(timeIntervalSince1970: row.double(17)),
+            allowEmptySeries: true
+        )
+    }
+
     // MARK: - Books CRUD
 
     public func listBooks() throws -> [Book] {
         let rawBooks: [Book] = try db.read { conn in
-            try conn.query("""
-            SELECT id, title, series, volume, author, publisher, edition, isbn, kind,
-                   cover_path, cover_url, description, description_source, price, price_note,
-                   notes, created_at, updated_at
-            FROM books;
-            """) { row in
-                Book(
-                    id: UUID(uuidString: row.text(0)) ?? UUID(),
-                    title: row.text(1),
-                    series: row.text(2),
-                    volume: row.text(3),
-                    author: row.text(4),
-                    publisher: row.text(5),
-                    edition: row.optionalText(6),
-                    isbn: row.text(7),
-                    kind: BookKind(rawValue: row.text(8)) ?? .unknown,
-                    coverPath: row.optionalText(9),
-                    coverURL: row.optionalText(10),
-                    description: row.optionalText(11),
-                    descriptionSource: row.optionalText(12),
-                    price: row.optionalInt(13),
-                    priceNote: row.optionalText(14),
-                    notes: row.optionalText(15),
-                    createdAt: Date(timeIntervalSince1970: row.double(16)),
-                    updatedAt: Date(timeIntervalSince1970: row.double(17)),
-                    allowEmptySeries: true
-                )
+            try conn.query("SELECT \(Self.bookSelectColumns) FROM books;") { row in
+                Self.mapBook(from: row)
             }
         }
 
@@ -261,8 +293,9 @@ public final class BookRepository: @unchecked Sendable {
         INSERT OR REPLACE INTO books (
             id, title, series, volume, author, publisher, edition, isbn, kind,
             cover_path, cover_url, description, description_source, price, price_note,
-            notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            notes, created_at, updated_at,
+            paid_price, published_year, purchase_channel, purchase_date, tags, is_pinned
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """, bindings: [
             .text(book.id.uuidString),
             .text(book.title),
@@ -281,7 +314,13 @@ public final class BookRepository: @unchecked Sendable {
             .optionalText(book.priceNote),
             .optionalText(book.notes),
             .double(book.createdAt.timeIntervalSince1970),
-            .double(book.updatedAt.timeIntervalSince1970)
+            .double(book.updatedAt.timeIntervalSince1970),
+            .optionalInt(book.paidPrice),
+            .optionalInt(book.publishedYear),
+            .optionalText(book.purchaseChannel),
+            .optionalDouble(book.purchaseDate?.timeIntervalSince1970),
+            .text(Self.encodeTags(book.tags)),
+            .int(book.isPinned ? 1 : 0)
         ])
     }
 
@@ -289,33 +328,8 @@ public final class BookRepository: @unchecked Sendable {
 
     public func listToBuyItems() throws -> [Book] {
         let items: [Book] = try db.read { conn in
-            try conn.query("""
-            SELECT id, title, series, volume, author, publisher, edition, isbn, kind,
-                   cover_path, cover_url, description, description_source, price, price_note,
-                   notes, created_at, updated_at
-            FROM to_buy_items;
-            """) { row in
-                Book(
-                    id: UUID(uuidString: row.text(0)) ?? UUID(),
-                    title: row.text(1),
-                    series: row.text(2),
-                    volume: row.text(3),
-                    author: row.text(4),
-                    publisher: row.text(5),
-                    edition: row.optionalText(6),
-                    isbn: row.text(7),
-                    kind: BookKind(rawValue: row.text(8)) ?? .unknown,
-                    coverPath: row.optionalText(9),
-                    coverURL: row.optionalText(10),
-                    description: row.optionalText(11),
-                    descriptionSource: row.optionalText(12),
-                    price: row.optionalInt(13),
-                    priceNote: row.optionalText(14),
-                    notes: row.optionalText(15),
-                    createdAt: Date(timeIntervalSince1970: row.double(16)),
-                    updatedAt: Date(timeIntervalSince1970: row.double(17)),
-                    allowEmptySeries: true
-                )
+            try conn.query("SELECT \(Self.bookSelectColumns) FROM to_buy_items;") { row in
+                Self.mapBook(from: row)
             }
         }
         return VolumeSorter.sort(items)
@@ -392,35 +406,11 @@ public final class BookRepository: @unchecked Sendable {
     @discardableResult
     public func moveToBuyItemToBookshelf(id: UUID) throws -> Book? {
         let moved: Book? = try db.withTransaction { conn in
-            let matches: [Book] = try conn.query("""
-            SELECT id, title, series, volume, author, publisher, edition, isbn, kind,
-                   cover_path, cover_url, description, description_source, price, price_note,
-                   notes, created_at, updated_at
-            FROM to_buy_items
-            WHERE id = ?
-            LIMIT 1;
-            """, bindings: [.text(id.uuidString)]) { row in
-                Book(
-                    id: UUID(uuidString: row.text(0)) ?? UUID(),
-                    title: row.text(1),
-                    series: row.text(2),
-                    volume: row.text(3),
-                    author: row.text(4),
-                    publisher: row.text(5),
-                    edition: row.optionalText(6),
-                    isbn: row.text(7),
-                    kind: BookKind(rawValue: row.text(8)) ?? .unknown,
-                    coverPath: row.optionalText(9),
-                    coverURL: row.optionalText(10),
-                    description: row.optionalText(11),
-                    descriptionSource: row.optionalText(12),
-                    price: row.optionalInt(13),
-                    priceNote: row.optionalText(14),
-                    notes: row.optionalText(15),
-                    createdAt: Date(timeIntervalSince1970: row.double(16)),
-                    updatedAt: Date(),
-                    allowEmptySeries: true
-                )
+            let matches: [Book] = try conn.query(
+                "SELECT \(Self.bookSelectColumns) FROM to_buy_items WHERE id = ? LIMIT 1;",
+                bindings: [.text(id.uuidString)]
+            ) { row in
+                Self.mapBook(from: row, overrideUpdatedAt: Date())
             }
             guard var target = matches.first else { return nil }
             target.title = EbookCleaner.clean(target.title)
@@ -454,8 +444,9 @@ public final class BookRepository: @unchecked Sendable {
         INSERT OR REPLACE INTO to_buy_items (
             id, title, series, volume, author, publisher, edition, isbn, kind,
             cover_path, cover_url, description, description_source, price, price_note,
-            notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            notes, created_at, updated_at,
+            paid_price, published_year, purchase_channel, purchase_date, tags, is_pinned
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """, bindings: [
             .text(book.id.uuidString),
             .text(book.title),
@@ -474,7 +465,13 @@ public final class BookRepository: @unchecked Sendable {
             .optionalText(book.priceNote),
             .optionalText(book.notes),
             .double(book.createdAt.timeIntervalSince1970),
-            .double(book.updatedAt.timeIntervalSince1970)
+            .double(book.updatedAt.timeIntervalSince1970),
+            .optionalInt(book.paidPrice),
+            .optionalInt(book.publishedYear),
+            .optionalText(book.purchaseChannel),
+            .optionalDouble(book.purchaseDate?.timeIntervalSince1970),
+            .text(Self.encodeTags(book.tags)),
+            .int(book.isPinned ? 1 : 0)
         ])
     }
 
@@ -643,33 +640,11 @@ public final class BookRepository: @unchecked Sendable {
     public func syncWidgetSnapshot() throws {
         let allBooks: [Book] = try db.read { conn in
             try conn.query("""
-            SELECT id, title, series, volume, author, publisher, edition, isbn, kind,
-                   cover_path, cover_url, description, description_source, price, price_note,
-                   notes, created_at, updated_at
+            SELECT \(Self.bookSelectColumns)
             FROM books
             ORDER BY created_at DESC;
             """) { row in
-                Book(
-                    id: UUID(uuidString: row.text(0)) ?? UUID(),
-                    title: row.text(1),
-                    series: row.text(2),
-                    volume: row.text(3),
-                    author: row.text(4),
-                    publisher: row.text(5),
-                    edition: row.optionalText(6),
-                    isbn: row.text(7),
-                    kind: BookKind(rawValue: row.text(8)) ?? .unknown,
-                    coverPath: row.optionalText(9),
-                    coverURL: row.optionalText(10),
-                    description: row.optionalText(11),
-                    descriptionSource: row.optionalText(12),
-                    price: row.optionalInt(13),
-                    priceNote: row.optionalText(14),
-                    notes: row.optionalText(15),
-                    createdAt: Date(timeIntervalSince1970: row.double(16)),
-                    updatedAt: Date(timeIntervalSince1970: row.double(17)),
-                    allowEmptySeries: true
-                )
+                Self.mapBook(from: row)
             }
         }
 

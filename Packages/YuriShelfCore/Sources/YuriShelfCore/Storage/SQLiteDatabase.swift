@@ -133,6 +133,26 @@ public final class SQLiteDatabase: @unchecked Sendable {
             value TEXT NOT NULL
         );
         """)
+
+        // v1.9.0 無損欄位遷移（舊書庫升級零資料遺失）
+        for table in ["books", "to_buy_items"] {
+            try ensureColumn(table: table, column: "paid_price", definition: "INTEGER")
+            try ensureColumn(table: table, column: "published_year", definition: "INTEGER")
+            try ensureColumn(table: table, column: "purchase_channel", definition: "TEXT")
+            try ensureColumn(table: table, column: "purchase_date", definition: "REAL")
+            try ensureColumn(table: table, column: "tags", definition: "TEXT NOT NULL DEFAULT ''")
+            try ensureColumn(table: table, column: "is_pinned", definition: "INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    private func ensureColumn(table: String, column: String, definition: String) throws {
+        let existingColumns: [String] = try read { conn in
+            try conn.query("PRAGMA table_info(\(table));") { row in
+                row.text(1)
+            }
+        }
+        guard !existingColumns.contains(column) else { return }
+        try execute("ALTER TABLE \(table) ADD COLUMN \(column) \(definition);")
     }
 
     public func execute(_ sql: String) throws {
@@ -189,6 +209,11 @@ public enum SQLiteValue: Sendable {
         if let value { return .int(value) }
         return .null
     }
+
+    public static func optionalDouble(_ value: Double?) -> SQLiteValue {
+        if let value { return .double(value) }
+        return .null
+    }
 }
 
 public struct SQLiteRow {
@@ -216,6 +241,11 @@ public struct SQLiteRow {
 
     public func double(_ index: Int32) -> Double {
         sqlite3_column_double(stmt, index)
+    }
+
+    public func optionalDouble(_ index: Int32) -> Double? {
+        guard sqlite3_column_type(stmt, index) != SQLITE_NULL else { return nil }
+        return sqlite3_column_double(stmt, index)
     }
 }
 

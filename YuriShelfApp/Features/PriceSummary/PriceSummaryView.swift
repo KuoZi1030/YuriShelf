@@ -10,6 +10,7 @@ struct PriceSummaryView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @State private var priceBasis: PriceSummary.PriceBasis = .actualPaid
     @State private var editingBook: Book?
     @State private var expandSeriesSection = true
     @State private var showAllSeries = false
@@ -22,11 +23,18 @@ struct PriceSummaryView: View {
     @State private var animateBars = false
 
     var body: some View {
-        let summary = env.priceSummary
+        let summary = PriceSummaryCalculator.calculate(from: env.books, basis: priceBasis)
 
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    // 定價 vs 實付花費雙軌切換
+                    Picker("", selection: $priceBasis) {
+                        Text(L("依實付花費")).tag(PriceSummary.PriceBasis.actualPaid)
+                        Text(L("依定價")).tag(PriceSummary.PriceBasis.listPrice)
+                    }
+                    .pickerStyle(.segmented)
+
                     summaryCard(summary)
 
                     collapsibleSection(
@@ -76,10 +84,11 @@ struct PriceSummaryView: View {
                     ) {
                         let visible = showAllTopBooks ? summary.topPricedBooks : Array(summary.topPricedBooks.prefix(5))
                         ForEach(visible) { book in
+                            let displayAmt = (priceBasis == .actualPaid) ? (book.effectivePaidPrice ?? 0) : (book.price ?? 0)
                             subtotalRow(
                                 name: book.displayTitleWithVolume,
                                 subtitle: book.subtitleLine,
-                                amount: book.price ?? 0
+                                amount: displayAmt
                             )
                         }
                         if summary.topPricedBooks.count > 5 {
@@ -162,22 +171,49 @@ struct PriceSummaryView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(L("書庫總定價"))
-                        .font(.caption)
+                    Text(priceBasis == .actualPaid ? L("書庫實際花費") : L("書庫總定價"))
+                        .yuriFont(.caption)
                         .foregroundStyle(YuriTheme.textSecondary)
                     Text(PriceSummaryCalculator.formatNTD(summary.totalPrice))
                         .font(.title.weight(.bold).monospacedDigit())
                         .foregroundStyle(YuriTheme.textPrimary)
+                        .contentTransition(.numericText())
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(L("平均每本"))
-                        .font(.caption)
+                        .yuriFont(.caption)
                         .foregroundStyle(YuriTheme.textSecondary)
                     Text(PriceSummaryCalculator.formatNTD(summary.averagePrice))
                         .font(.headline.weight(.semibold).monospacedDigit())
                         .foregroundStyle(YuriTheme.accent)
+                        .contentTransition(.numericText())
                 }
+            }
+
+            if summary.paidRecordedCount > 0 && summary.totalSavingsVsList != 0 {
+                let saved = summary.totalSavingsVsList > 0
+                let diffText = saved
+                    ? Lf("相較定價共省下 %@", PriceSummaryCalculator.formatNTD(summary.totalSavingsVsList))
+                    : Lf("相較定價溢價 %@", PriceSummaryCalculator.formatNTD(abs(summary.totalSavingsVsList)))
+                HStack(spacing: 6) {
+                    Image(systemName: saved ? "tag.fill" : "sparkles")
+                        .font(.caption2)
+                        .foregroundStyle(saved ? YuriTheme.success : YuriTheme.warning)
+                    Text(diffText)
+                        .yuriFont(.caption2, weight: .semibold)
+                        .foregroundStyle(saved ? YuriTheme.success : YuriTheme.warning)
+                    Spacer(minLength: 4)
+                    Text(Lf("已紀錄實付價 %d 本", summary.paidRecordedCount))
+                        .yuriFont(.caption2)
+                        .foregroundStyle(YuriTheme.textTertiary)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(
+                    (saved ? YuriTheme.success : YuriTheme.warning).opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                )
             }
 
             // 小說／漫畫占比視覺條（進場平滑展開動畫）

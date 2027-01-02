@@ -127,6 +127,7 @@ public struct BookLookupResult: Identifiable, Codable, Hashable, Sendable {
     public var descriptionSource: String?
     public var price: Int?
     public var priceNote: String?
+    public var publishedYear: Int?
     public var source: String
     public var sourceLanguage: SourceLanguage
     public var isAlreadyOwned: Bool
@@ -146,6 +147,7 @@ public struct BookLookupResult: Identifiable, Codable, Hashable, Sendable {
         descriptionSource: String? = nil,
         price: Int? = nil,
         priceNote: String? = nil,
+        publishedYear: Int? = nil,
         source: String = "",
         sourceLanguage: SourceLanguage = .taiwan,
         isAlreadyOwned: Bool = false
@@ -164,6 +166,7 @@ public struct BookLookupResult: Identifiable, Codable, Hashable, Sendable {
         self.descriptionSource = descriptionSource
         self.price = price
         self.priceNote = priceNote
+        self.publishedYear = publishedYear
         self.source = source
         self.sourceLanguage = sourceLanguage
         self.isAlreadyOwned = isAlreadyOwned
@@ -199,7 +202,8 @@ public struct BookLookupResult: Identifiable, Codable, Hashable, Sendable {
             description: description,
             descriptionSource: descriptionSource,
             price: price,
-            priceNote: priceNote
+            priceNote: priceNote,
+            publishedYear: publishedYear
         )
     }
 

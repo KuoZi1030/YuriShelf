@@ -272,11 +272,14 @@ struct NativeCameraPhotoPicker: UIViewControllerRepresentable {
     }
 }
 
-/// 條碼掃描聚焦遮罩：在粉色掃描框外部套上半透明深灰濾鏡，挖空中央掃描區營造聚焦感。
+/// U4 升級版條碼掃描聚焦遮罩：半透明深灰濾鏡、四角對焦框、柔和雷射掃描動畫與辨識成功綠色呼吸光暈。
 struct ScannerSpotlightOverlay: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let cutoutSize: CGSize
     var cornerRadius: CGFloat = 14
     var isSuccess: Bool = false
+
+    @State private var laserAtBottom = false
 
     var body: some View {
         GeometryReader { geo in
@@ -295,16 +298,46 @@ struct ScannerSpotlightOverlay: View {
                 }
                 .fill(Color(hex: 0x141211).opacity(0.56), style: FillStyle(eoFill: true))
 
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(isSuccess ? YuriTheme.success.opacity(0.14) : Color.clear)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(isSuccess ? YuriTheme.success : YuriTheme.accent, lineWidth: isSuccess ? 3 : 2)
-                    )
-                    .frame(width: safeW, height: safeH)
-                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                ZStack {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(isSuccess ? YuriTheme.success.opacity(0.16) : Color.clear)
+
+                    // 掃描雷射光帶（辨識成功時隱藏，尊重減少動態效果）
+                    if !isSuccess && !reduceMotion {
+                        Rectangle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [YuriTheme.accent.opacity(0), YuriTheme.accent.opacity(0.85), YuriTheme.accent.opacity(0)],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .frame(height: 2)
+                            .shadow(color: YuriTheme.accent.opacity(0.7), radius: 6)
+                            .offset(y: laserAtBottom ? (safeH * 0.36) : -(safeH * 0.36))
+                            .animation(
+                                .easeInOut(duration: 1.55).repeatForever(autoreverses: true),
+                                value: laserAtBottom
+                            )
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(isSuccess ? YuriTheme.success : YuriTheme.accent, lineWidth: isSuccess ? 3 : 2)
+                        .shadow(color: (isSuccess ? YuriTheme.success : YuriTheme.accent).opacity(isSuccess ? 0.55 : 0.25), radius: isSuccess ? 10 : 4)
+                )
+                .scaleEffect(isSuccess ? 1.02 : 1.0)
+                .animation(YuriTheme.fastAnimation(reduceMotion: reduceMotion), value: isSuccess)
+                .frame(width: safeW, height: safeH)
+                .position(x: geo.size.width / 2, y: geo.size.height / 2)
             }
         }
         .allowsHitTesting(false)
+        .onAppear {
+            if !reduceMotion {
+                laserAtBottom = true
+            }
+        }
     }
 }

@@ -58,6 +58,13 @@ struct BookshelfView: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
+            if env.sortOrder != .seriesDefault {
+                activeSortBanner
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
             contentArea
 
             if let feedback = env.batchFeedback {
@@ -245,8 +252,16 @@ struct BookshelfView: View {
             .opacity(env.books.isEmpty ? 0.45 : 1)
             .accessibilityLabel(L("批量管理書籍"))
 
-            // 顯示設定、工具選單（封面欄數、欄位開關、特裝角標、系列折疊、曬書架分享圖、備份與還原）
+            // 顯示設定、排序與工具選單（排序方式、封面欄數、欄位開關、特裝角標、系列折疊）
             Menu {
+                Section(L("書架排序")) {
+                    ForEach(LibrarySortOrder.allCases) { order in
+                        displayOptionToggle(order.localizedLabel, isOn: env.sortOrder == order) {
+                            env.sortOrder = order
+                        }
+                    }
+                }
+
                 Section(L("封面牆欄數")) {
                     ForEach([2, 3, 4], id: \.self) { cols in
                         let label: String = switch cols {
@@ -315,16 +330,17 @@ struct BookshelfView: View {
                     }
                 }
             } label: {
+                let isCustomizedOrSorted = env.bookshelfDisplayOptions.isCustomized || env.sortOrder != .seriesDefault
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(env.bookshelfDisplayOptions.isCustomized ? YuriTheme.accent : YuriTheme.textSecondary)
+                    .foregroundStyle(isCustomizedOrSorted ? YuriTheme.accent : YuriTheme.textSecondary)
                     .frame(width: 34, height: 34)
                     .background(
-                        env.bookshelfDisplayOptions.isCustomized ? YuriTheme.accentSoft : YuriTheme.surface,
+                        isCustomizedOrSorted ? YuriTheme.accentSoft : YuriTheme.surface,
                         in: Circle()
                     )
                     .overlay(Circle().strokeBorder(
-                        env.bookshelfDisplayOptions.isCustomized ? YuriTheme.accentBorder : YuriTheme.border,
+                        isCustomizedOrSorted ? YuriTheme.accentBorder : YuriTheme.border,
                         lineWidth: 1
                     ))
             }
@@ -552,8 +568,13 @@ struct BookshelfView: View {
                                                     .font(.system(size: 10.5, weight: .bold))
                                                     .foregroundStyle(isCollapsed ? YuriTheme.textTertiary : YuriTheme.textSecondary)
                                                     .rotationEffect(.degrees(isCollapsed ? -90 : 0))
+                                                if group.books.contains(where: \.isPinned) {
+                                                    Image(systemName: "pin.fill")
+                                                        .font(.system(size: 10, weight: .bold))
+                                                        .foregroundStyle(YuriTheme.accent)
+                                                }
                                                 Text(group.displayTitle)
-                                                    .font(YuriTheme.font(size: 15, weight: .bold))
+                                                    .yuriFont(.subheadline, weight: .bold)
                                                     .foregroundStyle(YuriTheme.textPrimary)
                                                     .lineLimit(1)
                                                 Text(Lf("%d 本", group.count))
@@ -596,11 +617,11 @@ struct BookshelfView: View {
                     .padding(.top, 4)
                     .padding(.bottom, env.isBatchManaging ? 16 : 96)
                 }
-                .id("\(env.groupingMode.rawValue)|\(env.layoutMode.rawValue)|\(env.bookshelfDisplayOptions.coverWallColumns)")
+                .id("\(env.groupingMode.rawValue)|\(env.layoutMode.rawValue)|\(env.bookshelfDisplayOptions.coverWallColumns)|\(env.sortOrder.rawValue)")
                 .transition(.opacity)
                 .animation(
                     reduceMotion ? nil : .easeInOut(duration: 0.2),
-                    value: "\(env.groupingMode.rawValue)|\(env.layoutMode.rawValue)|\(env.bookshelfDisplayOptions.coverWallColumns)"
+                    value: "\(env.groupingMode.rawValue)|\(env.layoutMode.rawValue)|\(env.bookshelfDisplayOptions.coverWallColumns)|\(env.sortOrder.rawValue)"
                 )
                 .coordinateSpace(name: "bookshelfScrollSpace")
                 .onPreferenceChange(BatchBookFramePreferenceKey.self) { frames in
@@ -690,6 +711,11 @@ struct BookshelfView: View {
                                     handleBookTap(book)
                                 }
                             },
+                            onTogglePin: {
+                                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                                    env.togglePin(for: book)
+                                }
+                            },
                             onEdit: { editingBook = book },
                             onDelete: { deletingBook = book }
                         )
@@ -723,6 +749,11 @@ struct BookshelfView: View {
                         isSelected: env.selectedBookIDs.contains(book.id),
                         reduceMotion: reduceMotion,
                         onTap: { handleBookTap(book) },
+                        onTogglePin: {
+                            withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                                env.togglePin(for: book)
+                            }
+                        },
                         onEdit: { editingBook = book },
                         onDelete: { deletingBook = book }
                     )
@@ -760,6 +791,17 @@ struct BookshelfView: View {
 
     @ViewBuilder
     private func bookshelfContextMenuItems(for book: Book) -> some View {
+        Button {
+            withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                env.togglePin(for: book)
+            }
+        } label: {
+            Label(
+                book.isPinned ? L("取消置頂") : L("置頂書籍"),
+                systemImage: book.isPinned ? "pin.slash" : "pin"
+            )
+        }
+
         Button {
             UIPasteboard.general.string = book.displayTitleWithVolume
             YuriHaptics.impact(.light)
@@ -800,6 +842,49 @@ struct BookshelfView: View {
             deletingBook = book
         } label: {
             Label(L("刪除書籍"), systemImage: "trash")
+        }
+    }
+
+    // MARK: - Active Non-Default Sort Chip
+
+    private var activeSortBanner: some View {
+        HStack(spacing: 8) {
+            Menu {
+                ForEach(LibrarySortOrder.allCases) { order in
+                    displayOptionToggle(order.localizedLabel, isOn: env.sortOrder == order) {
+                        env.sortOrder = order
+                    }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(YuriTheme.accent)
+                    Text("\(L("書架排序"))：\(env.sortOrder.localizedLabel)")
+                        .yuriFont(.caption2, weight: .semibold)
+                        .foregroundStyle(YuriTheme.textPrimary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(YuriTheme.accentSoft, in: Capsule())
+                .overlay(Capsule().strokeBorder(YuriTheme.accentBorder, lineWidth: 0.75))
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                YuriHaptics.impact(.light)
+                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    env.sortOrder = .seriesDefault
+                }
+            } label: {
+                Text(L("還原"))
+                    .yuriFont(.caption2, weight: .semibold)
+                    .foregroundStyle(YuriTheme.textSecondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+            }
         }
     }
 
@@ -1197,6 +1282,7 @@ private struct BookListRowView: View {
     let isSelected: Bool
     let reduceMotion: Bool
     let onTap: () -> Void
+    let onTogglePin: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
 
@@ -1211,7 +1297,8 @@ private struct BookListRowView: View {
     private var shouldShowFooterRow: Bool {
         (displayOptions.showISBN && !book.isbn.isEmpty)
             || (displayOptions.showKindTag && book.kind.isKnown)
-            || (displayOptions.showPrice && book.price != nil)
+            || (displayOptions.showPrice && book.effectivePaidPrice != nil)
+            || !book.tags.isEmpty
     }
 
     var body: some View {
@@ -1243,20 +1330,36 @@ private struct BookListRowView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {
-                    Text(book.displayTitleWithVolume)
-                        .font(YuriTheme.font(size: 15, weight: .semibold))
-                        .foregroundStyle(YuriTheme.textPrimary)
-                        .lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(alignment: .center, spacing: 5) {
+                        if book.isPinned {
+                            Image(systemName: "pin.fill")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundStyle(YuriTheme.accent)
+                        }
+                        Text(book.displayTitleWithVolume)
+                            .yuriFont(.subheadline, weight: .semibold)
+                            .foregroundStyle(YuriTheme.textPrimary)
+                            .lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                     if !isBatchMode {
                         // 使用系統原生隔離 Menu，確保上下邊界自動避讓且絕不透出下一列按鈕
                         Menu {
                             Button {
+                                onTogglePin()
+                            } label: {
+                                Label(
+                                    book.isPinned ? L("取消置頂") : L("置頂書籍"),
+                                    systemImage: book.isPinned ? "pin.slash" : "pin"
+                                )
+                            }
+                            Button {
                                 onEdit()
                             } label: {
                                 Label(L("編輯"), systemImage: "pencil")
                             }
+                            Divider()
                             Button(role: .destructive) {
                                 onDelete()
                             } label: {
@@ -1275,13 +1378,13 @@ private struct BookListRowView: View {
 
                 if !customSubtitleLine.isEmpty {
                     Text(customSubtitleLine)
-                        .font(.caption)
+                        .yuriFont(.caption)
                         .foregroundStyle(YuriTheme.textSecondary)
                         .lineLimit(1)
                 }
 
                 if shouldShowFooterRow {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         if displayOptions.showISBN && !book.isbn.isEmpty {
                             Text(book.isbn)
                                 .font(.system(size: 11, design: .monospaced))
@@ -1291,11 +1394,14 @@ private struct BookListRowView: View {
                         if displayOptions.showKindTag && book.kind.isKnown {
                             YuriPillTag(text: book.kind.localizedDisplayName)
                         }
+                        ForEach(book.tags.prefix(2), id: \.self) { tag in
+                            YuriPillTag(text: "#\(tag)", color: YuriTheme.textSecondary, background: YuriTheme.surfaceElevated)
+                        }
                         Spacer(minLength: 0)
-                        if displayOptions.showPrice, let price = book.price {
-                            Text(PriceSummaryCalculator.formatNTD(price))
+                        if displayOptions.showPrice, let displayPrice = book.effectivePaidPrice {
+                            Text(PriceSummaryCalculator.formatNTD(displayPrice))
                                 .font(.caption2.monospacedDigit())
-                                .foregroundStyle(YuriTheme.textSecondary)
+                                .foregroundStyle(book.paidPrice != nil ? YuriTheme.accent : YuriTheme.textSecondary)
                                 .lineLimit(1)
                         }
                     }
@@ -1335,6 +1441,7 @@ private struct BookCoverWallCardView: View {
     let isSelected: Bool
     let reduceMotion: Bool
     let onTap: () -> Void
+    let onTogglePin: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
 
@@ -1350,7 +1457,7 @@ private struct BookCoverWallCardView: View {
 
     private var shouldShowWallBadgeRow: Bool {
         (displayOptions.showKindTag && book.kind.isKnown)
-            || (displayOptions.showPrice && book.price != nil)
+            || (displayOptions.showPrice && book.effectivePaidPrice != nil)
     }
 
     var body: some View {
@@ -1369,6 +1476,14 @@ private struct BookCoverWallCardView: View {
                     BatchCheckBadge(isSelected: isSelected)
                         .padding(isCompactGrid ? 4 : 6)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
+                } else if book.isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: isCompactGrid ? 8 : 9.5, weight: .bold))
+                        .foregroundStyle(YuriTheme.onAccent)
+                        .padding(isCompactGrid ? 4 : 5)
+                        .background(YuriTheme.accent, in: Circle())
+                        .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                        .padding(isCompactGrid ? 4 : 5)
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -1380,14 +1495,14 @@ private struct BookCoverWallCardView: View {
             }
 
             Text(book.displayTitleWithVolume)
-                .font(YuriTheme.font(size: isCompactGrid ? 11 : 12, weight: .semibold))
+                .yuriFont(size: isCompactGrid ? 11 : 12, weight: .semibold)
                 .foregroundStyle(YuriTheme.textPrimary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, minHeight: isCompactGrid ? 27 : 30, alignment: .topLeading)
 
             HStack(alignment: .center, spacing: 2) {
                 Text(wallPrimaryMeta.isEmpty ? " " : wallPrimaryMeta)
-                    .font(YuriTheme.font(size: isCompactGrid ? 9.5 : 11, weight: .regular))
+                    .yuriFont(size: isCompactGrid ? 9.5 : 11, weight: .regular)
                     .foregroundStyle(YuriTheme.textTertiary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1395,10 +1510,19 @@ private struct BookCoverWallCardView: View {
                 // 規格 5.1：三個點置於文字下方右側空白處，絕不遮擋封面；批量模式淡出鎖定高度不跳動
                 Menu {
                     Button {
+                        onTogglePin()
+                    } label: {
+                        Label(
+                            book.isPinned ? L("取消置頂") : L("置頂書籍"),
+                            systemImage: book.isPinned ? "pin.slash" : "pin"
+                        )
+                    }
+                    Button {
                         onEdit()
                     } label: {
                         Label(L("編輯"), systemImage: "pencil")
                     }
+                    Divider()
                     Button(role: .destructive) {
                         onDelete()
                     } label: {
@@ -1427,10 +1551,10 @@ private struct BookCoverWallCardView: View {
                             .background(YuriTheme.accentSoft, in: Capsule())
                     }
                     Spacer(minLength: 0)
-                    if displayOptions.showPrice, let price = book.price {
-                        Text(PriceSummaryCalculator.formatNTD(price))
+                    if displayOptions.showPrice, let displayPrice = book.effectivePaidPrice {
+                        Text(PriceSummaryCalculator.formatNTD(displayPrice))
                             .font(.system(size: isCompactGrid ? 9 : 10, weight: .medium).monospacedDigit())
-                            .foregroundStyle(YuriTheme.textSecondary)
+                            .foregroundStyle(book.paidPrice != nil ? YuriTheme.accent : YuriTheme.textSecondary)
                             .lineLimit(1)
                     }
                 }
