@@ -238,33 +238,78 @@ struct RootView: View {
         .padding(.bottom, 10)
     }
 
-    // MARK: - Floating Frosted Capsule Dock + Standalone "+" Button
+    // MARK: - Floating Frosted Capsule Dock (Scrolls into Right Orb) + Standalone "+" Button
+
+    private var activeTabOrbIcon: String {
+        switch env.selectedTab {
+        case .bookshelf: return "books.vertical.fill"
+        case .toBuy: return "bag.fill"
+        case .purchaseCheck: return "checkmark.shield.fill"
+        }
+    }
 
     private var floatingBottomDock: some View {
         HStack(spacing: 10) {
-            // 左側毛玻璃切換膠囊：書架｜待買清單｜購買檢查
-            HStack(spacing: 2) {
-                dockTabButton(
-                    tab: .bookshelf,
-                    title: L("書架"),
-                    icon: "books.vertical",
-                    badgeCount: 0
-                )
-                dockTabButton(
-                    tab: .toBuy,
-                    title: L("待買清單"),
-                    icon: "bag",
-                    badgeCount: env.toBuyItems.count
-                )
-                dockTabButton(
-                    tab: .purchaseCheck,
-                    title: L("購買檢查"),
-                    icon: "checkmark.shield",
-                    badgeCount: 0
-                )
+            if env.isDockCollapsed {
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 7)
+
+            // 左側毛玻璃切換膠囊：展開為三格膠囊，上下滑動時向右平滑收縮成一顆 54×54 毛玻璃圓球，點一下再次展開
+            Group {
+                if env.isDockCollapsed {
+                    Button {
+                        YuriHaptics.impact(.light)
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                            env.expandDock()
+                        }
+                    } label: {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: activeTabOrbIcon)
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundStyle(YuriTheme.textPrimary)
+                                .frame(width: 54, height: 54)
+
+                            if env.toBuyItems.count > 0 {
+                                Text("\(env.toBuyItems.count)")
+                                    .font(.system(size: 9, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(YuriTheme.onAccent)
+                                    .padding(.horizontal, 4.5)
+                                    .frame(minWidth: 15, minHeight: 15)
+                                    .background(YuriTheme.accent, in: Capsule())
+                                    .offset(x: -5, y: 7)
+                            }
+                        }
+                        .contentShape(Circle())
+                    }
+                    .buttonStyle(YuriPressButtonStyle(scale: 0.92))
+                    .accessibilityLabel(L("展開導覽列"))
+                    .transition(.scale(scale: 0.78, anchor: .trailing).combined(with: .opacity))
+                } else {
+                    HStack(spacing: 2) {
+                        dockTabButton(
+                            tab: .bookshelf,
+                            title: L("書架"),
+                            icon: "books.vertical",
+                            badgeCount: 0
+                        )
+                        dockTabButton(
+                            tab: .toBuy,
+                            title: L("待買清單"),
+                            icon: "bag",
+                            badgeCount: env.toBuyItems.count
+                        )
+                        dockTabButton(
+                            tab: .purchaseCheck,
+                            title: L("購買檢查"),
+                            icon: "checkmark.shield",
+                            badgeCount: 0
+                        )
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 7)
+                    .transition(.scale(scale: 0.86, anchor: .trailing).combined(with: .opacity))
+                }
+            }
             .background {
                 Capsule()
                     .fill(.ultraThinMaterial)
@@ -274,6 +319,7 @@ struct RootView: View {
                 Capsule()
                     .strokeBorder(YuriTheme.glassBorder, lineWidth: 0.9)
             )
+            .clipShape(Capsule())
             .shadow(color: Color.black.opacity(0.28), radius: 18, x: 0, y: 8)
 
             // 右側獨立圓形「＋」按鈕：依目前所在分頁決定歸屬（書架 → 加入書架；待買清單 → 加入待買），點開彈出上方精緻小選單
@@ -300,6 +346,8 @@ struct RootView: View {
             .buttonStyle(YuriPressButtonStyle(scale: 0.92))
             .accessibilityLabel(showAddOptionsSheet ? L("關閉新增選單") : (env.selectedTab == .toBuy ? L("加入待買清單") : L("新增書籍到書架")))
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82), value: env.isDockCollapsed)
     }
 
     /// 緊貼右下角「＋」正上方彈出的毛玻璃小選單：

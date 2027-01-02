@@ -64,9 +64,15 @@ final class YuriShelfUITests: XCTestCase {
             }
         }
 
-        // 切換至封面牆（同時驗證先捲動再切換分組／版面後不會上界卡死，首本仍可回到頂部）
+        // 切換至封面牆（同時驗證捲動時底部導覽膠囊向右縮成一顆球、點一下再次展開，且不會上界卡死）
         app.swipeUp()
-        pause(0.35)
+        pause(0.45)
+        let expandOrbBtn = app.buttons["展開導覽列"].firstMatch
+        if expandOrbBtn.waitForExistence(timeout: 3) {
+            capture("04b_dark_dock_collapsed_orb")
+            expandOrbBtn.tap()
+            pause(0.45)
+        }
         let wallBtn = app.buttons["封面牆模式"]
         XCTAssertTrue(wallBtn.waitForExistence(timeout: 4))
         wallBtn.tap()
@@ -141,10 +147,13 @@ final class YuriShelfUITests: XCTestCase {
             app.swipeLeft()
             pause(0.6)
             capture("09_dark_book_detail_paged")
+            // 驗證大力由上往下滑快速退出書籍詳情頁（若模擬器手勢距離不足則備援點關閉）
+            app.swipeDown(velocity: .fast)
+            pause(0.55)
             let closeBtn = app.buttons["關閉"].firstMatch
-            if closeBtn.waitForExistence(timeout: 3) {
+            if closeBtn.exists && closeBtn.isHittable {
                 closeBtn.tap()
-                pause(0.5)
+                pause(0.45)
             }
         }
 

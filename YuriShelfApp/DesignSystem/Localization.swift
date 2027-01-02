@@ -750,6 +750,7 @@ public enum YuriL10n {
         "一鍵補齊缺失封面、簡介與出版年份": ("一键补齐缺失封面、简介与出版年份", "Auto-Fill Missing Metadata", "不足データを一括補完"),
         "已補齊 %d 本書目資料": ("已补齐 %d 本书目资料", "Updated %d books", "%d 冊の書誌データを補完しました"),
         "全部書籍均已具備出版年份": ("全部书籍均已具备出版年份", "All books already have publication years", "すべての書籍に出版年が登録済みです"),
+        "展開導覽列": ("展开导航栏", "Expand Navigation Bar", "ナビゲーションを展開"),
     ]
 }
 

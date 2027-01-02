@@ -188,8 +188,10 @@ final class AppEnvironment: ObservableObject {
         didSet { UserDefaults.standard.set(defaultLaunchTab.rawValue, forKey: "yuri.defaultLaunchTab") }
     }
 
-    // B3 一鍵滑回頂部訊號 ＋ B5 購買檢查最近搜尋紀錄 ＋ A5 一鍵補齊封面簡介狀態
+    // B3 一鍵滑回頂部訊號 ＋ B5 購買檢查最近搜尋紀錄 ＋ A5 一鍵補齊封面簡介狀態 ＋ 底部膠囊捲動收合狀態
     @Published var scrollToTopToken = UUID()
+    @Published var isDockCollapsed = false
+    private var dockExpandGraceUntil: Date = .distantPast
     @Published var recentPurchaseQueries: [String] {
         didSet { UserDefaults.standard.set(recentPurchaseQueries, forKey: "yuri.recentPurchaseQueries") }
     }
@@ -581,7 +583,20 @@ final class AppEnvironment: ObservableObject {
 
     // MARK: - Scroll-to-Top & Purchase Search History (B3 / B5)
 
+    func collapseDockIfAllowed() {
+        guard !isDockCollapsed, !isBatchManaging else { return }
+        guard Date() >= dockExpandGraceUntil else { return }
+        isDockCollapsed = true
+    }
+
+    func expandDock() {
+        dockExpandGraceUntil = Date().addingTimeInterval(0.45)
+        guard isDockCollapsed else { return }
+        isDockCollapsed = false
+    }
+
     func requestScrollToTop() {
+        expandDock()
         scrollToTopToken = UUID()
     }
 

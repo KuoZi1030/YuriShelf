@@ -544,9 +544,15 @@ struct BookshelfView: View {
             ScrollViewReader { scrollProxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
-                        Color.clear
-                            .frame(height: 0.1)
-                            .id("bookshelfTop")
+                        YuriScrollDockProbe(
+                            coordinateSpaceName: "bookshelfScrollSpace",
+                            isDisabled: env.isBatchManaging
+                        ) {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                env.collapseDockIfAllowed()
+                            }
+                        }
+                        .id("bookshelfTop")
 
                         if env.groupingMode == .all {
                             booksSectionContent(env.filteredBooks)
