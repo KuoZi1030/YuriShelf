@@ -506,13 +506,13 @@ public struct KingstoneScraper: Sendable {
             regularPrice = val
         }
 
-        // 出版年份：優先讀 JSON-LD `datePublished`，其次從商品規格擷取「出版日期：2024/...」
+        // 出版年份：優先讀 JSON-LD `datePublished`，其次從商品規格擷取「出版日：</span>2026/12/25」或「出版日期：2024/...」
         var publishedYear: Int?
         if let dp = bookDict["datePublished"] as? String,
            let yStr = HTMLParsingHelper.firstMatch(pattern: #"(19\d{2}|20\d{2})"#, in: dp),
            let y = Int(yStr), (1950...2100).contains(y) {
             publishedYear = y
-        } else if let yStr = HTMLParsingHelper.firstMatch(pattern: #"出版日期[^0-9]{0,20}(19\d{2}|20\d{2})"#, in: html),
+        } else if let yStr = HTMLParsingHelper.firstMatch(pattern: #"出版日(?:期)?[\s\S]{0,40}?(19\d{2}|20\d{2})"#, in: html),
                   let y = Int(yStr), (1950...2100).contains(y) {
             publishedYear = y
         }

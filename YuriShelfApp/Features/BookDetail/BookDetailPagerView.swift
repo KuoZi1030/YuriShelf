@@ -18,6 +18,8 @@ struct BookDetailPagerView: View {
     @State private var currentIndex: Int
     @State private var boundaryHint: String?
     @State private var zoomingBook: Book?
+    @State private var pullDismissOffset: CGFloat = 0
+    @State private var didTriggerPullDismiss = false
 
     init(
         books: [Book],
@@ -59,7 +61,8 @@ struct BookDetailPagerView: View {
                             BookDetailContentView(
                                 book: pageBook,
                                 container: env.container,
-                                onTapCover: { zoomingBook = pageBook }
+                                onTapCover: { zoomingBook = pageBook },
+                                onPullDownDismiss: { triggerQuickDismiss() }
                             )
                             .environmentObject(env)
                             .yuriAppearance(env)
@@ -71,6 +74,9 @@ struct BookDetailPagerView: View {
 
                     bottomPagerBar
                 }
+                .offset(y: pullDismissOffset)
+                .scaleEffect(1 - min(pullDismissOffset / 1800, 0.05))
+                .opacity(1 - min(Double(pullDismissOffset) / 650.0, 0.35))
             }
 
             if let boundaryHint {
@@ -85,11 +91,46 @@ struct BookDetailPagerView: View {
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24, coordinateSpace: .local)
+                .onChanged { value in
+                    guard !didTriggerPullDismiss else { return }
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    guard dy > 24, dy > abs(dx) * 1.8 else { return }
+                    if value.startLocation.y < 140 {
+                        pullDismissOffset = min(dy * 0.65, 180)
+                    }
+                }
+                .onEnded { value in
+                    guard !didTriggerPullDismiss else { return }
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    let predictedY = value.predictedEndTranslation.height
+                    let isVerticalDown = dy > 0 && dy > abs(dx) * 1.8
+                    let isFirmFastSwipe = isVerticalDown && dy >= 95 && predictedY >= 280
+                    let isHeaderPull = isVerticalDown && value.startLocation.y < 140 && dy >= 85
+                    if isFirmFastSwipe || isHeaderPull {
+                        triggerQuickDismiss()
+                    } else if pullDismissOffset > 0 {
+                        withAnimation(YuriTheme.springAnimation(reduceMotion: reduceMotion)) {
+                            pullDismissOffset = 0
+                        }
+                    }
+                }
+        )
         .yuriAppearance(env)
         .fullScreenCover(item: $zoomingBook) { book in
             CoverFullscreenZoomView(book: book, container: env.container)
                 .environmentObject(env)
         }
+    }
+
+    private func triggerQuickDismiss() {
+        guard !didTriggerPullDismiss else { return }
+        didTriggerPullDismiss = true
+        YuriHaptics.impact(.light)
+        dismiss()
     }
 
     private func topBar(book: Book) -> some View {
@@ -344,6 +385,13 @@ private struct NativeBookPageViewController<PageContent: View>: UIViewController
 
 // MARK: - Single Book Detail Page Content
 
+private struct DetailPullOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
 private struct BookDetailContentView: View {
     @EnvironmentObject private var env: AppEnvironment
     @Environment(\.colorScheme) private var colorScheme
@@ -351,8 +399,10 @@ private struct BookDetailContentView: View {
     let book: Book
     let container: AppGroupContainer
     let onTapCover: () -> Void
+    let onPullDownDismiss: () -> Void
 
     @State private var copiedISBN = false
+    @State private var didFireOverscrollDismiss = false
 
     private var metadataEntries: [(label: String, value: String, isISBN: Bool)] {
         var rows: [(String, String, Bool)] = [(L("系列"), book.series, false)]
@@ -382,6 +432,13 @@ private struct BookDetailContentView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
+                GeometryReader { proxy in
+                    Color.clear.preference(
+                        key: DetailPullOffsetKey.self,
+                        value: proxy.frame(in: .named("bookDetailScrollSpace")).minY
+                    )
+                }
+                .frame(height: 0.1)
                 // 大封面置中展示 ＋ 雜誌級柔霧氛圍光暈 ＋ U3 點一下高清放大
                 VStack(spacing: 8) {
                     ZStack {
@@ -538,6 +595,15 @@ private struct BookDetailContentView: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 28)
+        }
+        .coordinateSpace(name: "bookDetailScrollSpace")
+        .onPreferenceChange(DetailPullOffsetKey.self) { minY in
+            if minY >= 84 && !didFireOverscrollDismiss {
+                didFireOverscrollDismiss = true
+                onPullDownDismiss()
+            } else if minY <= 5 {
+                didFireOverscrollDismiss = false
+            }
         }
     }
 
