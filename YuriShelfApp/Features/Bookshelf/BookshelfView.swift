@@ -254,14 +254,12 @@ struct BookshelfView: View {
 
             // 顯示設定、排序與工具選單（排序方式、封面欄數、欄位開關、特裝角標、系列折疊）
             Menu {
-                Menu {
+                Section(L("書架排序")) {
                     ForEach(LibrarySortOrder.allCases) { order in
                         displayOptionToggle(order.localizedLabel, isOn: env.sortOrder == order) {
                             env.sortOrder = order
                         }
                     }
-                } label: {
-                    Label("\(L("書架排序"))：\(env.sortOrder.localizedLabel)", systemImage: "arrow.up.arrow.down")
                 }
 
                 Section(L("封面牆欄數")) {
@@ -544,15 +542,9 @@ struct BookshelfView: View {
             ScrollViewReader { scrollProxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
-                        YuriScrollDockProbe(
-                            coordinateSpaceName: "bookshelfScrollSpace",
-                            isDisabled: env.isBatchManaging
-                        ) {
-                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
-                                env.collapseDockIfAllowed()
-                            }
-                        }
-                        .id("bookshelfTop")
+                        Color.clear
+                            .frame(height: 0.1)
+                            .id("bookshelfTop")
 
                         if env.groupingMode == .all {
                             booksSectionContent(env.filteredBooks)
@@ -707,7 +699,6 @@ struct BookshelfView: View {
                             book: book,
                             container: env.container,
                             displayOptions: env.bookshelfDisplayOptions,
-                            showPublishedYear: env.sortOrder == .publishedNewest || env.sortOrder == .publishedOldest,
                             isBatchMode: env.isBatchManaging,
                             isSelected: env.selectedBookIDs.contains(book.id),
                             reduceMotion: reduceMotion,
@@ -753,7 +744,6 @@ struct BookshelfView: View {
                         book: book,
                         container: env.container,
                         displayOptions: env.bookshelfDisplayOptions,
-                        showPublishedYear: env.sortOrder == .publishedNewest || env.sortOrder == .publishedOldest,
                         columnCount: env.bookshelfDisplayOptions.coverWallColumns,
                         isBatchMode: env.isBatchManaging,
                         isSelected: env.selectedBookIDs.contains(book.id),
@@ -855,99 +845,45 @@ struct BookshelfView: View {
         }
     }
 
-    // MARK: - Active Non-Default Sort Chip (+ Inline Auto-Fill Publication Year Bar)
+    // MARK: - Active Non-Default Sort Chip
 
     private var activeSortBanner: some View {
-        let isYearSort = (env.sortOrder == .publishedNewest || env.sortOrder == .publishedOldest)
-        let missingYears = env.missingPublishedYearCount
-        return VStack(spacing: 6) {
-            HStack(spacing: 8) {
-                Menu {
-                    ForEach(LibrarySortOrder.allCases) { order in
-                        displayOptionToggle(order.localizedLabel, isOn: env.sortOrder == order) {
-                            env.sortOrder = order
-                        }
+        HStack(spacing: 8) {
+            Menu {
+                ForEach(LibrarySortOrder.allCases) { order in
+                    displayOptionToggle(order.localizedLabel, isOn: env.sortOrder == order) {
+                        env.sortOrder = order
                     }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "arrow.up.arrow.down")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(YuriTheme.accent)
-                        Text("\(L("書架排序"))：\(env.sortOrder.localizedLabel)")
-                            .yuriFont(.caption2, weight: .semibold)
-                            .foregroundStyle(YuriTheme.textPrimary)
-                            .lineLimit(1)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(YuriTheme.accentSoft, in: Capsule())
-                    .overlay(Capsule().strokeBorder(YuriTheme.accentBorder, lineWidth: 0.75))
                 }
-
-                Spacer(minLength: 4)
-
-                Button {
-                    YuriHaptics.impact(.light)
-                    withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
-                        env.sortOrder = .seriesDefault
-                    }
-                } label: {
-                    Text(L("還原"))
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(YuriTheme.accent)
+                    Text("\(L("書架排序"))：\(env.sortOrder.localizedLabel)")
                         .yuriFont(.caption2, weight: .semibold)
-                        .foregroundStyle(YuriTheme.textSecondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
+                        .foregroundStyle(YuriTheme.textPrimary)
+                        .lineLimit(1)
                 }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(YuriTheme.accentSoft, in: Capsule())
+                .overlay(Capsule().strokeBorder(YuriTheme.accentBorder, lineWidth: 0.75))
             }
 
-            if isYearSort && (missingYears > 0 || env.isEnrichingMissingMetadata) {
-                HStack(spacing: 8) {
-                    if env.isEnrichingMissingMetadata {
-                        ProgressView()
-                            .scaleEffect(0.75)
-                            .tint(YuriTheme.accent)
-                        Text(env.enrichProgressText ?? L("正在補齊…"))
-                            .yuriFont(.caption2)
-                            .foregroundStyle(YuriTheme.textSecondary)
-                            .lineLimit(1)
-                    } else {
-                        Image(systemName: "calendar.badge.exclamationmark")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(YuriTheme.accent)
-                        Text(Lf("尚有 %d 本未填出版年份", missingYears))
-                            .yuriFont(.caption2)
-                            .foregroundStyle(YuriTheme.textSecondary)
-                            .lineLimit(1)
-                    }
+            Spacer(minLength: 4)
 
-                    Spacer(minLength: 4)
-
-                    if !env.isEnrichingMissingMetadata {
-                        Button {
-                            YuriHaptics.impact(.light)
-                            Task {
-                                let res = await env.enrichMissingCoversAndSynopses(publishedYearOnly: true)
-                                YuriHaptics.notify(.success)
-                                if res.updated > 0 {
-                                    env.showToast(Lf("已補齊 %d 本書目資料", res.updated))
-                                } else {
-                                    env.showToast(L("全部書籍均已具備出版年份"))
-                                }
-                            }
-                        } label: {
-                            Text(L("一鍵補齊年份"))
-                                .yuriFont(.caption2, weight: .semibold)
-                                .foregroundStyle(YuriTheme.onAccent)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(YuriTheme.accent, in: Capsule())
-                        }
-                        .buttonStyle(YuriPressButtonStyle())
-                    }
+            Button {
+                YuriHaptics.impact(.light)
+                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                    env.sortOrder = .seriesDefault
                 }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 7)
-                .yuriCard(cornerRadius: 11)
+            } label: {
+                Text(L("還原"))
+                    .yuriFont(.caption2, weight: .semibold)
+                    .foregroundStyle(YuriTheme.textSecondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
             }
         }
     }
@@ -1342,7 +1278,6 @@ private struct BookListRowView: View {
     let book: Book
     let container: AppGroupContainer
     let displayOptions: AppEnvironment.BookshelfDisplayOptions
-    let showPublishedYear: Bool
     let isBatchMode: Bool
     let isSelected: Bool
     let reduceMotion: Bool
@@ -1360,8 +1295,7 @@ private struct BookListRowView: View {
     }
 
     private var shouldShowFooterRow: Bool {
-        showPublishedYear
-            || (displayOptions.showISBN && !book.isbn.isEmpty)
+        (displayOptions.showISBN && !book.isbn.isEmpty)
             || (displayOptions.showKindTag && book.kind.isKnown)
             || (displayOptions.showPrice && book.effectivePaidPrice != nil)
             || !book.tags.isEmpty
@@ -1457,13 +1391,6 @@ private struct BookListRowView: View {
                                 .foregroundStyle(YuriTheme.textTertiary)
                                 .lineLimit(1)
                         }
-                        if showPublishedYear {
-                            if let year = book.publishedYear {
-                                YuriPillTag(text: Lf("%@ 年", String(year)), color: YuriTheme.accent, background: YuriTheme.accentSoft)
-                            } else {
-                                YuriPillTag(text: L("未填年份"), color: YuriTheme.textTertiary, background: YuriTheme.surfaceElevated)
-                            }
-                        }
                         if displayOptions.showKindTag && book.kind.isKnown {
                             YuriPillTag(text: book.kind.localizedDisplayName)
                         }
@@ -1509,7 +1436,6 @@ private struct BookCoverWallCardView: View {
     let book: Book
     let container: AppGroupContainer
     let displayOptions: AppEnvironment.BookshelfDisplayOptions
-    let showPublishedYear: Bool
     let columnCount: Int
     let isBatchMode: Bool
     let isSelected: Bool
@@ -1530,8 +1456,7 @@ private struct BookCoverWallCardView: View {
     }
 
     private var shouldShowWallBadgeRow: Bool {
-        showPublishedYear
-            || (displayOptions.showKindTag && book.kind.isKnown)
+        (displayOptions.showKindTag && book.kind.isKnown)
             || (displayOptions.showPrice && book.effectivePaidPrice != nil)
     }
 
@@ -1617,14 +1542,7 @@ private struct BookCoverWallCardView: View {
 
             if shouldShowWallBadgeRow {
                 HStack(spacing: 4) {
-                    if showPublishedYear {
-                        Text(book.publishedYear.map { Lf("%@ 年", String($0)) } ?? L("未填年份"))
-                            .font(.system(size: isCompactGrid ? 8.5 : 9.5, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(book.publishedYear != nil ? YuriTheme.accent : YuriTheme.textTertiary)
-                            .padding(.horizontal, isCompactGrid ? 4 : 5)
-                            .padding(.vertical, 1.5)
-                            .background(book.publishedYear != nil ? YuriTheme.accentSoft : YuriTheme.surfaceElevated, in: Capsule())
-                    } else if displayOptions.showKindTag && book.kind.isKnown {
+                    if displayOptions.showKindTag && book.kind.isKnown {
                         Text(book.kind.localizedDisplayName)
                             .font(.system(size: isCompactGrid ? 8.5 : 9.5, weight: .medium))
                             .foregroundStyle(YuriTheme.accent)

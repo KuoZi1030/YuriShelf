@@ -1,1 +1,0 @@
-# Keep Fonts folder tracked for XcodeGen; actual .ttf binaries are fetched by scripts/fetch_bundled_fonts.sh at build time.

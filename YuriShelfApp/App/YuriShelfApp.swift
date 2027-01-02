@@ -2,12 +2,7 @@ import SwiftUI
 
 @main
 struct YuriShelfApp: App {
-    @StateObject private var environment: AppEnvironment
-
-    init() {
-        BundledFontRegistry.ensureRegistered()
-        _environment = StateObject(wrappedValue: AppEnvironment())
-    }
+    @StateObject private var environment = AppEnvironment()
 
     var body: some Scene {
         WindowGroup {

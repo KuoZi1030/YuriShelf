@@ -48,10 +48,6 @@ public struct OpenLibraryClient: Sendable {
             ?? (coverObj?["small"] as? String)
 
         let parsed = TitleNormalizer.parse(rawTitle: rawTitle, categoryHint: subjects, authorHint: authors, publisherHint: publisher)
-        let publishedYear: Int? = (entry["publish_date"] as? String)
-            .flatMap { HTMLParsingHelper.firstMatch(pattern: #"(19\d{2}|20\d{2})"#, in: $0) }
-            .flatMap(Int.init)
-            .flatMap { (1950...2100).contains($0) ? $0 : nil }
 
         return BookLookupResult(
             isbn: digits,
@@ -68,7 +64,6 @@ public struct OpenLibraryClient: Sendable {
             descriptionSource: nil,
             price: nil,
             priceNote: nil,
-            publishedYear: publishedYear,
             source: "Open Library",
             sourceLanguage: .foreign("Open Library")
         )
@@ -127,10 +122,6 @@ public struct GoogleBooksClient: Sendable {
         let parsed = TitleNormalizer.parse(rawTitle: rawTitle, categoryHint: categories, authorHint: authors, publisherHint: publisher)
         let lang = (info["language"] as? String) ?? ""
         let sourceLabel = lang.isEmpty ? "Google Books" : "Google Books (\(lang))"
-        let publishedYear: Int? = (info["publishedDate"] as? String)
-            .flatMap { HTMLParsingHelper.firstMatch(pattern: #"(19\d{2}|20\d{2})"#, in: $0) }
-            .flatMap(Int.init)
-            .flatMap { (1950...2100).contains($0) ? $0 : nil }
 
         return BookLookupResult(
             isbn: digits,
@@ -147,7 +138,6 @@ public struct GoogleBooksClient: Sendable {
             descriptionSource: desc != nil ? "Google Books" : nil,
             price: nil,
             priceNote: nil,
-            publishedYear: publishedYear,
             source: "Google Books",
             sourceLanguage: .foreign(sourceLabel)
         )

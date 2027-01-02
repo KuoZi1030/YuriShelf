@@ -247,14 +247,6 @@ struct PurchaseCheckView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        YuriScrollDockProbe(
-                            coordinateSpaceName: "purchaseCheckScrollSpace",
-                            isDisabled: !isEmbeddedTab
-                        ) {
-                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
-                                env.collapseDockIfAllowed()
-                            }
-                        }
                         if isLoading {
                             HStack {
                                 Spacer()
@@ -329,7 +321,6 @@ struct PurchaseCheckView: View {
                     .padding(.bottom, isEmbeddedTab ? 104 : 24)
                     .animation(YuriTheme.standardAnimation(reduceMotion: reduceMotion), value: inspectedItem?.id)
                 }
-                .coordinateSpace(name: "purchaseCheckScrollSpace")
             }
             .background(YuriTheme.background)
 
