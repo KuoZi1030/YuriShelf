@@ -30,28 +30,6 @@
 	<string>需要使用相簿權限，讓您上傳自訂封面或從照片辨識 ISBN 條碼。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>需要使用相簿儲存權限，將您製作的「曬書架」質感收藏圖存進相簿。</string>
-	<key>UIAppFonts</key>
-	<array>
-		<string>Fonts/NotoSansTC-VF.ttf</string>
-		<string>Fonts/NotoSerifTC-VF.ttf</string>
-		<string>Fonts/jf-openhuninn-2.1.ttf</string>
-		<string>Fonts/LXGWWenKaiTC-Regular.ttf</string>
-		<string>Fonts/NotoSansSC-VF.ttf</string>
-		<string>Fonts/NotoSerifSC-VF.ttf</string>
-		<string>Fonts/LXGWWenKaiLite-Regular.ttf</string>
-		<string>Fonts/ZenKakuGothicNew-Regular.ttf</string>
-		<string>Fonts/ZenKakuGothicNew-Bold.ttf</string>
-		<string>Fonts/ZenOldMincho-Regular.ttf</string>
-		<string>Fonts/ZenOldMincho-Bold.ttf</string>
-		<string>Fonts/ZenMaruGothic-Regular.ttf</string>
-		<string>Fonts/ZenMaruGothic-Bold.ttf</string>
-		<string>Fonts/KleeOne-Regular.ttf</string>
-		<string>Fonts/Inter-VF.ttf</string>
-		<string>Fonts/Lora-VF.ttf</string>
-		<string>Fonts/Nunito-VF.ttf</string>
-		<string>Fonts/PlayfairDisplay-VF.ttf</string>
-		<string>Fonts/JetBrainsMono-VF.ttf</string>
-	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

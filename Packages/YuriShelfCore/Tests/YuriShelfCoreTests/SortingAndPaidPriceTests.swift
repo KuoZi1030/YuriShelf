@@ -105,25 +105,4 @@ struct SortingAndPaidPriceTests {
         let groups = VolumeSorter.groupBySeries([a, zPinned], order: .priceHighToLow)
         #expect(groups.first?.books.first?.id == zPinned.id)
     }
-
-    @Test("Kingstone & Kadokawa scrapers extract publishedYear from real HTML layouts")
-    func scrapersExtractPublishedYear() {
-        let ksHTML = """
-        <script type="application/ld+json">
-        {"@type":"Book","name":"上伊那牡丹，醉姿如百合 1","isbn":"9786260251444","author":{"name":"塀"},"publisher":{"name":"東立"}}
-        </script>
-        <ul><li><span class="title_basic">出版日：</span>2026/12/25 </li></ul>
-        """
-        let ksParsed = KingstoneScraper.parseProductPage(html: ksHTML, expectedISBN: "9786260251444")
-        #expect(ksParsed?.publishedYear == 2026)
-
-        let kadoHTML = """
-        <meta property="og:title" content="人妻教師與班上女高中生陷入愛戀 1" />
-        <script type="application/ld+json">
-        {"@type":"Product","name":"人妻教師與班上女高中生陷入愛戀 1","description":"作者：入間人間\\n上市日期：2025/04/10","offers":{"price":250}}
-        </script>
-        """
-        let kadoParsed = KadokawaScraper.parseProductPage(html: kadoHTML, isbn: "9786264452205")
-        #expect(kadoParsed?.publishedYear == 2025)
-    }
 }

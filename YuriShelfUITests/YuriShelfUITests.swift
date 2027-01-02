@@ -64,15 +64,9 @@ final class YuriShelfUITests: XCTestCase {
             }
         }
 
-        // 切換至封面牆（同時驗證捲動時底部導覽膠囊向右縮成一顆球、點一下再次展開，且不會上界卡死）
+        // 切換至封面牆（同時驗證先捲動再切換分組／版面後不會上界卡死，首本仍可回到頂部）
         app.swipeUp()
-        pause(0.45)
-        let expandOrbBtn = app.buttons["展開導覽列"].firstMatch
-        if expandOrbBtn.waitForExistence(timeout: 3) {
-            capture("04b_dark_dock_collapsed_orb")
-            expandOrbBtn.tap()
-            pause(0.45)
-        }
+        pause(0.35)
         let wallBtn = app.buttons["封面牆模式"]
         XCTAssertTrue(wallBtn.waitForExistence(timeout: 4))
         wallBtn.tap()
@@ -147,13 +141,10 @@ final class YuriShelfUITests: XCTestCase {
             app.swipeLeft()
             pause(0.6)
             capture("09_dark_book_detail_paged")
-            // 驗證大力由上往下滑快速退出書籍詳情頁（若模擬器手勢距離不足則備援點關閉）
-            app.swipeDown(velocity: .fast)
-            pause(0.55)
             let closeBtn = app.buttons["關閉"].firstMatch
-            if closeBtn.exists && closeBtn.isHittable {
+            if closeBtn.waitForExistence(timeout: 3) {
                 closeBtn.tap()
-                pause(0.45)
+                pause(0.5)
             }
         }
 
@@ -321,7 +312,7 @@ final class YuriShelfUITests: XCTestCase {
         pause(0.65)
         capture("24b_zh_hant_songti_shelf")
 
-        // Traditional Chinese + Bundled Open Huninn Rounded (jf 粉圓體) — 視覺驗證 App 自帶粉圓體
+        // Traditional Chinese + True Rounded CJK (HiraMaruProN-W4) — 視覺驗證繁中真圓體切換效果
         let tcRoundedApp = launchApp(arguments: [
             "--uitesting",
             "--uitesting-seed",
@@ -332,19 +323,6 @@ final class YuriShelfUITests: XCTestCase {
         XCTAssertTrue(tcRoundedApp.staticTexts["我的書架"].waitForExistence(timeout: 8))
         pause(0.65)
         capture("24c_zh_hant_rounded_shelf")
-
-        // Traditional Chinese + Bundled LXGW WenKai TC (霞鶩文楷) + 出版年份排序驗證
-        let tcKaitiApp = launchApp(arguments: [
-            "--uitesting",
-            "--uitesting-seed",
-            "--uitesting-lang=zh-Hant",
-            "--uitesting-font=kaitiTC",
-            "--uitesting-accent=terracotta",
-            "--uitesting-sort=publishedNewest"
-        ])
-        XCTAssertTrue(tcKaitiApp.staticTexts["我的書架"].waitForExistence(timeout: 8))
-        pause(0.65)
-        capture("24d_zh_hant_kaiti_year_sort")
 
         // English + New York Serif (Dark Rose)
         let enApp = launchApp(arguments: [

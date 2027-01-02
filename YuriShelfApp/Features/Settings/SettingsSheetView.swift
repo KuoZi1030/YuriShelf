@@ -489,17 +489,16 @@ private struct LanguageFontSettingsSubView: View {
                             }
                         }
 
-                        // 即時字體預覽卡（100% App 自帶離線字體）
+                        // 即時字體預覽卡
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text(L("字體即時預覽"))
                                     .yuriFont(size: 10.5, weight: .semibold)
                                     .foregroundStyle(YuriTheme.accent)
                                 Spacer()
-                                Text("\(env.activeFont.displayName) · \(L("App 內建離線字體"))")
-                                    .yuriFont(size: 10, weight: .medium)
+                                Text(env.activeFont.displayName)
+                                    .yuriFont(size: 10.5, weight: .medium)
                                     .foregroundStyle(YuriTheme.textTertiary)
-                                    .lineLimit(1)
                             }
                             Text(env.appLanguage.sampleTitle)
                                 .font(env.activeFont.font(size: 18, weight: .bold))
@@ -540,14 +539,6 @@ private struct InteractionSettingsSubView: View {
             VStack(alignment: .leading, spacing: 16) {
                 subCard(title: L("手勢與互動回饋"), icon: "hand.draw") {
                     VStack(spacing: 12) {
-                        toggleRow(
-                            title: L("滑動時收合底部導覽列"),
-                            subtitle: L("上下滑動書架時，底部膠囊自動向右縮成圓球，點一下即可展開"),
-                            isOn: $env.isDockAutoCollapseEnabled
-                        )
-
-                        Divider().overlay(YuriTheme.border.opacity(0.6))
-
                         toggleRow(
                             title: L("書架清單左滑快速移除"),
                             subtitle: L("僅清單模式生效；左滑到底可直接移除，附 4 秒防誤刪復原提示"),
@@ -667,15 +658,9 @@ private struct CacheEnrichSettingsSubView: View {
                         Divider().overlay(YuriTheme.border.opacity(0.6))
 
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(L("若書庫中有缺少封面、內容簡介或出版年份的書籍，可一鍵向台灣書店自動補齊。"))
+                            Text(L("若書庫中有缺少封面或內容簡介的書籍，可一鍵重新向台灣書店補齊。"))
                                 .yuriFont(.caption2)
                                 .foregroundStyle(YuriTheme.textSecondary)
-
-                            if env.missingPublishedYearCount > 0 {
-                                Text(Lf("尚有 %d 本未填出版年份", env.missingPublishedYearCount))
-                                    .yuriFont(.caption2, weight: .medium)
-                                    .foregroundStyle(YuriTheme.accent)
-                            }
 
                             if let progress = env.enrichProgressText {
                                 HStack(spacing: 8) {
@@ -697,14 +682,14 @@ private struct CacheEnrichSettingsSubView: View {
                                     if result.checked == 0 {
                                         showFeedback(L("書架上所有書籍都已有封面與簡介囉！"))
                                     } else {
-                                        showFeedback(Lf("已補齊 %d 本書目資料", result.updated))
+                                        showFeedback(Lf("檢查了 %d 本缺漏書籍，成功補齊 %d 本封面或簡介。", result.checked, result.updated))
                                     }
                                 }
                             } label: {
                                 HStack(spacing: 6) {
                                     Image(systemName: "wand.and.stars")
                                         .font(.system(size: 13.5, weight: .semibold))
-                                    Text(env.isEnrichingMissingMetadata ? L("正在補抓書目資料…") : L("一鍵補齊缺失封面、簡介與出版年份"))
+                                    Text(env.isEnrichingMissingMetadata ? L("正在補抓書目資料…") : L("一鍵補抓缺失封面與簡介"))
                                         .yuriFont(.caption, weight: .semibold)
                                 }
                                 .foregroundStyle(YuriTheme.onAccent)

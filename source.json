@@ -20,15 +20,6 @@
       "category": "utilities",
       "versions": [
         {
-          "version": "1.9.1",
-          "buildVersion": "67",
-          "date": "2027-01-02T03:01:56Z",
-          "localizedDescription": "feat: v1.9.1 bundle 100% offline OFL fonts in-app & fix publication year sort (#24)",
-          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.9.1/YuriShelf-v1.9.1.ipa",
-          "size": 83600778,
-          "minOSVersion": "17.0"
-        },
-        {
           "version": "1.9.0",
           "buildVersion": "62",
           "date": "2027-01-02T01:59:32Z",
