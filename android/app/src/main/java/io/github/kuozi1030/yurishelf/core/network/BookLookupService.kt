@@ -11,13 +11,34 @@ import io.github.kuozi1030.yurishelf.core.parsing.NonBookFilter
 import io.github.kuozi1030.yurishelf.core.parsing.TitleNormalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONArray
-import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
+
+private val scraperJson = Json {
+    ignoreUnknownKeys = true
+    isLenient = true
+}
+
+private fun JsonObject.str(key: String): String =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+
+private fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
+private fun JsonObject.arr(key: String): JsonArray? = this[key] as? JsonArray
+private fun parseJsonObject(raw: String): JsonObject? = try {
+    scraperJson.parseToJsonElement(raw.trim()) as? JsonObject
+} catch (_: Exception) {
+    null
+}
 
 object HtmlParsingHelper {
     fun firstMatch(pattern: String, text: String, group: Int = 1): String? {
@@ -205,23 +226,16 @@ object KingstoneScraper {
             """<script[^>]*type=["']application/ld\+json["'][^>]*>([\s\S]*?)</script>""",
             html
         )
-        var bookObj: JSONObject? = null
+        var bookObj: JsonObject? = null
         val breadcrumbs = mutableListOf<String>()
 
         for (block in blocks) {
-            val json = try {
-                JSONObject(block.trim())
-            } catch (_: Exception) {
-                continue
-            }
-            val typeStr = json.optString("@type")
+            val json = parseJsonObject(block) ?: continue
+            val typeStr = json.str("@type")
             if (typeStr.contains("BreadcrumbList")) {
-                val list = json.optJSONArray("itemListElement")
-                if (list != null) {
-                    for (i in 0 until list.length()) {
-                        val name = list.optJSONObject(i)?.optString("name").orEmpty()
-                        if (name.isNotEmpty()) breadcrumbs.add(name)
-                    }
+                json.arr("itemListElement")?.forEach { el ->
+                    val name = (el as? JsonObject)?.str("name").orEmpty()
+                    if (name.isNotEmpty()) breadcrumbs.add(name)
                 }
             }
             if (typeStr.contains("Book") || typeStr.contains("Product")) {
@@ -229,32 +243,32 @@ object KingstoneScraper {
             }
         }
         val obj = bookObj ?: return null
-        val pageISBN = ISBNUtility.digitsOnly(obj.optString("isbn").ifEmpty { obj.optString("gtin13") })
+        val pageISBN = ISBNUtility.digitsOnly(obj.str("isbn").ifEmpty { obj.str("gtin13") })
         val target = ISBNUtility.digitsOnly(expectedISBN)
         if (target.isNotEmpty()) {
             val matchesJSON = pageISBN.isNotEmpty() && pageISBN == target
             if (!matchesJSON && !html.contains(target)) return null
         }
 
-        val rawName = obj.optString("name").trim()
+        val rawName = obj.str("name")
         if (rawName.isEmpty()) return null
 
-        val authorName = when (val a = obj.opt("author")) {
-            is JSONObject -> a.optString("name")
-            is JSONArray -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("name")?.takeIf(String::isNotEmpty) }.joinToString(" / ")
-            is String -> a
+        val authorName = when (val a: JsonElement? = obj["author"]) {
+            is JsonObject -> a.str("name")
+            is JsonArray -> a.mapNotNull { (it as? JsonObject)?.str("name")?.takeIf(String::isNotEmpty) }.joinToString(" / ")
+            is JsonPrimitive -> a.contentOrNull.orEmpty()
             else -> ""
         }
-        val publisherName = when (val p = obj.opt("publisher")) {
-            is JSONObject -> p.optString("name").trim()
-            is String -> p.trim()
+        val publisherName = when (val p: JsonElement? = obj["publisher"]) {
+            is JsonObject -> p.str("name")
+            is JsonPrimitive -> p.contentOrNull?.trim().orEmpty()
             else -> ""
         }
         val parsed = TitleNormalizer.parse(rawName, breadcrumbs.joinToString(" / "), authorName, publisherName)
 
-        val coverURL = when (val img = obj.opt("image")) {
-            is JSONArray -> (0 until img.length()).mapNotNull { img.optString(it) }.firstOrNull { !HtmlParsingHelper.isPlaceholderCoverURL(it) }
-            is String -> img.takeIf { !HtmlParsingHelper.isPlaceholderCoverURL(it) }
+        val coverURL = when (val img: JsonElement? = obj["image"]) {
+            is JsonArray -> img.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.firstOrNull { !HtmlParsingHelper.isPlaceholderCoverURL(it) }
+            is JsonPrimitive -> img.contentOrNull?.takeIf { !HtmlParsingHelper.isPlaceholderCoverURL(it) }
             else -> null
         }
 
@@ -267,7 +281,7 @@ object KingstoneScraper {
             if (cleaned.length >= 8) description = cleaned
         }
         if (description == null) {
-            val ldDesc = HtmlParsingHelper.stripHTMLTags(obj.optString("description"))
+            val ldDesc = HtmlParsingHelper.stripHTMLTags(obj.str("description"))
             if (ldDesc.isNotEmpty() && !ldDesc.contains("| ISBN:")) description = ldDesc
         }
         if (description == null) {
@@ -284,7 +298,7 @@ object KingstoneScraper {
             ?: HtmlParsingHelper.firstMatch("""定價[^0-9]{0,20}(\d{2,5})""", html)
                 ?.toIntOrNull()?.takeIf { it > 0 }
 
-        val publishedYear = obj.optString("datePublished").takeIf { it.isNotEmpty() }
+        val publishedYear = obj.str("datePublished").takeIf { it.isNotEmpty() }
             ?.let { HtmlParsingHelper.firstMatch("""(19\d{2}|20\d{2})""", it)?.toIntOrNull() }
             ?.takeIf { it in 1950..2100 }
             ?: HtmlParsingHelper.firstMatch("""出版日(?:期)?[\s\S]{0,40}?(19\d{2}|20\d{2})""", html)
@@ -320,47 +334,40 @@ object KadokawaScraper {
             """<script[^>]*type=["']application/ld\+json["'][^>]*>([\s\S]*?)</script>""",
             html
         )
-        var productObj: JSONObject? = null
+        var productObj: JsonObject? = null
         val breadcrumbs = mutableListOf<String>()
 
         for (block in blocks) {
-            val json = try {
-                JSONObject(block.trim())
-            } catch (_: Exception) {
-                continue
-            }
-            val typeStr = json.optString("@type")
+            val json = parseJsonObject(block) ?: continue
+            val typeStr = json.str("@type")
             if (typeStr.contains("Product")) {
                 productObj = json
             } else if (typeStr.contains("BreadcrumbList")) {
-                val items = json.optJSONArray("itemListElement")
-                if (items != null) {
-                    for (i in 0 until items.length()) {
-                        val name = items.optJSONObject(i)?.optString("name").orEmpty()
-                        if (name.isNotEmpty()) breadcrumbs.add(name)
-                    }
+                json.arr("itemListElement")?.forEach { el ->
+                    val name = (el as? JsonObject)?.str("name").orEmpty()
+                    if (name.isNotEmpty()) breadcrumbs.add(name)
                 }
             }
         }
 
-        val rawTitle = productObj?.optString("name")?.takeIf { it.isNotEmpty() } ?: ogTitle.orEmpty()
+        val rawTitle = productObj?.str("name")?.takeIf { it.isNotEmpty() } ?: ogTitle.orEmpty()
         val trimmedTitle = TitleNormalizer.decodeBasicHTMLEntities(rawTitle).trim()
         if (trimmedTitle.isEmpty() || trimmedTitle == "台灣角川") return null
 
-        val rawDesc = productObj?.optString("description")?.takeIf { it.isNotEmpty() }?.let { HtmlParsingHelper.stripHTMLTags(it) }
+        val rawDesc = productObj?.str("description")?.takeIf { it.isNotEmpty() }?.let { HtmlParsingHelper.stripHTMLTags(it) }
         val author = rawDesc?.let {
             HtmlParsingHelper.firstMatch("""作者[：:]\s*([^\n\r。，,（(]+)""", it)
         }?.let { AuthorNormalizer.clean(it) }.orEmpty()
 
-        val regularPrice = productObj?.optJSONObject("offers")?.let { offers ->
-            val p = offers.optDouble("price", -1.0)
-            if (p > 0) p.roundToInt() else offers.optString("price").toDoubleOrNull()?.takeIf { it > 0 }?.roundToInt()
+        val regularPrice = productObj?.obj("offers")?.let { offers ->
+            val p = (offers["price"] as? JsonPrimitive)?.doubleOrNull
+            if (p != null && p > 0) p.roundToInt() else null
         }
 
         val parsed = TitleNormalizer.parse(trimmedTitle, breadcrumbs.joinToString(" / "), author, "台灣角川")
         val cover = if (HtmlParsingHelper.isPlaceholderCoverURL(ogImage)) null else ogImage
 
-        val publishedYear = productObj?.optString("datePublished")?.takeIf { it.isNotEmpty() }
+        val publishedYear = productObj?.str("datePublished")?.takeIf { it.isNotEmpty() }
             ?.let { HtmlParsingHelper.firstMatch("""(19\d{2}|20\d{2})""", it)?.toIntOrNull() }
             ?.takeIf { it in 1950..2100 }
             ?: rawDesc?.let {
@@ -502,76 +509,62 @@ class BookLookupService(private val http: BookHttpClient = BookHttpClient()) {
     private suspend fun lookupGoogleBooks(isbn: String): BookLookupResult? {
         val resp = http.get("https://www.googleapis.com/books/v1/volumes?q=isbn:$isbn") ?: return null
         if (resp.first != 200) return null
-        return try {
-            val items = JSONObject(resp.second).optJSONArray("items") ?: return null
-            val info = items.optJSONObject(0)?.optJSONObject("volumeInfo") ?: return null
-            val title = info.optString("title").trim()
-            if (title.isEmpty()) return null
-            val parsed = TitleNormalizer.parse(title)
-            val authors = info.optJSONArray("authors")?.let { arr ->
-                (0 until arr.length()).mapNotNull { arr.optString(it) }.joinToString(" / ")
-            }.orEmpty()
-            val img = info.optJSONObject("imageLinks")?.optString("thumbnail")
-                ?.replace("http://", "https://")
-            val year = HtmlParsingHelper.firstMatch("""(19\d{2}|20\d{2})""", info.optString("publishedDate"))
-                ?.toIntOrNull()?.takeIf { it in 1950..2100 }
-            BookLookupResult(
-                isbn = isbn,
-                found = true,
-                title = parsed.title,
-                series = parsed.series,
-                volume = parsed.volume,
-                author = AuthorNormalizer.clean(authors),
-                publisher = info.optString("publisher"),
-                edition = parsed.edition,
-                kind = parsed.kind,
-                coverURL = img?.takeIf { !HtmlParsingHelper.isPlaceholderCoverURL(it) },
-                description = info.optString("description").takeIf { it.isNotEmpty() },
-                descriptionSource = if (info.has("description")) "Google Books" else null,
-                publishedYear = year,
-                source = "Google Books",
-                sourceLanguage = "foreign"
-            )
-        } catch (_: Exception) {
-            null
-        }
+        val root = parseJsonObject(resp.second) ?: return null
+        val info = (root.arr("items")?.firstOrNull() as? JsonObject)?.obj("volumeInfo") ?: return null
+        val title = info.str("title")
+        if (title.isEmpty()) return null
+        val parsed = TitleNormalizer.parse(title)
+        val authors = info.arr("authors")?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.joinToString(" / ").orEmpty()
+        val img = info.obj("imageLinks")?.str("thumbnail")?.replace("http://", "https://")?.takeIf { it.isNotEmpty() }
+        val year = HtmlParsingHelper.firstMatch("""(19\d{2}|20\d{2})""", info.str("publishedDate"))
+            ?.toIntOrNull()?.takeIf { it in 1950..2100 }
+        val desc = info.str("description").takeIf { it.isNotEmpty() }
+        return BookLookupResult(
+            isbn = isbn,
+            found = true,
+            title = parsed.title,
+            series = parsed.series,
+            volume = parsed.volume,
+            author = AuthorNormalizer.clean(authors),
+            publisher = info.str("publisher"),
+            edition = parsed.edition,
+            kind = parsed.kind,
+            coverURL = img?.takeIf { !HtmlParsingHelper.isPlaceholderCoverURL(it) },
+            description = desc,
+            descriptionSource = if (desc != null) "Google Books" else null,
+            publishedYear = year,
+            source = "Google Books",
+            sourceLanguage = "foreign"
+        )
     }
 
     private suspend fun lookupOpenLibrary(isbn: String): BookLookupResult? {
         val resp = http.get("https://openlibrary.org/api/books?bibkeys=ISBN:$isbn&format=json&jscmd=data") ?: return null
         if (resp.first != 200) return null
-        return try {
-            val data = JSONObject(resp.second).optJSONObject("ISBN:$isbn") ?: return null
-            val title = data.optString("title").trim()
-            if (title.isEmpty()) return null
-            val parsed = TitleNormalizer.parse(title)
-            val authors = data.optJSONArray("authors")?.let { arr ->
-                (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("name") }.joinToString(" / ")
-            }.orEmpty()
-            val publisher = data.optJSONArray("publishers")?.optJSONObject(0)?.optString("name").orEmpty()
-            val cover = data.optJSONObject("cover")?.let { c ->
-                c.optString("large").ifEmpty { c.optString("medium") }
-            }?.takeIf { it.isNotEmpty() }
-            val year = HtmlParsingHelper.firstMatch("""(19\d{2}|20\d{2})""", data.optString("publish_date"))
-                ?.toIntOrNull()?.takeIf { it in 1950..2100 }
-            BookLookupResult(
-                isbn = isbn,
-                found = true,
-                title = parsed.title,
-                series = parsed.series,
-                volume = parsed.volume,
-                author = AuthorNormalizer.clean(authors),
-                publisher = publisher,
-                edition = parsed.edition,
-                kind = parsed.kind,
-                coverURL = cover,
-                publishedYear = year,
-                source = "Open Library",
-                sourceLanguage = "foreign"
-            )
-        } catch (_: Exception) {
-            null
-        }
+        val data = parseJsonObject(resp.second)?.obj("ISBN:$isbn") ?: return null
+        val title = data.str("title")
+        if (title.isEmpty()) return null
+        val parsed = TitleNormalizer.parse(title)
+        val authors = data.arr("authors")?.mapNotNull { (it as? JsonObject)?.str("name") }?.joinToString(" / ").orEmpty()
+        val publisher = (data.arr("publishers")?.firstOrNull() as? JsonObject)?.str("name").orEmpty()
+        val cover = data.obj("cover")?.let { c -> c.str("large").ifEmpty { c.str("medium") } }?.takeIf { it.isNotEmpty() }
+        val year = HtmlParsingHelper.firstMatch("""(19\d{2}|20\d{2})""", data.str("publish_date"))
+            ?.toIntOrNull()?.takeIf { it in 1950..2100 }
+        return BookLookupResult(
+            isbn = isbn,
+            found = true,
+            title = parsed.title,
+            series = parsed.series,
+            volume = parsed.volume,
+            author = AuthorNormalizer.clean(authors),
+            publisher = publisher,
+            edition = parsed.edition,
+            kind = parsed.kind,
+            coverURL = cover,
+            publishedYear = year,
+            source = "Open Library",
+            sourceLanguage = "foreign"
+        )
     }
 
     private fun mergeResults(primary: BookLookupResult?, secondary: BookLookupResult): BookLookupResult {
