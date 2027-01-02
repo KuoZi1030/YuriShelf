@@ -1459,7 +1459,7 @@ private struct BookListRowView: View {
                         }
                         if showPublishedYear {
                             if let year = book.publishedYear {
-                                YuriPillTag(text: Lf("%d 年", year), color: YuriTheme.accent, background: YuriTheme.accentSoft)
+                                YuriPillTag(text: Lf("%@ 年", String(year)), color: YuriTheme.accent, background: YuriTheme.accentSoft)
                             } else {
                                 YuriPillTag(text: L("未填年份"), color: YuriTheme.textTertiary, background: YuriTheme.surfaceElevated)
                             }
@@ -1618,7 +1618,7 @@ private struct BookCoverWallCardView: View {
             if shouldShowWallBadgeRow {
                 HStack(spacing: 4) {
                     if showPublishedYear {
-                        Text(book.publishedYear.map { Lf("%d 年", $0) } ?? L("未填年份"))
+                        Text(book.publishedYear.map { Lf("%@ 年", String($0)) } ?? L("未填年份"))
                             .font(.system(size: isCompactGrid ? 8.5 : 9.5, weight: .semibold).monospacedDigit())
                             .foregroundStyle(book.publishedYear != nil ? YuriTheme.accent : YuriTheme.textTertiary)
                             .padding(.horizontal, isCompactGrid ? 4 : 5)

@@ -743,7 +743,7 @@ public enum YuriL10n {
         "尚有 %d 本未填出版年份": ("尚有 %d 本未填出版年份", "%d books missing publication year", "出版年未登録が %d 冊あります"),
         "一鍵補齊年份": ("一键补齐年份", "Auto-Fill Years", "出版年を一括補完"),
         "正在補齊…": ("正在补齐…", "Fetching…", "取得中…"),
-        "%d 年": ("%d 年", "%d", "%d年"),
+        "%@ 年": ("%@ 年", "%@", "%@年"),
         "未填年份": ("未填年份", "No Year", "年未登録"),
         "App 內建離線字體": ("App 内置离线字体", "Bundled Offline Fonts", "アプリ内蔵オフラインフォント"),
         "若書庫中有缺少封面、內容簡介或出版年份的書籍，可一鍵向台灣書店自動補齊。": ("若书库中有缺少封面、内容简介或出版年份的书籍，可一键向台湾书店自动补齐。", "Auto-fetch missing covers, synopses, and publication years from bookstores.", "表紙・あらすじ・出版年が未登録の書籍を自動で一括補完します。"),
