@@ -178,6 +178,14 @@ final class AppEnvironment: ObservableObject {
     @Published var isSwipeDeleteEnabled: Bool {
         didSet { UserDefaults.standard.set(isSwipeDeleteEnabled, forKey: "yuri.swipeDeleteEnabled") }
     }
+    @Published var isDockAutoCollapseEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(isDockAutoCollapseEnabled, forKey: "yuri.dockAutoCollapseEnabled")
+            if !isDockAutoCollapseEnabled {
+                expandDock()
+            }
+        }
+    }
     @Published var isHapticsEnabled: Bool {
         didSet { UserDefaults.standard.set(isHapticsEnabled, forKey: "yuri.hapticsEnabled") }
     }
@@ -302,6 +310,7 @@ final class AppEnvironment: ObservableObject {
             self.sortOrder = sortArg.flatMap(LibrarySortOrder.init(rawValue:)) ?? .seriesDefault
 
             self.isSwipeDeleteEnabled = true
+            self.isDockAutoCollapseEnabled = true
             self.isHapticsEnabled = false
             self.isScanSoundEnabled = false
             self.defaultLaunchTab = .bookshelf
@@ -374,6 +383,12 @@ final class AppEnvironment: ObservableObject {
             self.isSwipeDeleteEnabled = true
         } else {
             self.isSwipeDeleteEnabled = UserDefaults.standard.bool(forKey: "yuri.swipeDeleteEnabled")
+        }
+
+        if UserDefaults.standard.object(forKey: "yuri.dockAutoCollapseEnabled") == nil {
+            self.isDockAutoCollapseEnabled = true
+        } else {
+            self.isDockAutoCollapseEnabled = UserDefaults.standard.bool(forKey: "yuri.dockAutoCollapseEnabled")
         }
 
         if UserDefaults.standard.object(forKey: "yuri.hapticsEnabled") == nil {
@@ -584,7 +599,7 @@ final class AppEnvironment: ObservableObject {
     // MARK: - Scroll-to-Top & Purchase Search History (B3 / B5)
 
     func collapseDockIfAllowed() {
-        guard !isDockCollapsed, !isBatchManaging else { return }
+        guard isDockAutoCollapseEnabled, !isDockCollapsed, !isBatchManaging else { return }
         guard Date() >= dockExpandGraceUntil else { return }
         isDockCollapsed = true
     }

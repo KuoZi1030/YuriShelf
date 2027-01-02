@@ -751,6 +751,8 @@ public enum YuriL10n {
         "已補齊 %d 本書目資料": ("已补齐 %d 本书目资料", "Updated %d books", "%d 冊の書誌データを補完しました"),
         "全部書籍均已具備出版年份": ("全部书籍均已具备出版年份", "All books already have publication years", "すべての書籍に出版年が登録済みです"),
         "展開導覽列": ("展开导航栏", "Expand Navigation Bar", "ナビゲーションを展開"),
+        "滑動時收合底部導覽列": ("滑动时收合底部导航栏", "Auto-Collapse Bottom Dock on Scroll", "スクロール時に下部バーを折りたたむ"),
+        "上下滑動書架時，底部膠囊自動向右縮成圓球，點一下即可展開": ("上下滑动书架时，底部胶囊自动向右缩成圆球，点一下即可展开", "Shrinks the bottom capsule dock into a right-side orb while scrolling; tap to expand.", "上下スクロール時に下部カプセルを右側の丸ボタンに縮小し、タップで再展開します。"),
     ]
 }
 

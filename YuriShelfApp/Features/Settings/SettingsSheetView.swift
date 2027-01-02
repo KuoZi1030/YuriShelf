@@ -541,6 +541,14 @@ private struct InteractionSettingsSubView: View {
                 subCard(title: L("手勢與互動回饋"), icon: "hand.draw") {
                     VStack(spacing: 12) {
                         toggleRow(
+                            title: L("滑動時收合底部導覽列"),
+                            subtitle: L("上下滑動書架時，底部膠囊自動向右縮成圓球，點一下即可展開"),
+                            isOn: $env.isDockAutoCollapseEnabled
+                        )
+
+                        Divider().overlay(YuriTheme.border.opacity(0.6))
+
+                        toggleRow(
                             title: L("書架清單左滑快速移除"),
                             subtitle: L("僅清單模式生效；左滑到底可直接移除，附 4 秒防誤刪復原提示"),
                             isOn: $env.isSwipeDeleteEnabled
