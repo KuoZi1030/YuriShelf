@@ -20,6 +20,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.9.2",
+          "buildVersion": "69",
+          "date": "2027-01-02T04:42:29Z",
+          "localizedDescription": "feat: v1.9.2 remove custom fonts (keep 4 languages), add book detail pull-down dismiss & fix publication year sort (#27)",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.9.2/YuriShelf-v1.9.2.ipa",
+          "size": 2613539,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.9.0",
           "buildVersion": "62",
           "date": "2027-01-02T01:59:32Z",
