@@ -7,3 +7,4 @@ Packages/YuriShelfCore/.build/
 Packages/YuriShelfCore/.swiftpm/
 xcuserdata/
 *.xcuserstate
+YuriShelfApp/Resources/Fonts/*.ttf

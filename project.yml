@@ -14,8 +14,8 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-    MARKETING_VERSION: "1.9.0"
-    CURRENT_PROJECT_VERSION: "35"
+    MARKETING_VERSION: "1.9.1"
+    CURRENT_PROJECT_VERSION: "36"
     DEVELOPMENT_LANGUAGE: zh-Hant
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     APP_GROUP_ID: group.com.yurishelf.app
@@ -31,6 +31,11 @@ targets:
           - "**/*.md"
           - "Info.plist"
           - "*.entitlements"
+          - "Resources/Fonts"
+          - "Resources/Fonts/**"
+      - path: YuriShelfApp/Resources/Fonts
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: YuriShelf

@@ -6,6 +6,8 @@ on:
     paths:
       - 'YuriShelfApp/**'
       - 'YuriShelfUITests/**'
+      - 'Packages/YuriShelfCore/**'
+      - 'scripts/fetch_bundled_fonts.sh'
       - 'project.yml'
       - '.github/workflows/ui-audit.yml'
 
@@ -17,6 +19,11 @@ jobs:
     steps:
       - name: 檢出程式碼
         uses: actions/checkout@v4
+
+      - name: 下載並打包 App 自帶開源字體（OFL 1.1）
+        run: |
+          chmod +x scripts/fetch_bundled_fonts.sh
+          ./scripts/fetch_bundled_fonts.sh
 
       - name: 安裝 XcodeGen 並產生 .xcodeproj
         run: |

@@ -312,7 +312,7 @@ final class YuriShelfUITests: XCTestCase {
         pause(0.65)
         capture("24b_zh_hant_songti_shelf")
 
-        // Traditional Chinese + True Rounded CJK (HiraMaruProN-W4) — 視覺驗證繁中真圓體切換效果
+        // Traditional Chinese + Bundled Open Huninn Rounded (jf 粉圓體) — 視覺驗證 App 自帶粉圓體
         let tcRoundedApp = launchApp(arguments: [
             "--uitesting",
             "--uitesting-seed",
@@ -323,6 +323,19 @@ final class YuriShelfUITests: XCTestCase {
         XCTAssertTrue(tcRoundedApp.staticTexts["我的書架"].waitForExistence(timeout: 8))
         pause(0.65)
         capture("24c_zh_hant_rounded_shelf")
+
+        // Traditional Chinese + Bundled LXGW WenKai TC (霞鶩文楷) + 出版年份排序驗證
+        let tcKaitiApp = launchApp(arguments: [
+            "--uitesting",
+            "--uitesting-seed",
+            "--uitesting-lang=zh-Hant",
+            "--uitesting-font=kaitiTC",
+            "--uitesting-accent=terracotta",
+            "--uitesting-sort=publishedNewest"
+        ])
+        XCTAssertTrue(tcKaitiApp.staticTexts["我的書架"].waitForExistence(timeout: 8))
+        pause(0.65)
+        capture("24d_zh_hant_kaiti_year_sort")
 
         // English + New York Serif (Dark Rose)
         let enApp = launchApp(arguments: [

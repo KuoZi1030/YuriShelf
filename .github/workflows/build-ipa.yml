@@ -43,6 +43,11 @@ jobs:
         working-directory: Packages/YuriShelfCore
         run: swift test --disable-xctest --enable-swift-testing
 
+      - name: 下載並打包 App 自帶開源字體（OFL 1.1）
+        run: |
+          chmod +x scripts/fetch_bundled_fonts.sh
+          ./scripts/fetch_bundled_fonts.sh
+
       - name: 安裝 XcodeGen 並同步 .xcodeproj
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
