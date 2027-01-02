@@ -20,6 +20,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.9.0",
+          "buildVersion": "62",
+          "date": "2027-01-02T01:59:32Z",
+          "localizedDescription": "feat: v1.9.0 layered settings, 8x3 themes, paid price, 10 sorts, pin, tags, native pager & real CJK fonts (#22)",
+          "downloadURL": "https://github.com/KuoZi1030/YuriShelf/releases/download/v1.9.0/YuriShelf-v1.9.0.ipa",
+          "size": 2614886,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.8.0",
           "buildVersion": "57",
           "date": "2027-01-01T17:31:51Z",
