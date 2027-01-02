@@ -11,6 +11,8 @@ on:
       - 'LICENSE'
       - 'docs/**'
       - '.github/ISSUE_TEMPLATE/**'
+      - 'android/**'
+      - '.github/workflows/build-android.yml'
   pull_request:
     paths-ignore:
       - 'source.json'
@@ -20,6 +22,8 @@ on:
       - 'LICENSE'
       - 'docs/**'
       - '.github/ISSUE_TEMPLATE/**'
+      - 'android/**'
+      - '.github/workflows/build-android.yml'
   workflow_dispatch:
 
 permissions:
