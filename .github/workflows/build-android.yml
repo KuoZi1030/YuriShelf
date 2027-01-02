@@ -1,0 +1,86 @@
+name: Build Android APK (YuriShelf)
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-android.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-build-apk:
+    name: 測試核心並編譯 Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 檢出程式碼
+        uses: actions/checkout@v4
+
+      - name: 設定 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 設定 Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: 執行核心單元測試
+        working-directory: android
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: 編譯 Android APK（支援 Android 8.0+ / ZenFone 3 Android 9）
+        working-directory: android
+        run: gradle assembleDebug --stacktrace
+
+      - name: 整理版本化 APK 檔名
+        id: version
+        run: |
+          APP_VER="$(grep -E 'versionName\s*=' android/app/build.gradle.kts | head -1 | sed -E 's/.*"(.*)".*/\1/')"
+          if [ -z "$APP_VER" ]; then
+            APP_VER="1.0.0"
+          fi
+          APK_NAME="YuriShelf-v${APP_VER}-android.apk"
+          mkdir -p build-android
+          cp android/app/build/outputs/apk/debug/app-debug.apk "build-android/${APK_NAME}"
+          ls -lh "build-android/${APK_NAME}"
+          echo "app_version=${APP_VER}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: 上傳 APK 為 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: YuriShelf-v${{ steps.version.outputs.app_version }}-Android-APK
+          path: build-android/${{ steps.version.outputs.apk_name }}
+          retention-days: 30
+
+      - name: 自動發佈 GitHub Release（Android APK）
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APP_VER="${{ steps.version.outputs.app_version }}"
+          APK_NAME="${{ steps.version.outputs.apk_name }}"
+          APK_FILE="build-android/${APK_NAME}"
+          BASE_TAG="android-v${APP_VER}"
+          if gh release view "$BASE_TAG" >/dev/null 2>&1; then
+            TAG="${BASE_TAG}-b${{ github.run_number }}"
+          else
+            TAG="$BASE_TAG"
+          fi
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          COMMIT_MSG="$(git log -1 --pretty=%s)"
+          NOTES="$(printf '百合書架 Android 版 %s（Build %s）\n支援 Android 8.0+（含 ASUS ZenFone 3 / Android 9）\n\n- Commit: `%s`\n- 變更摘要：%s\n- 直接下載下方 `%s` 安裝即可（首次安裝需允許「安裝未知來源應用程式」）\n- 可直接匯入 iPhone 版百合書架 v1.9.2 的 JSON 備份檔' "$TAG" "${{ github.run_number }}" "$SHORT_SHA" "$COMMIT_MSG" "$APK_NAME")"
+          gh release create "$TAG" "$APK_FILE" \
+            --title "YuriShelf Android ${TAG}" \
+            --notes "$NOTES"
