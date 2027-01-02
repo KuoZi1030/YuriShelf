@@ -242,15 +242,13 @@ public enum YuriTheme {
         return .zhHant
     }()
 
-    public static var activeFont: YuriLanguageFont = .pingfangTC
-
-    /// 依使用者為目前語言挑選的字體動態產生對應字級與粗細的 SwiftUI Font。
+    /// 統一使用 iOS 原生系統字體與語意字級。
     public static func font(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        activeFont.font(size: size, weight: weight)
+        .system(size: size, weight: weight)
     }
 
     public static func font(_ style: YuriTextStyle, weight: Font.Weight? = nil) -> Font {
-        activeFont.font(size: style.pointSize, weight: weight ?? style.defaultWeight)
+        .system(size: style.pointSize, weight: weight ?? style.defaultWeight)
     }
 
     // 背景色階（依底色氛圍動態切換）

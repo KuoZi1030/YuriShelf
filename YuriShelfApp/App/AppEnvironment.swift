@@ -113,55 +113,12 @@ final class AppEnvironment: ObservableObject {
     private var lastDeletedCoverData: Data?
     private var lastDeletedToastToken: UUID?
 
-    // 系統設定（外觀、底色氛圍、強調色、四語切換與各語言字體、手勢、觸覺、掃碼音效、啟動預設分頁）
+    // 系統設定（外觀、底色氛圍、強調色、四語即時切換、手勢、觸覺、掃碼音效、啟動預設分頁）
     @Published var appLanguage: YuriAppLanguage {
         didSet {
             YuriTheme.activeLanguage = appLanguage
-            let resolvedFont = font(for: appLanguage)
-            YuriTheme.activeFont = resolvedFont
-            resolvedFont.applyNavigationBarTypography()
-            resolvedFont.requestSystemFontDownloadIfNeeded { [weak self] in
-                Task { @MainActor in
-                    self?.fontRevision &+= 1
-                }
-            }
             UserDefaults.standard.set(appLanguage.rawValue, forKey: "yuri.appLanguage")
         }
-    }
-    @Published var fontsByLanguage: [String: String] {
-        didSet {
-            let resolvedFont = font(for: appLanguage)
-            YuriTheme.activeFont = resolvedFont
-            resolvedFont.applyNavigationBarTypography()
-            resolvedFont.requestSystemFontDownloadIfNeeded { [weak self] in
-                Task { @MainActor in
-                    self?.fontRevision &+= 1
-                }
-            }
-            if let data = try? JSONEncoder().encode(fontsByLanguage) {
-                UserDefaults.standard.set(data, forKey: "yuri.fontsByLanguage")
-            }
-        }
-    }
-    @Published var fontRevision: Int = 0
-
-    var activeFont: YuriLanguageFont {
-        font(for: appLanguage)
-    }
-
-    func font(for language: YuriAppLanguage) -> YuriLanguageFont {
-        if let raw = fontsByLanguage[language.rawValue],
-           let saved = YuriLanguageFont(rawValue: raw),
-           language.availableFonts.contains(saved) {
-            return saved
-        }
-        return language.defaultFont
-    }
-
-    func setFont(_ font: YuriLanguageFont, for language: YuriAppLanguage) {
-        var updated = fontsByLanguage
-        updated[language.rawValue] = font.rawValue
-        fontsByLanguage = updated
     }
 
     @Published var appearanceMode: YuriAppearanceMode {
@@ -278,14 +235,8 @@ final class AppEnvironment: ObservableObject {
             let langArg = launchArgs.first(where: { $0.hasPrefix("--uitesting-lang=") })
                 .map { String($0.dropFirst("--uitesting-lang=".count)) }
             let resolvedLang = langArg.flatMap(YuriAppLanguage.init(rawValue:)) ?? .zhHant
-            let fontArg = launchArgs.first(where: { $0.hasPrefix("--uitesting-font=") })
-                .map { String($0.dropFirst("--uitesting-font=".count)) }
-            let resolvedFont = fontArg.flatMap(YuriLanguageFont.init(rawValue:)) ?? resolvedLang.defaultFont
             YuriTheme.activeLanguage = resolvedLang
-            YuriTheme.activeFont = resolvedFont
-            resolvedFont.applyNavigationBarTypography()
             self.appLanguage = resolvedLang
-            self.fontsByLanguage = [resolvedLang.rawValue: resolvedFont.rawValue]
 
             self.groupingMode = .all
             self.layoutMode = .list
@@ -304,7 +255,10 @@ final class AppEnvironment: ObservableObject {
             let resolvedAccent = accentArg.flatMap(YuriAccentTheme.init(rawValue:)) ?? .rose
             YuriTheme.activeAccentTheme = resolvedAccent
             self.accentTheme = resolvedAccent
-            self.sortOrder = .seriesDefault
+
+            let sortArg = launchArgs.first(where: { $0.hasPrefix("--uitesting-sort=") })
+                .map { String($0.dropFirst("--uitesting-sort=".count)) }
+            self.sortOrder = sortArg.flatMap(LibrarySortOrder.init(rawValue:)) ?? .seriesDefault
 
             self.isSwipeDeleteEnabled = true
             self.isHapticsEnabled = false
@@ -322,26 +276,8 @@ final class AppEnvironment: ObservableObject {
 
         let savedLangRaw = UserDefaults.standard.string(forKey: "yuri.appLanguage") ?? YuriAppLanguage.zhHant.rawValue
         let resolvedLang = YuriAppLanguage(rawValue: savedLangRaw) ?? .zhHant
-        let savedFontMap: [String: String] = {
-            if let data = UserDefaults.standard.data(forKey: "yuri.fontsByLanguage"),
-               let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
-                return decoded
-            }
-            return [:]
-        }()
-        let resolvedFont: YuriLanguageFont = {
-            if let raw = savedFontMap[resolvedLang.rawValue],
-               let saved = YuriLanguageFont(rawValue: raw),
-               resolvedLang.availableFonts.contains(saved) {
-                return saved
-            }
-            return resolvedLang.defaultFont
-        }()
         YuriTheme.activeLanguage = resolvedLang
-        YuriTheme.activeFont = resolvedFont
-        resolvedFont.applyNavigationBarTypography()
         self.appLanguage = resolvedLang
-        self.fontsByLanguage = savedFontMap
 
         let savedGrouping = UserDefaults.standard.string(forKey: "yuri.groupingMode") ?? ShelfGroupingMode.all.rawValue
         let savedLayout = UserDefaults.standard.string(forKey: "yuri.layoutMode") ?? ShelfLayoutMode.list.rawValue
@@ -634,7 +570,11 @@ final class AppEnvironment: ObservableObject {
         CoverImageCache.shared.clearRemoteCache()
     }
 
-    func enrichMissingCoversAndSynopses() async -> (updated: Int, checked: Int) {
+    var missingPublishedYearCount: Int {
+        books.filter { $0.publishedYear == nil }.count
+    }
+
+    func enrichMissingCoversAndSynopses(publishedYearOnly: Bool = false) async -> (updated: Int, checked: Int) {
         guard !isEnrichingMissingMetadata else { return (0, 0) }
         isEnrichingMissingMetadata = true
         defer {
@@ -643,10 +583,11 @@ final class AppEnvironment: ObservableObject {
         }
 
         let targets = books.filter { book in
+            let missingYear = (book.publishedYear == nil)
+            if publishedYearOnly { return missingYear }
             let missingCover = (book.coverPath == nil || book.coverPath?.isEmpty == true)
                 && (book.coverURL == nil || book.coverURL?.isEmpty == true)
             let missingDesc = (book.description == nil || book.description?.isEmpty == true)
-            let missingYear = (book.publishedYear == nil)
             return missingCover || missingDesc || missingYear
         }
 
@@ -655,52 +596,102 @@ final class AppEnvironment: ObservableObject {
         }
 
         var updatedCount = 0
-        for (idx, book) in targets.enumerated() {
-            enrichProgressText = "正在檢查 \(idx + 1)/\(targets.count)：\(book.displayTitleWithVolume)"
-            let lookup: BookLookupResult?
-            if ISBNUtility.isValidISBN13(book.isbn) {
-                let res = await lookupService.lookupIsbn(book.isbn)
-                lookup = res.found ? res : nil
-            } else {
-                lookup = await lookupService.fetchBookDetail(
-                    title: book.title,
-                    volume: book.volume.isEmpty ? nil : book.volume,
-                    isbn: book.isbn.isEmpty ? nil : book.isbn,
-                    kind: book.kind
-                )
-            }
+        let batchSize = 4
+        var processed = 0
+        let lookupSvc = self.lookupService
 
-            guard let found = lookup else { continue }
-            var modified = book
-            var didChange = false
+        for start in stride(from: 0, to: targets.count, by: batchSize) {
+            let chunk = Array(targets[start..<min(start + batchSize, targets.count)])
+            enrichProgressText = "正在補齊 \(min(processed + chunk.count, targets.count))/\(targets.count)：\(chunk[0].displayTitleWithVolume)"
 
-            if (modified.coverPath == nil || modified.coverPath?.isEmpty == true),
-               (modified.coverURL == nil || modified.coverURL?.isEmpty == true),
-               let coverURL = found.coverURL, !coverURL.isEmpty {
-                modified.coverURL = coverURL
-                didChange = true
-            }
-            if (modified.description == nil || modified.description?.isEmpty == true),
-               let desc = found.description, !desc.isEmpty {
-                modified.description = desc
-                modified.descriptionSource = found.descriptionSource ?? found.source
-                didChange = true
-            }
-            if modified.price == nil, let price = found.price {
-                modified.price = price
-                didChange = true
-            }
-            if modified.publishedYear == nil, let year = found.publishedYear {
-                modified.publishedYear = year
-                didChange = true
-            }
-
-            if didChange {
-                _ = try? repository.updateBook(modified)
-                if modified.coverPath == nil && modified.coverURL != nil {
-                    _ = await lookupService.cacheCoverIfNeeded(for: modified, repository: repository)
+            let results: [(Book, BookLookupResult?)] = await withTaskGroup(of: (Book, BookLookupResult?).self) { group in
+                for book in chunk {
+                    group.addTask {
+                        let lookup: BookLookupResult?
+                        if ISBNUtility.isValidISBN13(book.isbn) {
+                            let res = await lookupSvc.lookupIsbn(book.isbn)
+                            if res.found && res.publishedYear != nil {
+                                lookup = res
+                            } else if res.found {
+                                let byTitle = await lookupSvc.fetchBookDetail(
+                                    title: book.title,
+                                    volume: book.volume.isEmpty ? nil : book.volume,
+                                    isbn: book.isbn,
+                                    kind: book.kind
+                                )
+                                var combined = res
+                                if combined.publishedYear == nil { combined.publishedYear = byTitle?.publishedYear }
+                                if combined.description == nil {
+                                    combined.description = byTitle?.description
+                                    combined.descriptionSource = byTitle?.descriptionSource
+                                }
+                                if combined.coverURL == nil { combined.coverURL = byTitle?.coverURL }
+                                lookup = combined
+                            } else {
+                                lookup = await lookupSvc.fetchBookDetail(
+                                    title: book.title,
+                                    volume: book.volume.isEmpty ? nil : book.volume,
+                                    isbn: book.isbn,
+                                    kind: book.kind
+                                )
+                            }
+                        } else {
+                            lookup = await lookupSvc.fetchBookDetail(
+                                title: book.title,
+                                volume: book.volume.isEmpty ? nil : book.volume,
+                                isbn: book.isbn.isEmpty ? nil : book.isbn,
+                                kind: book.kind
+                            )
+                        }
+                        return (book, lookup)
+                    }
                 }
-                updatedCount += 1
+                var collected: [(Book, BookLookupResult?)] = []
+                for await pair in group {
+                    collected.append(pair)
+                }
+                return collected
+            }
+
+            var batchUpdated = 0
+            for (book, lookup) in results {
+                guard let found = lookup else { continue }
+                var modified = book
+                var didChange = false
+
+                if (modified.coverPath == nil || modified.coverPath?.isEmpty == true),
+                   (modified.coverURL == nil || modified.coverURL?.isEmpty == true),
+                   let coverURL = found.coverURL, !coverURL.isEmpty {
+                    modified.coverURL = coverURL
+                    didChange = true
+                }
+                if (modified.description == nil || modified.description?.isEmpty == true),
+                   let desc = found.description, !desc.isEmpty {
+                    modified.description = desc
+                    modified.descriptionSource = found.descriptionSource ?? found.source
+                    didChange = true
+                }
+                if modified.price == nil, let price = found.price {
+                    modified.price = price
+                    didChange = true
+                }
+                if modified.publishedYear == nil, let year = found.publishedYear {
+                    modified.publishedYear = year
+                    didChange = true
+                }
+
+                if didChange {
+                    _ = try? repository.updateBook(modified)
+                    if modified.coverPath == nil && modified.coverURL != nil {
+                        _ = await lookupService.cacheCoverIfNeeded(for: modified, repository: repository)
+                    }
+                    updatedCount += 1
+                    batchUpdated += 1
+                }
+            }
+            processed += chunk.count
+            if batchUpdated > 0 {
+                reloadFromDisk()
             }
         }
 
@@ -1163,7 +1154,7 @@ final class AppEnvironment: ObservableObject {
             ("安達與島村", "安達與島村", "2", "入間人間・柚原もけ", "台灣角川", nil, "9786263210226", .manga, 140, 119, 2022, "誠品", [], false, 0x48695B, 0x8EB8A5),
             ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "1", "塀", "東立", nil, "9786260251444", .manga, 140, 118, 2021, "博客來", ["神作", "治癒"], true, 0x5B6E4E, 0xA8BF8A),
             ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "2", "塀", "東立", "特裝版", "9786260269081", .manga, 290, 265, 2022, "安利美特", ["待拆封"], false, 0x7A5745, 0xD4A68A),
-            ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "3", "塀", "東立", "首刷限定版", "9786260280369", .manga, nil, nil, 2023, "墊腳石", [], false, 0x694A5A, 0xC98C9B)
+            ("上伊那牡丹，醉姿如百合", "上伊那牡丹，醉姿如百合", "3", "塀", "東立", "首刷限定版", "9786260280369", .manga, nil, nil, nil, "墊腳石", [], false, 0x694A5A, 0xC98C9B)
         ]
 
         let now = Date()

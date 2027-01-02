@@ -45,13 +45,13 @@ struct SettingsSheetView: View {
                         Divider().overlay(YuriTheme.border.opacity(0.55)).padding(.leading, 42)
 
                         NavigationLink {
-                            LanguageFontSettingsSubView()
+                            LanguageSettingsSubView()
                                 .environmentObject(env)
                         } label: {
                             settingsNavRow(
-                                icon: "character.book.closed.fill",
-                                title: L("語言與字體"),
-                                detail: "\(env.appLanguage.shortTag)・\(env.activeFont.displayName)"
+                                icon: "globe",
+                                title: L("顯示語言"),
+                                detail: env.appLanguage.nativeName
                             )
                         }
                         .buttonStyle(.plain)
@@ -394,9 +394,9 @@ private struct AppearanceSettingsSubView: View {
     }
 }
 
-// MARK: - Subpage 2: 4 Languages & Per-Language Custom Fonts with Live Preview
+// MARK: - Subpage 2: 4 Languages Instant Switching
 
-private struct LanguageFontSettingsSubView: View {
+private struct LanguageSettingsSubView: View {
     @EnvironmentObject private var env: AppEnvironment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -404,84 +404,36 @@ private struct LanguageFontSettingsSubView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 subCard(title: L("介面語言"), icon: "globe") {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                        ForEach(YuriAppLanguage.allCases) { lang in
-                            let isSelected = env.appLanguage == lang
-                            Button {
-                                YuriHaptics.selection()
-                                withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
-                                    env.appLanguage = lang
-                                }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Text(lang.nativeName)
-                                        .yuriFont(.caption, weight: .semibold)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.85)
-                                    if isSelected {
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 10.5, weight: .bold))
-                                    }
-                                }
-                                .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.textPrimary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 11)
-                                .padding(.horizontal, 8)
-                                .background(
-                                    isSelected ? YuriTheme.accent : YuriTheme.surfaceElevated,
-                                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .strokeBorder(isSelected ? YuriTheme.accent : YuriTheme.border.opacity(0.5), lineWidth: 1)
-                                )
-                            }
-                            .buttonStyle(YuriPressButtonStyle())
-                        }
-                    }
-                }
-
-                subCard(title: L("字體風格（依目前語言獨立記憶）"), icon: "textformat") {
                     VStack(alignment: .leading, spacing: 12) {
-                        let fonts = env.appLanguage.availableFonts
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                            ForEach(fonts) { fontOption in
-                                let isSelected = env.activeFont == fontOption
+                            ForEach(YuriAppLanguage.allCases) { lang in
+                                let isSelected = env.appLanguage == lang
                                 Button {
                                     YuriHaptics.selection()
-                                    withAnimation(YuriTheme.fastAnimation(reduceMotion: reduceMotion)) {
-                                        env.setFont(fontOption, for: env.appLanguage)
+                                    withAnimation(YuriTheme.standardAnimation(reduceMotion: reduceMotion)) {
+                                        env.appLanguage = lang
                                     }
                                 } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        HStack(spacing: 4) {
-                                            Text(fontOption.displayName)
-                                                .font(fontOption.font(size: 14.5, weight: .semibold))
-                                                .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.textPrimary)
-                                                .lineLimit(1)
-                                                .minimumScaleFactor(0.85)
-                                            Spacer(minLength: 2)
-                                            if isSelected {
-                                                Image(systemName: "checkmark.circle.fill")
-                                                    .font(.system(size: 12.5))
-                                                    .foregroundStyle(YuriTheme.onAccent)
-                                            }
-                                        }
-                                        Text(fontOption.styleHint)
-                                            .font(fontOption.font(size: 10.5, weight: .regular))
-                                            .foregroundStyle(isSelected ? YuriTheme.onAccent.opacity(0.85) : YuriTheme.textTertiary)
+                                    HStack(spacing: 6) {
+                                        Text(lang.nativeName)
+                                            .yuriFont(.subheadline, weight: .semibold)
                                             .lineLimit(1)
-                                            .minimumScaleFactor(0.78)
+                                            .minimumScaleFactor(0.85)
+                                        if isSelected {
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 11, weight: .bold))
+                                        }
                                     }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, 11)
-                                    .padding(.vertical, 10)
+                                    .foregroundStyle(isSelected ? YuriTheme.onAccent : YuriTheme.textPrimary)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 13)
+                                    .padding(.horizontal, 10)
                                     .background(
-                                        isSelected ? YuriTheme.accent : YuriTheme.surfaceElevated.opacity(0.85),
-                                        in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        isSelected ? YuriTheme.accent : YuriTheme.surfaceElevated,
+                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                                     )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                                             .strokeBorder(isSelected ? YuriTheme.accent : YuriTheme.border.opacity(0.5), lineWidth: 1)
                                     )
                                 }
@@ -489,41 +441,16 @@ private struct LanguageFontSettingsSubView: View {
                             }
                         }
 
-                        // 即時字體預覽卡
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(L("字體即時預覽"))
-                                    .yuriFont(size: 10.5, weight: .semibold)
-                                    .foregroundStyle(YuriTheme.accent)
-                                Spacer()
-                                Text(env.activeFont.displayName)
-                                    .yuriFont(size: 10.5, weight: .medium)
-                                    .foregroundStyle(YuriTheme.textTertiary)
-                            }
-                            Text(env.appLanguage.sampleTitle)
-                                .font(env.activeFont.font(size: 18, weight: .bold))
-                                .foregroundStyle(YuriTheme.textPrimary)
-                                .lineLimit(2)
-                            Text(env.appLanguage.sampleSubtitle)
-                                .font(env.activeFont.font(size: 13, weight: .regular))
-                                .foregroundStyle(YuriTheme.textSecondary)
-                                .lineSpacing(4)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(13)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(YuriTheme.background.opacity(0.8), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(YuriTheme.accentBorder.opacity(0.65), lineWidth: 0.8)
-                        )
+                        Text(L("切換後立即套用至全 App 介面，無需重新啟動。"))
+                            .yuriFont(.caption2)
+                            .foregroundStyle(YuriTheme.textTertiary)
                     }
                 }
             }
             .padding(16)
         }
         .background(YuriTheme.background)
-        .navigationTitle(L("語言與字體"))
+        .navigationTitle(L("顯示語言"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -658,9 +585,15 @@ private struct CacheEnrichSettingsSubView: View {
                         Divider().overlay(YuriTheme.border.opacity(0.6))
 
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(L("若書庫中有缺少封面或內容簡介的書籍，可一鍵重新向台灣書店補齊。"))
+                            Text(L("若書庫中有缺少封面、內容簡介或出版年份的書籍，可一鍵向台灣書店自動補齊。"))
                                 .yuriFont(.caption2)
                                 .foregroundStyle(YuriTheme.textSecondary)
+
+                            if env.missingPublishedYearCount > 0 {
+                                Text(Lf("尚有 %d 本未填出版年份", env.missingPublishedYearCount))
+                                    .yuriFont(.caption2, weight: .medium)
+                                    .foregroundStyle(YuriTheme.accent)
+                            }
 
                             if let progress = env.enrichProgressText {
                                 HStack(spacing: 8) {
@@ -682,14 +615,14 @@ private struct CacheEnrichSettingsSubView: View {
                                     if result.checked == 0 {
                                         showFeedback(L("書架上所有書籍都已有封面與簡介囉！"))
                                     } else {
-                                        showFeedback(Lf("檢查了 %d 本缺漏書籍，成功補齊 %d 本封面或簡介。", result.checked, result.updated))
+                                        showFeedback(Lf("已補齊 %d 本書目資料", result.updated))
                                     }
                                 }
                             } label: {
                                 HStack(spacing: 6) {
                                     Image(systemName: "wand.and.stars")
                                         .font(.system(size: 13.5, weight: .semibold))
-                                    Text(env.isEnrichingMissingMetadata ? L("正在補抓書目資料…") : L("一鍵補抓缺失封面與簡介"))
+                                    Text(env.isEnrichingMissingMetadata ? L("正在補抓書目資料…") : L("一鍵補齊缺失封面、簡介與出版年份"))
                                         .yuriFont(.caption, weight: .semibold)
                                 }
                                 .foregroundStyle(YuriTheme.onAccent)

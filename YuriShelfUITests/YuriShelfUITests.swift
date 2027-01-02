@@ -141,10 +141,12 @@ final class YuriShelfUITests: XCTestCase {
             app.swipeLeft()
             pause(0.6)
             capture("09_dark_book_detail_paged")
+            app.swipeDown(velocity: .fast)
+            pause(0.55)
             let closeBtn = app.buttons["關閉"].firstMatch
-            if closeBtn.waitForExistence(timeout: 3) {
+            if closeBtn.exists && closeBtn.isHittable {
                 closeBtn.tap()
-                pause(0.5)
+                pause(0.45)
             }
         }
 
@@ -210,11 +212,11 @@ final class YuriShelfUITests: XCTestCase {
             if backBtn.exists { backBtn.tap(); pause(0.45) }
         }
 
-        let langFontRow = app.buttons.matching(NSPredicate(format: "label CONTAINS '語言與字體'")).firstMatch
-        if langFontRow.waitForExistence(timeout: 3) {
-            langFontRow.tap()
+        let langRow = app.buttons.matching(NSPredicate(format: "label CONTAINS '顯示語言'")).firstMatch
+        if langRow.waitForExistence(timeout: 3) {
+            langRow.tap()
             pause(0.55)
-            capture("15c_dark_language_font")
+            capture("15c_dark_language")
             let backBtn = app.navigationBars.buttons.element(boundBy: 0)
             if backBtn.exists { backBtn.tap(); pause(0.45) }
         }
@@ -297,43 +299,30 @@ final class YuriShelfUITests: XCTestCase {
         capture("24_dark_manual_add_form")
     }
 
-    // MARK: - 4. Multi-Language (ZH-Hant / EN / JA / ZH-Hans) & Real Visible Custom Font Audit (v1.9.0)
+    // MARK: - 4. Publication Year Sort & 4-Language Switching Audit (v1.9.2)
 
-    func test04_MultiLanguageAndCustomFontAudit() throws {
-        // Traditional Chinese + Ming/Songti Serif (HiraMinProN-W3/W6) — 視覺驗證繁中真明朝切換效果
-        let tcSongtiApp = launchApp(arguments: [
+    func test04_MultiLanguageAndYearSortAudit() throws {
+        // Publication Year Sort (New First) + Clean Year Pills + Inline Auto-Fill Bar
+        let yearApp = launchApp(arguments: [
             "--uitesting",
             "--uitesting-seed",
             "--uitesting-lang=zh-Hant",
-            "--uitesting-font=songtiTC",
-            "--uitesting-accent=camellia"
+            "--uitesting-accent=terracotta",
+            "--uitesting-sort=publishedNewest"
         ])
-        XCTAssertTrue(tcSongtiApp.staticTexts["我的書架"].waitForExistence(timeout: 8))
+        XCTAssertTrue(yearApp.staticTexts["我的書架"].waitForExistence(timeout: 8))
         pause(0.65)
-        capture("24b_zh_hant_songti_shelf")
+        capture("24b_dark_year_sort")
 
-        // Traditional Chinese + True Rounded CJK (HiraMaruProN-W4) — 視覺驗證繁中真圓體切換效果
-        let tcRoundedApp = launchApp(arguments: [
-            "--uitesting",
-            "--uitesting-seed",
-            "--uitesting-lang=zh-Hant",
-            "--uitesting-font=roundedTC",
-            "--uitesting-accent=slateBlue"
-        ])
-        XCTAssertTrue(tcRoundedApp.staticTexts["我的書架"].waitForExistence(timeout: 8))
-        pause(0.65)
-        capture("24c_zh_hant_rounded_shelf")
-
-        // English + New York Serif (Dark Rose)
+        // English
         let enApp = launchApp(arguments: [
             "--uitesting",
             "--uitesting-seed",
-            "--uitesting-lang=en",
-            "--uitesting-font=newYork"
+            "--uitesting-lang=en"
         ])
         XCTAssertTrue(enApp.staticTexts["My Shelf"].waitForExistence(timeout: 8))
         pause(0.6)
-        capture("25_en_newyork_shelf")
+        capture("25_en_shelf")
         let enSettings = enApp.buttons["Settings"].firstMatch
         XCTAssertTrue(enSettings.waitForExistence(timeout: 4))
         enSettings.tap()
@@ -343,38 +332,36 @@ final class YuriShelfUITests: XCTestCase {
             enLangRow.tap()
             pause(0.5)
         }
-        capture("26_en_newyork_settings")
+        capture("26_en_language_settings")
 
-        // Japanese + Hiragino Mincho (Light Sage)
+        // Japanese (Light Sage)
         let jaApp = launchApp(arguments: [
             "--uitesting",
             "--uitesting-seed",
             "--uitesting-light",
             "--uitesting-accent=sage",
-            "--uitesting-lang=ja",
-            "--uitesting-font=hiraginoMincho"
+            "--uitesting-lang=ja"
         ])
         XCTAssertTrue(jaApp.staticTexts["マイ本棚"].waitForExistence(timeout: 8))
         pause(0.6)
-        capture("27_ja_mincho_light_shelf")
+        capture("27_ja_light_shelf")
         let jaSettings = jaApp.buttons["システム設定"].firstMatch
         XCTAssertTrue(jaSettings.waitForExistence(timeout: 4))
         jaSettings.tap()
         pause(0.55)
-        let jaLangRow = jaApp.buttons.matching(NSPredicate(format: "label CONTAINS '言語'")).firstMatch
+        let jaLangRow = jaApp.buttons.matching(NSPredicate(format: "label CONTAINS '表示言語'")).firstMatch
         if jaLangRow.waitForExistence(timeout: 3) {
             jaLangRow.tap()
             pause(0.5)
         }
-        capture("28_ja_mincho_settings")
+        capture("28_ja_language_settings")
 
-        // Simplified Chinese + Songti SC (Dark Terracotta)
+        // Simplified Chinese (Dark Camellia)
         let scApp = launchApp(arguments: [
             "--uitesting",
             "--uitesting-seed",
             "--uitesting-lang=zh-Hans",
-            "--uitesting-font=songtiSC",
-            "--uitesting-accent=terracotta"
+            "--uitesting-accent=camellia"
         ])
         XCTAssertTrue(scApp.staticTexts["我的书架"].waitForExistence(timeout: 8))
         pause(0.6)
@@ -382,11 +369,11 @@ final class YuriShelfUITests: XCTestCase {
         XCTAssertTrue(scSettings.waitForExistence(timeout: 4))
         scSettings.tap()
         pause(0.55)
-        let scLangRow = scApp.buttons.matching(NSPredicate(format: "label CONTAINS '语言'")).firstMatch
+        let scLangRow = scApp.buttons.matching(NSPredicate(format: "label CONTAINS '显示语言'")).firstMatch
         if scLangRow.waitForExistence(timeout: 3) {
             scLangRow.tap()
             pause(0.5)
         }
-        capture("29_zh_hans_songti_settings")
+        capture("29_zh_hans_language_settings")
     }
 }
