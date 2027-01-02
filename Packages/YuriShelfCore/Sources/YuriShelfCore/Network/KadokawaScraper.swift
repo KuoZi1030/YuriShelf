@@ -78,6 +78,20 @@ public struct KadokawaScraper: Sendable {
 
         let cover = HTMLParsingHelper.isPlaceholderCoverURL(ogImage) ? nil : ogImage
 
+        var publishedYear: Int?
+        if let dp = productDict?["datePublished"] as? String,
+           let yStr = HTMLParsingHelper.firstMatch(pattern: #"(19\d{2}|20\d{2})"#, in: dp),
+           let y = Int(yStr), (1950...2100).contains(y) {
+            publishedYear = y
+        } else if let desc = rawDesc,
+                  let yStr = HTMLParsingHelper.firstMatch(pattern: #"(?:出版|上市|發售)日(?:期)?[\s\S]{0,24}?(19\d{2}|20\d{2})"#, in: desc),
+                  let y = Int(yStr), (1950...2100).contains(y) {
+            publishedYear = y
+        } else if let yStr = HTMLParsingHelper.firstMatch(pattern: #"(?:出版|上市|發售)日(?:期)?[\s\S]{0,40}?(19\d{2}|20\d{2})"#, in: html),
+                  let y = Int(yStr), (1950...2100).contains(y) {
+            publishedYear = y
+        }
+
         return BookLookupResult(
             isbn: ISBNUtility.digitsOnly(isbn),
             found: true,
@@ -93,6 +107,7 @@ public struct KadokawaScraper: Sendable {
             descriptionSource: rawDesc != nil ? "台灣角川" : nil,
             price: regularPrice,
             priceNote: nil,
+            publishedYear: publishedYear,
             source: "台灣角川",
             sourceLanguage: .taiwan
         )

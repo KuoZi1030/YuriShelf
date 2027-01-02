@@ -374,6 +374,46 @@ extension View {
     }
 }
 
+private struct YuriScrollOffsetPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+/// 輕量捲動偵測探針：置於 ScrollView 頂端即可偵測上下滑動（位移 >= 24pt），觸發底部毛玻璃導覽膠囊向右收合為圓球。
+struct YuriScrollDockProbe: View {
+    let coordinateSpaceName: String
+    var isDisabled: Bool = false
+    let onScrolled: () -> Void
+
+    @State private var anchorY: CGFloat?
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear.preference(
+                key: YuriScrollOffsetPreferenceKey.self,
+                value: proxy.frame(in: .named(coordinateSpaceName)).minY
+            )
+        }
+        .frame(height: 0.1)
+        .onPreferenceChange(YuriScrollOffsetPreferenceKey.self) { minY in
+            guard !isDisabled else {
+                anchorY = minY
+                return
+            }
+            if let anchor = anchorY {
+                if abs(minY - anchor) >= 24 {
+                    anchorY = minY
+                    onScrolled()
+                }
+            } else {
+                anchorY = minY
+            }
+        }
+    }
+}
+
 /// 集中式觸覺回饋與掃碼音效管理（尊重系統設定開關 A1 / A2）。
 @MainActor
 public enum YuriHaptics {

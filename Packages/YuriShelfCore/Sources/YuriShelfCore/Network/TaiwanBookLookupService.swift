@@ -44,10 +44,10 @@ public final class TaiwanBookLookupService: Sendable {
             merged = current
         }
 
-        // 第三、四順位：若尚未找到，或缺少封面／定價，或為台灣角川且墊腳石未提供封面 → 補查三民與台灣角川官網
+        // 第三、四順位：若尚未找到，或缺少封面／定價／出版年份，或為台灣角川且墊腳石未提供封面 → 補查三民與台灣角川官網
         let isKadokawa = (merged?.publisher.contains("角川") == true) || isbn.hasPrefix("9786264") || isbn.hasPrefix("9786263") || isbn.hasPrefix("9789865")
         let needsKadokawa = (merged == nil)
-            || (isKadokawa && (tcsbRes?.coverURL == nil || merged?.price == nil || merged?.coverURL == nil))
+            || (isKadokawa && (tcsbRes?.coverURL == nil || merged?.price == nil || merged?.coverURL == nil || merged?.publishedYear == nil))
 
         if needsKadokawa, let kadoRes = await kadokawa.lookup(isbn: isbn) {
             merged = mergeKadokawa(existing: merged, kadokawa: kadoRes, preferKadokawaCover: tcsbRes?.coverURL == nil)
@@ -258,6 +258,9 @@ public final class TaiwanBookLookupService: Sendable {
                 if existing.description == nil, let desc = item.description {
                     existing.description = desc
                     existing.descriptionSource = item.descriptionSource
+                }
+                if existing.publishedYear == nil, let year = item.publishedYear {
+                    existing.publishedYear = year
                 }
                 // 優先保留原價定價（priceNote == nil），僅在沒有原價時補上售價
                 if let incomingPrice = item.price {

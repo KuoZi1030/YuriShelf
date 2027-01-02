@@ -41,9 +41,12 @@ struct ToBuyView: View {
             ScrollViewReader { scrollProxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        Color.clear
-                            .frame(height: 0.1)
-                            .id("toBuyTop")
+                        YuriScrollDockProbe(coordinateSpaceName: "toBuyScrollSpace") {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                env.collapseDockIfAllowed()
+                            }
+                        }
+                        .id("toBuyTop")
                         // 核心區塊：我的待買清單（點右下角「＋」加入；左側空心圓點一鍵勾選移入書架）
                         personalToBuySection
                     }
@@ -51,6 +54,7 @@ struct ToBuyView: View {
                     .padding(.top, 8)
                     .padding(.bottom, 112)
                 }
+                .coordinateSpace(name: "toBuyScrollSpace")
                 .background(YuriTheme.background)
                 .onChange(of: env.scrollToTopToken) { _, _ in
                     guard env.selectedTab == .toBuy else { return }

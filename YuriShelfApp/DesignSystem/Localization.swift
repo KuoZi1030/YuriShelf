@@ -50,9 +50,9 @@ public enum YuriAppLanguage: String, CaseIterable, Identifiable, Codable {
 
     public var availableFonts: [YuriLanguageFont] {
         switch self {
-        case .zhHant: return [.pingfangTC, .songtiTC, .roundedTC, .lightTC, .kaitiTC]
-        case .zhHans: return [.pingfangSC, .songtiSC, .roundedSC, .lightSC, .kaitiSC]
-        case .en: return [.sfPro, .newYork, .sfRounded, .avenirNext, .georgia, .sfMono]
+        case .zhHant: return [.pingfangTC, .songtiTC, .roundedTC, .kaitiTC, .lightTC]
+        case .zhHans: return [.pingfangSC, .songtiSC, .roundedSC, .kaitiSC, .lightSC]
+        case .en: return [.sfPro, .newYork, .sfRounded, .georgia, .sfMono]
         case .ja: return [.hiraginoSans, .hiraginoMincho, .hiraginoMaru, .lightJA]
         }
     }
@@ -76,7 +76,73 @@ public enum YuriAppLanguage: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-/// 各語言精選 iOS 系統字體（100% 原廠內建真明朝／真圓體／纖細文青黑，並支援 CoreText 隨需下載楷體）。
+/// App 內建開源字體註冊中心（100% 離線打包於 `YuriShelf.app/Fonts/`，支援可變字體全字重軸）。
+public final class BundledFontRegistry {
+    private static let lock = NSLock()
+    private static var didRegister = false
+    private static var postScriptByStem: [String: String] = [:]
+
+    public static func ensureRegistered() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !didRegister else { return }
+        didRegister = true
+
+        var urls: [URL] = []
+        if let dirURLs = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") {
+            urls.append(contentsOf: dirURLs)
+        }
+        if let rootURLs = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) {
+            urls.append(contentsOf: rootURLs)
+        }
+
+        var seen = Set<URL>()
+        for url in urls where seen.insert(url).inserted {
+            let stem = url.deletingPathExtension().lastPathComponent
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            if let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor],
+               let first = descriptors.first,
+               let psName = CTFontDescriptorCopyAttribute(first, kCTFontNameAttribute) as? String {
+                postScriptByStem[stem] = psName
+            }
+        }
+    }
+
+    public static var loadedCount: Int {
+        ensureRegistered()
+        lock.lock()
+        defer { lock.unlock() }
+        return postScriptByStem.count
+    }
+
+    public static func postScriptName(forStem stem: String) -> String? {
+        ensureRegistered()
+        lock.lock()
+        defer { lock.unlock() }
+        return postScriptByStem[stem]
+    }
+
+    /// 建構支援可變字體（`wght` 軸 300–700）與靜態字體的真實 UIFont。
+    public static func makeUIFont(stem: String, size: CGFloat, variableWeight: CGFloat? = nil) -> UIFont? {
+        guard let psName = postScriptName(forStem: stem) else { return nil }
+        if let wght = variableWeight {
+            // 'wght' FourCC = 0x77676874
+            let wghtAxis = NSNumber(value: 0x77676874 as UInt32)
+            let attrs: [UIFontDescriptor.AttributeName: Any] = [
+                .name: psName,
+                UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [
+                    wghtAxis: NSNumber(value: Double(wght))
+                ]
+            ]
+            let descriptor = UIFontDescriptor(fontAttributes: attrs)
+            return UIFont(descriptor: descriptor, size: size)
+        }
+        return UIFont(name: psName, size: size)
+    }
+}
+
+/// 各語言精選 100% App 自帶開源字體（SIL OFL 1.1，全離線打包不依賴 iOS 系統字體）。
+/// 保留既有 rawValue 以完全相容舊版使用者已儲存的偏好設定。
 public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
     // 繁體中文
     case pingfangTC = "pingfangTC"
@@ -110,51 +176,49 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
 
     public var displayName: String {
         switch self {
-        case .pingfangTC: return "系統黑體"
-        case .songtiTC: return "明朝宋體"
-        case .roundedTC: return "溫潤圓體"
-        case .lightTC: return "纖細文青"
-        case .kaitiTC: return "書法楷體"
-        case .pingfangSC: return "系统黑体"
-        case .songtiSC: return "明朝宋体"
+        case .pingfangTC: return "思源黑體"
+        case .songtiTC: return "思源宋體"
+        case .roundedTC: return "jf 粉圓體"
+        case .kaitiTC: return "霞鶩文楷"
+        case .lightTC: return "思源細黑"
+        case .pingfangSC: return "思源黑体"
+        case .songtiSC: return "思源宋体"
         case .roundedSC: return "温润圆体"
-        case .lightSC: return "纤细文艺"
-        case .kaitiSC: return "书法楷体"
-        case .sfPro: return "SF Pro"
-        case .newYork: return "New York"
-        case .sfRounded: return "SF Rounded"
-        case .avenirNext: return "Avenir Next"
-        case .georgia: return "Georgia"
-        case .sfMono: return "SF Mono"
-        case .hiraginoSans: return "ヒラギノ角ゴ"
-        case .hiraginoMincho: return "ヒラギノ明朝"
-        case .hiraginoMaru: return "ヒラギノ丸ゴ"
-        case .lightJA: return "細ゴシック"
+        case .kaitiSC: return "霞鹜文楷"
+        case .lightSC: return "思源细黑"
+        case .sfPro, .avenirNext: return "Inter"
+        case .newYork: return "Lora"
+        case .sfRounded: return "Nunito"
+        case .georgia: return "Playfair Display"
+        case .sfMono: return "JetBrains Mono"
+        case .hiraginoSans: return "Zen 角ゴシック"
+        case .hiraginoMincho: return "Zen オールド明朝"
+        case .hiraginoMaru: return "Zen 丸ゴシック"
+        case .lightJA: return "クレー One"
         }
     }
 
     public var styleHint: String {
         switch self {
-        case .pingfangTC: return "蘋方-繁・俐落均衡"
-        case .songtiTC: return "明朝襯線・典雅書卷"
-        case .roundedTC: return "真圓體筆畫・柔和可愛"
+        case .pingfangTC: return "Noto Sans TC・俐落均衡"
+        case .songtiTC: return "Noto Serif TC・典雅書卷"
+        case .roundedTC: return "台灣開源粉圓・溫潤可愛"
+        case .kaitiTC: return "手寫楷書韻・輕小說絕配"
         case .lightTC: return "極細輕盈・雜誌畫冊感"
-        case .kaitiTC: return "楷體手寫韻（自動載入）"
-        case .pingfangSC: return "苹方-简・利落均衡"
-        case .songtiSC: return "明朝衬线・典雅书卷"
-        case .roundedSC: return "真圆体笔画・柔和可爱"
+        case .pingfangSC: return "Noto Sans SC・利落均衡"
+        case .songtiSC: return "Noto Serif SC・典雅书卷"
+        case .roundedSC: return "Zen 丸体笔画・柔和圆润"
+        case .kaitiSC: return "手写楷书韵・轻小说绝配"
         case .lightSC: return "极细轻盈・杂志画册感"
-        case .kaitiSC: return "楷体手写韵（自动加载）"
-        case .sfPro: return "Clean System Sans"
-        case .newYork: return "Editorial Book Serif"
+        case .sfPro, .avenirNext: return "Clean Geometric Sans"
+        case .newYork: return "Warm Editorial Book Serif"
         case .sfRounded: return "Soft Friendly Rounded"
-        case .avenirNext: return "Modern Geometric Sans"
-        case .georgia: return "Classic Literary Serif"
-        case .sfMono: return "Crisp Monospaced"
-        case .hiraginoSans: return "すっきり標準ゴシック"
+        case .georgia: return "Classic Literary Magazine"
+        case .sfMono: return "Crisp Developer Monospace"
+        case .hiraginoSans: return "すっきりモダン角ゴ"
         case .hiraginoMincho: return "小説のような上品明朝"
         case .hiraginoMaru: return "やわらかい丸ゴシック"
-        case .lightJA: return "繊細で軽やかな細字"
+        case .lightJA: return "教科書・手書き風の繊細さ"
         }
     }
 
@@ -171,121 +235,95 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    /// 若屬於 iOS 隨需下載系統字體（楷體／宋體），選取時自動透過 CoreText 觸發背景下載。
-    public var downloadablePostScriptName: String? {
+    private struct BundledSpec {
+        let regularStem: String
+        let boldStem: String?
+        let isVariableWeight: Bool
+        let lightBias: Bool
+    }
+
+    private var bundledSpec: BundledSpec {
         switch self {
-        case .kaitiTC: return "STKaitiTC-Regular"
-        case .kaitiSC: return "STKaitiSC-Regular"
-        case .songtiTC: return "STSongti-TC-Regular"
-        case .songtiSC: return "STSongti-SC-Regular"
-        default: return nil
+        case .pingfangTC:
+            return BundledSpec(regularStem: "NotoSansTC-VF", boldStem: nil, isVariableWeight: true, lightBias: false)
+        case .lightTC:
+            return BundledSpec(regularStem: "NotoSansTC-VF", boldStem: nil, isVariableWeight: true, lightBias: true)
+        case .songtiTC:
+            return BundledSpec(regularStem: "NotoSerifTC-VF", boldStem: nil, isVariableWeight: true, lightBias: false)
+        case .roundedTC:
+            return BundledSpec(regularStem: "jf-openhuninn-2.1", boldStem: nil, isVariableWeight: false, lightBias: false)
+        case .kaitiTC:
+            return BundledSpec(regularStem: "LXGWWenKaiTC-Regular", boldStem: nil, isVariableWeight: false, lightBias: false)
+
+        case .pingfangSC:
+            return BundledSpec(regularStem: "NotoSansSC-VF", boldStem: nil, isVariableWeight: true, lightBias: false)
+        case .lightSC:
+            return BundledSpec(regularStem: "NotoSansSC-VF", boldStem: nil, isVariableWeight: true, lightBias: true)
+        case .songtiSC:
+            return BundledSpec(regularStem: "NotoSerifSC-VF", boldStem: nil, isVariableWeight: true, lightBias: false)
+        case .roundedSC:
+            return BundledSpec(regularStem: "ZenMaruGothic-Regular", boldStem: "ZenMaruGothic-Bold", isVariableWeight: false, lightBias: false)
+        case .kaitiSC:
+            return BundledSpec(regularStem: "LXGWWenKaiLite-Regular", boldStem: nil, isVariableWeight: false, lightBias: false)
+
+        case .sfPro, .avenirNext:
+            return BundledSpec(regularStem: "Inter-VF", boldStem: nil, isVariableWeight: true, lightBias: false)
+        case .newYork:
+            return BundledSpec(regularStem: "Lora-VF", boldStem: nil, isVariableWeight: true, lightBias: false)
+        case .sfRounded:
+            return BundledSpec(regularStem: "Nunito-VF", boldStem: nil, isVariableWeight: true, lightBias: false)
+        case .georgia:
+            return BundledSpec(regularStem: "PlayfairDisplay-VF", boldStem: nil, isVariableWeight: true, lightBias: false)
+        case .sfMono:
+            return BundledSpec(regularStem: "JetBrainsMono-VF", boldStem: nil, isVariableWeight: true, lightBias: false)
+
+        case .hiraginoSans:
+            return BundledSpec(regularStem: "ZenKakuGothicNew-Regular", boldStem: "ZenKakuGothicNew-Bold", isVariableWeight: false, lightBias: false)
+        case .hiraginoMincho:
+            return BundledSpec(regularStem: "ZenOldMincho-Regular", boldStem: "ZenOldMincho-Bold", isVariableWeight: false, lightBias: false)
+        case .hiraginoMaru:
+            return BundledSpec(regularStem: "ZenMaruGothic-Regular", boldStem: "ZenMaruGothic-Bold", isVariableWeight: false, lightBias: false)
+        case .lightJA:
+            return BundledSpec(regularStem: "KleeOne-Regular", boldStem: nil, isVariableWeight: false, lightBias: false)
         }
     }
 
-    private var regularCandidates: [String] {
-        switch self {
-        case .pingfangTC: return ["PingFangTC-Regular"]
-        // 每台 iPhone 原廠皆內建 HiraMinProN-W3（真明朝宋體襯線，覆蓋所有常用繁簡漢字），若系統已下載 STSongti 則優先使用
-        case .songtiTC: return ["STSongti-TC-Regular", "SongtiTC-Regular", "HiraMinProN-W3"]
-        // 每台 iPhone 原廠皆內建 HiraMaruProN-W4（真圓體漢字，圓角筆畫一目了然）
-        case .roundedTC: return ["HiraMaruProN-W4", "HiraginoMaruGothicProN-W4"]
-        case .lightTC: return ["PingFangTC-Light", "PingFangTC-Ultralight"]
-        case .kaitiTC: return ["STKaitiTC-Regular", "KaitiTC-Regular", "DFKaiShu-SB-Estd-BF", "HiraMinProN-W3"]
-        case .pingfangSC: return ["PingFangSC-Regular"]
-        case .songtiSC: return ["STSongti-SC-Regular", "SongtiSC-Regular", "HiraMinProN-W3"]
-        case .roundedSC: return ["HiraMaruProN-W4", "HiraginoMaruGothicProN-W4"]
-        case .lightSC: return ["PingFangSC-Light", "PingFangSC-Ultralight"]
-        case .kaitiSC: return ["STKaitiSC-Regular", "KaitiSC-Regular", "HiraMinProN-W3"]
-        case .avenirNext: return ["AvenirNext-Regular"]
-        case .georgia: return ["Georgia"]
-        case .hiraginoSans: return ["HiraginoSans-W3", "HiraKakuProN-W3"]
-        case .hiraginoMincho: return ["HiraMinProN-W3", "HiraginoMinchoProN-W3"]
-        case .hiraginoMaru: return ["HiraMaruProN-W4", "HiraginoMaruGothicProN-W4"]
-        case .lightJA: return ["PingFangTC-Ultralight", "PingFangTC-Light", "HiraginoSans-W3"]
-        case .sfPro, .newYork, .sfRounded, .sfMono:
-            return []
+    private func uiWeight(from weight: Font.Weight) -> UIFont.Weight {
+        switch weight {
+        case .ultraLight: return .ultraLight
+        case .thin: return .thin
+        case .light: return .light
+        case .medium: return .medium
+        case .semibold: return .semibold
+        case .bold: return .bold
+        case .heavy: return .heavy
+        case .black: return .black
+        default: return .regular
         }
     }
 
-    private var mediumCandidates: [String] {
-        switch self {
-        case .pingfangTC: return ["PingFangTC-Medium", "PingFangTC-Regular"]
-        case .songtiTC: return ["STSongti-TC-Bold", "HiraMinProN-W6", "HiraMinProN-W3"]
-        case .roundedTC: return ["HiraMaruProN-W4"]
-        case .lightTC: return ["PingFangTC-Light", "PingFangTC-Regular"]
-        case .kaitiTC: return ["STKaitiTC-Bold", "STKaitiTC-Regular", "HiraMinProN-W6"]
-        case .pingfangSC: return ["PingFangSC-Medium", "PingFangSC-Regular"]
-        case .songtiSC: return ["STSongti-SC-Bold", "HiraMinProN-W6", "HiraMinProN-W3"]
-        case .roundedSC: return ["HiraMaruProN-W4"]
-        case .lightSC: return ["PingFangSC-Light", "PingFangSC-Regular"]
-        case .kaitiSC: return ["STKaitiSC-Bold", "STKaitiSC-Regular", "HiraMinProN-W6"]
-        case .avenirNext: return ["AvenirNext-Medium", "AvenirNext-Regular"]
-        case .georgia: return ["Georgia-Bold", "Georgia"]
-        case .hiraginoSans: return ["HiraginoSans-W5", "HiraginoSans-W6", "HiraginoSans-W3"]
-        case .hiraginoMincho: return ["HiraMinProN-W6", "HiraMinProN-W3"]
-        case .hiraginoMaru: return ["HiraMaruProN-W4"]
-        case .lightJA: return ["PingFangTC-Light", "HiraginoSans-W3"]
-        case .sfPro, .newYork, .sfRounded, .sfMono:
-            return []
+    private func variableWeightNumber(for uiWeight: UIFont.Weight, lightBias: Bool) -> CGFloat {
+        if lightBias {
+            if uiWeight.rawValue >= UIFont.Weight.semibold.rawValue { return 450 }
+            if uiWeight.rawValue >= UIFont.Weight.medium.rawValue { return 360 }
+            return 300
         }
-    }
-
-    private var boldCandidates: [String] {
-        switch self {
-        case .pingfangTC: return ["PingFangTC-Semibold", "PingFangTC-Medium"]
-        case .songtiTC: return ["STSongti-TC-Bold", "HiraMinProN-W6", "HiraMinProN-W3"]
-        case .roundedTC: return ["HiraMaruProN-W4"]
-        case .lightTC: return ["PingFangTC-Regular", "PingFangTC-Light"]
-        case .kaitiTC: return ["STKaitiTC-Bold", "STKaitiTC-Regular", "HiraMinProN-W6"]
-        case .pingfangSC: return ["PingFangSC-Semibold", "PingFangSC-Medium"]
-        case .songtiSC: return ["STSongti-SC-Bold", "HiraMinProN-W6", "HiraMinProN-W3"]
-        case .roundedSC: return ["HiraMaruProN-W4"]
-        case .lightSC: return ["PingFangSC-Regular", "PingFangSC-Light"]
-        case .kaitiSC: return ["STKaitiSC-Bold", "STKaitiSC-Regular", "HiraMinProN-W6"]
-        case .avenirNext: return ["AvenirNext-DemiBold", "AvenirNext-Bold", "AvenirNext-Regular"]
-        case .georgia: return ["Georgia-Bold", "Georgia"]
-        case .hiraginoSans: return ["HiraginoSans-W6", "HiraKakuProN-W6", "HiraginoSans-W3"]
-        case .hiraginoMincho: return ["HiraMinProN-W6", "HiraMinProN-W3"]
-        case .hiraginoMaru: return ["HiraMaruProN-W4"]
-        case .lightJA: return ["PingFangTC-Light", "HiraginoSans-W3"]
-        case .sfPro, .newYork, .sfRounded, .sfMono:
-            return []
-        }
-    }
-
-    public func resolvedPostScriptName(bold: Bool = false, medium: Bool = false) -> String? {
-        let list: [String]
-        if bold {
-            list = boldCandidates
-        } else if medium {
-            list = mediumCandidates
-        } else {
-            list = regularCandidates
-        }
-        for name in list {
-            if UIFont(name: name, size: 15) != nil {
-                return name
-            }
-        }
-        return nil
-    }
-
-    public func font(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        let isBold = (weight == .bold || weight == .semibold || weight == .heavy || weight == .black)
-        let isMedium = (weight == .medium)
-        if let name = resolvedPostScriptName(bold: isBold, medium: isMedium) {
-            return .custom(name, size: size)
-        }
-        return .system(size: size, weight: weight, design: swiftUIDesign)
+        if uiWeight.rawValue >= UIFont.Weight.bold.rawValue { return 700 }
+        if uiWeight.rawValue >= UIFont.Weight.semibold.rawValue { return 600 }
+        if uiWeight.rawValue >= UIFont.Weight.medium.rawValue { return 500 }
+        if uiWeight.rawValue <= UIFont.Weight.light.rawValue { return 300 }
+        return 400
     }
 
     public func uiFont(size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
+        let spec = bundledSpec
         let isBold = weight.rawValue >= UIFont.Weight.semibold.rawValue
-        let isMedium = weight.rawValue >= UIFont.Weight.medium.rawValue && !isBold
-        if let name = resolvedPostScriptName(bold: isBold, medium: isMedium),
-           let custom = UIFont(name: name, size: size) {
-            return custom
+        let stem = (isBold ? spec.boldStem : nil) ?? spec.regularStem
+        let varWeight: CGFloat? = spec.isVariableWeight ? variableWeightNumber(for: weight, lightBias: spec.lightBias) : nil
+        if let bundled = BundledFontRegistry.makeUIFont(stem: stem, size: size, variableWeight: varWeight) {
+            return bundled
         }
+        // 僅在開發環境尚未執行 fetch_bundled_fonts.sh 時回退系統字體
         let base = UIFont.systemFont(ofSize: size, weight: weight)
         let uiDesign: UIFontDescriptor.SystemDesign = switch swiftUIDesign {
         case .serif: .serif
@@ -299,17 +337,13 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
         return base
     }
 
-    /// 供外層 `.environment(\.font, ...)` 作為預設體系，凡未寫死字級的 Text 皆自動繼承。
+    public func font(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        Font(uiFont(size: size, weight: uiWeight(from: weight)))
+    }
+
+    /// 供外層 `.environment(\.font, ...)` 作為預設體系，凡未寫死字級的 Text 皆自動繼承 App 自帶字體。
     public var environmentDefaultFont: Font? {
-        switch self {
-        case .sfPro, .newYork, .sfRounded, .sfMono:
-            return nil
-        default:
-            if let name = resolvedPostScriptName(bold: false, medium: false) {
-                return .custom(name, size: 15)
-            }
-            return nil
-        }
+        font(size: 15, weight: .regular)
     }
 
     @MainActor
@@ -324,23 +358,6 @@ public enum YuriLanguageFont: String, CaseIterable, Identifiable, Codable {
         var largeAttrs = appearance.largeTitleTextAttributes ?? [:]
         largeAttrs[.font] = largeFont
         appearance.largeTitleTextAttributes = largeAttrs
-    }
-
-    /// 若系統尚未快取 iOS 隨需字體（如 STKaitiTC），觸發 Apple 官方 CoreText 隨需下載，完成後通知 UI 即時重繪。
-    public func requestSystemFontDownloadIfNeeded(onFinished: @escaping @Sendable () -> Void) {
-        guard let psName = downloadablePostScriptName else { return }
-        if UIFont(name: psName, size: 15) != nil { return }
-        let attrs = [kCTFontNameAttribute as String: psName] as CFDictionary
-        let descriptor = CTFontDescriptorCreateWithAttributes(attrs)
-        let descriptors = [descriptor] as CFArray
-        CTFontDescriptorMatchFontDescriptorsWithProgressHandler(descriptors, nil) { state, _ in
-            if state == .didFinish {
-                DispatchQueue.main.async {
-                    onFinished()
-                }
-            }
-            return true
-        }
     }
 }
 
@@ -723,6 +740,19 @@ public enum YuriL10n {
         "儲存到相簿": ("保存到相册", "Save to Photos", "写真に保存"),
         "分享圖片": ("分享图片", "Share Image", "画像を共有"),
         "%d 套系列": ("%d 套系列", "%d series", "%d シリーズ"),
+        "尚有 %d 本未填出版年份": ("尚有 %d 本未填出版年份", "%d books missing publication year", "出版年未登録が %d 冊あります"),
+        "一鍵補齊年份": ("一键补齐年份", "Auto-Fill Years", "出版年を一括補完"),
+        "正在補齊…": ("正在补齐…", "Fetching…", "取得中…"),
+        "%@ 年": ("%@ 年", "%@", "%@年"),
+        "未填年份": ("未填年份", "No Year", "年未登録"),
+        "App 內建離線字體": ("App 内置离线字体", "Bundled Offline Fonts", "アプリ内蔵オフラインフォント"),
+        "若書庫中有缺少封面、內容簡介或出版年份的書籍，可一鍵向台灣書店自動補齊。": ("若书库中有缺少封面、内容简介或出版年份的书籍，可一键向台湾书店自动补齐。", "Auto-fetch missing covers, synopses, and publication years from bookstores.", "表紙・あらすじ・出版年が未登録の書籍を自動で一括補完します。"),
+        "一鍵補齊缺失封面、簡介與出版年份": ("一键补齐缺失封面、简介与出版年份", "Auto-Fill Missing Metadata", "不足データを一括補完"),
+        "已補齊 %d 本書目資料": ("已补齐 %d 本书目资料", "Updated %d books", "%d 冊の書誌データを補完しました"),
+        "全部書籍均已具備出版年份": ("全部书籍均已具备出版年份", "All books already have publication years", "すべての書籍に出版年が登録済みです"),
+        "展開導覽列": ("展开导航栏", "Expand Navigation Bar", "ナビゲーションを展開"),
+        "滑動時收合底部導覽列": ("滑动时收合底部导航栏", "Auto-Collapse Bottom Dock on Scroll", "スクロール時に下部バーを折りたたむ"),
+        "上下滑動書架時，底部膠囊自動向右縮成圓球，點一下即可展開": ("上下滑动书架时，底部胶囊自动向右缩成圆球，点一下即可展开", "Shrinks the bottom capsule dock into a right-side orb while scrolling; tap to expand.", "上下スクロール時に下部カプセルを右側の丸ボタンに縮小し、タップで再展開します。"),
     ]
 }
 

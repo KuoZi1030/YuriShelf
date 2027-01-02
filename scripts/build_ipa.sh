@@ -34,6 +34,10 @@ if ! command -v xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null 2
   exit 1
 fi
 
+if [ -x "$ROOT_DIR/scripts/fetch_bundled_fonts.sh" ] || [ -f "$ROOT_DIR/scripts/fetch_bundled_fonts.sh" ]; then
+  bash "$ROOT_DIR/scripts/fetch_bundled_fonts.sh"
+fi
+
 if [ ! -d "$ROOT_DIR/YuriShelf.xcodeproj" ]; then
   if command -v xcodegen >/dev/null 2>&1; then
     echo "⚙️  使用 xcodegen 產生 YuriShelf.xcodeproj..."
